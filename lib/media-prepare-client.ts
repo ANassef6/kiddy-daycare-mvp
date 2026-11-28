@@ -18,6 +18,7 @@ import {
   formatBytes,
   mediaKind,
   targetDimensions,
+  type MediaKind,
 } from "@/lib/media-limits";
 import { directUploadFile } from "@/lib/media-upload-client";
 
@@ -31,7 +32,9 @@ export type MediaPrepareLabels = {
   fileTooLarge: string;
   compressFailed: string;
   /** KID-2509: shown while a direct upload is in flight ({percent}). */
-  uploading: string;
+  uploadingPhoto: string;
+  uploadingVideo: string;
+  uploadingFile: string;
 };
 
 export type MediaDirectUpload = {
@@ -52,7 +55,7 @@ export type MediaPrepareOptions = {
   directUpload?: MediaDirectUpload;
   onStatus?: (status: string) => void;
   /** KID-2509: direct-upload progress, 0-100. */
-  onUploadProgress?: (percent: number) => void;
+  onUploadProgress?: (percent: number, kind: MediaKind) => void;
 };
 
 export type PreparedForm =
@@ -63,6 +66,14 @@ export function fillTemplate(template: string, vars: Record<string, string | num
   return template.replace(/\{(\w+)\}/g, (_, key: string) =>
     vars[key] === undefined ? `{${key}}` : String(vars[key])
   );
+}
+
+// KID-2531: a photo upload used to announce itself as a video. Pick the copy
+// from the file's own media kind; documents get the neutral file wording.
+export function uploadingLabelForKind(labels: MediaPrepareLabels, kind: MediaKind): string {
+  if (kind === "video") return labels.uploadingVideo;
+  if (kind === "image") return labels.uploadingPhoto;
+  return labels.uploadingFile;
 }
 
 async function decodeImage(file: File): Promise<ImageBitmap | HTMLImageElement | null> {
@@ -168,7 +179,7 @@ export async function prepareMediaFormData(
   const out = new FormData();
   let saved = 0;
   const targetField = directUpload?.fileField ?? "file";
-  const appendFile = async (key: string, file: File) => {
+  const appendFile = async (key: string, file: File, kind: MediaKind) => {
     if (directUpload && key === targetField) {
       onStatus?.(labels.preparing);
       const direct = await directUploadFile({
@@ -176,7 +187,7 @@ export async function prepareMediaFormData(
         purpose: directUpload.purpose,
         entityType: directUpload.entityType,
         entityId: directUpload.entityId,
-        onProgress: onUploadProgress,
+        onProgress: (percent) => onUploadProgress?.(percent, kind),
       });
       if (direct.ok) {
         out.append(`${targetField}Ref`, direct.ref);
@@ -201,7 +212,7 @@ export async function prepareMediaFormData(
           return { ok: false, error: `${value.name}: ${fillTemplate(labels.imageTooLarge, { limit: formatBytes(maxImageBytes) })}` };
         }
         if (prepared.size < value.size) saved += value.size - prepared.size;
-        await appendFile(key, prepared);
+        await appendFile(key, prepared, kind);
         continue;
       }
       if (kind === "video") {
@@ -219,14 +230,14 @@ export async function prepareMediaFormData(
             })}`,
           };
         }
-        await appendFile(key, value);
+        await appendFile(key, value, kind);
         continue;
       }
       const ceiling = maxFileBytes ?? maxVideoBytes;
       if (value.size > ceiling) {
         return { ok: false, error: `${value.name}: ${fillTemplate(labels.fileTooLarge, { limit: formatBytes(ceiling) })}` };
       }
-      await appendFile(key, value);
+      await appendFile(key, value, kind);
     } catch {
       return { ok: false, error: `${value.name}: ${labels.compressFailed}` };
     }

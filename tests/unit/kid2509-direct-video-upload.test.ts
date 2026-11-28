@@ -157,7 +157,9 @@ describe("KID-2509 video limits", () => {
         videoTooLong: "Video is {seconds}s; limit {limit}s.",
         fileTooLarge: "File larger than {limit}.",
         compressFailed: "Could not prepare.",
-        uploading: "Uploading… {percent}%",
+        uploadingPhoto: "Uploading photo… {percent}%",
+        uploadingVideo: "Uploading… {percent}%",
+        uploadingFile: "Uploading file… {percent}%",
       },
     });
     expect(out.ok).toBe(false);

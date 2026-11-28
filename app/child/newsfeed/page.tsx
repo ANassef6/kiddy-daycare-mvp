@@ -7,6 +7,7 @@ import { fmtDateTimeFor, tr } from "@/lib/i18n";
 import { recordToolUsage } from "@/lib/tool-usage";
 import type { Row } from "@/lib/db";
 import { signedUrlsForRefs } from "@/lib/storage";
+import { attachmentKind, mediaRefName } from "@/lib/media-limits";
 import NewsfeedLikers from "@/components/NewsfeedLikers";
 
 export const dynamic = "force-dynamic";
@@ -37,6 +38,13 @@ export default async function ParentNewsfeedPage() {
       ) : (
         posts.map((post: any) => {
           const forChild = (post.tags || []).find((t: any) => childIds.includes(String(t.id)));
+          // KID-2531: a video post is not an image. Classify the stored REF by
+          // its extension (same helper as the staff feed) so parents get a
+          // real player instead of an empty <img>.
+          const mediaKind = post.media_url
+            ? attachmentKind(mediaRefName(post.media_url), String(post.media_url))
+            : "other";
+          const mediaSrc = mediaSrcs.get(String(post.media_url)) ?? "";
           return (
             <div className="card mb-4" key={post.id} id={`post-${post.id}`}>
               <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
@@ -63,9 +71,22 @@ export default async function ParentNewsfeedPage() {
                 </span>
               )}
               <p className="mt-2" dir="auto">{post.body}</p>
-              {post.media_url && (
-                <img src={mediaSrcs.get(String(post.media_url)) ?? ""} alt="" style={{ width: "100%", maxHeight: 360, objectFit: "cover", borderRadius: 8, marginTop: 10 }} />
-              )}
+              {post.media_url &&
+                (mediaKind === "video" ? (
+                  <video
+                    src={mediaSrc}
+                    controls
+                    playsInline
+                    preload="metadata"
+                    style={{ width: "100%", maxHeight: 360, borderRadius: 8, marginTop: 10, background: "#000" }}
+                  />
+                ) : mediaKind === "image" ? (
+                  <img src={mediaSrc} alt="" style={{ width: "100%", maxHeight: 360, objectFit: "cover", borderRadius: 8, marginTop: 10 }} />
+                ) : (
+                  <a href={mediaSrc} target="_blank" rel="noreferrer" className="small">
+                    {mediaRefName(post.media_url)}
+                  </a>
+                ))}
               <div className="small muted mt-2" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
                 <NewsfeedLikers likers={post.likers ?? []} count={Number(post.like_count ?? 0)} dict={dict} />
                 <span>· {t("newsfeed.commentsCount", { count: Number(post.comment_count ?? 0) })}</span>
