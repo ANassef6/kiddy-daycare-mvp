@@ -223,6 +223,7 @@ export default async function PortalAttendancePage(
                             }
                           : undefined
                       }
+                      lastEvent={(r.last_event as "in" | "out" | null) ?? null}
                       labels={{
                         onMorning: tr(dict, "attendance.busOnMorning"),
                         offMorning: tr(dict, "attendance.busOffMorning"),
