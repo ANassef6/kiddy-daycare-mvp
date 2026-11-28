@@ -14,6 +14,8 @@ export function mediaUploadLabels(dict: Dict): MediaUploadLabels {
     videoTooLong: tr(dict, "media.videoTooLong"),
     fileTooLarge: tr(dict, "media.fileTooLarge"),
     compressFailed: tr(dict, "media.compressFailed"),
-    uploading: tr(dict, "media.uploading"),
+    uploadingPhoto: tr(dict, "media.uploadingPhoto"),
+    uploadingVideo: tr(dict, "media.uploadingVideo"),
+    uploadingFile: tr(dict, "media.uploadingFile"),
   };
 }

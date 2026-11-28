@@ -5591,6 +5591,12 @@ export async function updateStaffInfo(
   staffId: string,
   patch: { fullName?: string; role?: string; email?: string; phone?: string; bio?: string; roomIds?: string[]; lastDate?: string | null }
 ): Promise<void> {
+  // KID-2531: every access gate reads account.role, so a staff role change must
+  // also move the linked login. Read the old role first so an edit that posts
+  // the unchanged role never rewrites (or demotes) the account.
+  const before = patch.role !== undefined
+    ? await queryGet("SELECT role FROM staff WHERE id = ?", staffId)
+    : undefined;
   const fields: string[] = [];
   const values: unknown[] = [];
   if (patch.fullName !== undefined) {
@@ -5626,6 +5632,10 @@ export async function updateStaffInfo(
     for (const roomId of patch.roomIds) {
       await queryRun("INSERT INTO staff_room (staff_id, room_id) VALUES (?, ?) ON CONFLICT DO NOTHING", staffId, roomId);
     }
+  }
+  if (patch.role !== undefined && String(before?.role ?? "") !== patch.role) {
+    const { accountRoleForStaffRole } = await import("./role");
+    await queryRun("UPDATE account SET role = ? WHERE staff_id = ?", accountRoleForStaffRole(patch.role), staffId);
   }
 }
 

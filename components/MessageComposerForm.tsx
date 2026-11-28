@@ -20,6 +20,7 @@ import { useState, useTransition } from "react";
 import {
   fillTemplate,
   prepareMediaFormData,
+  uploadingLabelForKind,
   type MediaDirectUpload,
   type MediaPrepareLabels,
 } from "@/lib/media-prepare-client";
@@ -82,8 +83,8 @@ export default function MessageComposerForm({
         labels: attachments.labels,
         directUpload: attachments.directUpload,
         onStatus: setStatus,
-        onUploadProgress: (percent) =>
-          setStatus(fillTemplate(attachments.labels.uploading, { percent })),
+        onUploadProgress: (percent, kind) =>
+          setStatus(fillTemplate(uploadingLabelForKind(attachments.labels, kind), { percent })),
       });
       if (!prepared.ok) {
         setError(prepared.error);

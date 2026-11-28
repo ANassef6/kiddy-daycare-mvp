@@ -27,6 +27,7 @@ import {
 import {
   fillTemplate,
   prepareMediaFormData,
+  uploadingLabelForKind,
   type MediaPrepareLabels,
   type PreparedForm,
 } from "@/lib/media-prepare-client";
@@ -124,8 +125,8 @@ export default function MediaUploadForm({
       labels,
       directUpload,
       onStatus: setStatus,
-      onUploadProgress: (percent) =>
-        setStatus(fillTemplate(labels.uploading, { percent })),
+      onUploadProgress: (percent, kind) =>
+        setStatus(fillTemplate(uploadingLabelForKind(labels, kind), { percent })),
     });
   }
 
