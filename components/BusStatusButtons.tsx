@@ -13,12 +13,15 @@ import { busStatusAction } from "@/lib/actions";
 export function BusStatusButtons({
   childId,
   busEvent,
+  lastEvent,
   labels,
 }: {
   childId: string;
   busEvent:
     | { type: string; auto: boolean; phase: string | null; dayCount: number }
     | undefined;
+  // KID-2532: the child's attendance state ("in" | "out" | null) for the day.
+  lastEvent?: string | null;
   labels: {
     onMorning: string;
     offMorning: string;
@@ -35,6 +38,11 @@ export function BusStatusButtons({
   const next = count >= 4 ? null : count % 2 === 0 ? "on" : "off";
   const onLabel = count >= 2 ? labels.onAfternoon : labels.onMorning;
   const offLabel = count >= 2 ? labels.offAfternoon : labels.offMorning;
+  // KID-2532: once the child is already checked in, the morning on-bus ride
+  // is moot; once checked out, the afternoon ride home is moot. Dim and
+  // disable that on-bus button (UI affordance only — the server already
+  // rejects the resulting invalid transition). Off-bus buttons are untouched.
+  const onDimmed = count < 2 ? lastEvent === "in" : lastEvent === "out";
   function submit(fd: FormData) {
     start(async () => {
       setError(null);
@@ -56,9 +64,10 @@ export function BusStatusButtons({
         <input type="hidden" name="childId" value={childId} />
         <input type="hidden" name="type" value="on" />
         <button
-          className={next === "on" ? "btn btn-primary small" : "btn btn-ghost small"}
+          className={next === "on" && !onDimmed ? "btn btn-primary small" : "btn btn-ghost small"}
           type="submit"
-          disabled={pending || next !== "on"}
+          disabled={pending || next !== "on" || onDimmed}
+          style={onDimmed ? { opacity: 0.4 } : undefined}
         >
           {onLabel}
         </button>
