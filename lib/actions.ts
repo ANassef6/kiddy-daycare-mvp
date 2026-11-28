@@ -135,7 +135,7 @@ import { requestOrigin, publicOrigin, resetRedirectOrigin } from "@/lib/url";
 import { sendContactInvite, contactNameForInvite } from "@/lib/contact-invite";
 import { notifyPlatformInbox } from "@/lib/contact-notify";
 import { PLATFORM_CONTACT_EMAIL } from "@/lib/site";
-import { isAdminRole, isOwnerRole } from "@/lib/role";
+import { accountRoleForStaffRole, isAdminRole, isOwnerRole } from "@/lib/role";
 import { requireSession } from "@/lib/require";
 import { recordAuditEvent } from "@/lib/audit";
 import { createEnhancementRequest } from "@/lib/enhancements";
@@ -2401,7 +2401,16 @@ export async function addStaffAction(formData: FormData) {
   if (email && !(await findAccountByEmail(email))) {
     // KID-495: this password is a temporary credential the admin shares
     // out-of-band, so the flag makes account settings prompt for a change.
-    const staffAccount = await createAccount({ email, password, fullName, role: "staff", mustChangePassword: true });
+    // KID-2531: the staff row role and the account role must agree. Every
+    // isAdminRole(session.role) gate reads the ACCOUNT role, so a UI-created
+    // admin used to land as a plain staff account and lose admin surfaces.
+    const staffAccount = await createAccount({
+      email,
+      password,
+      fullName,
+      role: accountRoleForStaffRole(role),
+      mustChangePassword: true,
+    });
     await queryRun("UPDATE account SET staff_id = ? WHERE email = ?", staff.id, email);
     await syncChatwootContactForAccount(String(staffAccount.id));
     // Best-effort GoTrue identity so the reset-password email flow works later.
