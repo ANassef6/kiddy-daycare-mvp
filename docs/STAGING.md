@@ -41,6 +41,11 @@ fixture accounts work on both hosts.
 1. Commit and push to `staging`.
 2. Deploy the staging Worker from the `staging` head:
    ```sh
+   # KID-2538: the Chatwoot widget is baked in at build time. Export both
+   # NEXT_PUBLIC_* values before the build (token from the Paperclip binding),
+   # or set KIDDY_CHATWOOT_OFF=1 for a deliberately widget-off build.
+   export NEXT_PUBLIC_CHATWOOT_BASE_URL=https://chatwoot.kiddyapp.net
+   export NEXT_PUBLIC_CHATWOOT_WEBSITE_TOKEN="$NEXT_PUBLIC_CHATWOOT_WEBSITE_TOKEN"
    npx opennextjs-cloudflare build
    CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=\
      postgres://user:password@localhost:5432/postgres \
@@ -51,8 +56,13 @@ fixture accounts work on both hosts.
    `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE` value is only a
    CLI placeholder for Wrangler's local platform proxy; the deployed Worker
    uses the real `HYPERDRIVE` binding.
-3. Verify `https://staging.kiddyapp.net/login` returns 200 before asking anyone
-   to test.
+3. Verify `https://staging.kiddyapp.net/login` returns 200, then prove the
+   Chatwoot values reached the bundle before asking anyone to test:
+   ```sh
+   node scripts/verify-chatwoot-bundle.mjs https://staging.kiddyapp.net
+   ```
+   See `docs/CHATWOOT_WIDGET.md` for the build guard, opt-out, and smoke-check
+   details.
 4. The founder tests the change on `https://staging.kiddyapp.net`.
 5. Only after the founder's sign-off, merge `staging` into `master`. That push
    is the production cut.
