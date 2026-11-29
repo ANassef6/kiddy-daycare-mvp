@@ -26,8 +26,32 @@ read production secrets.
    build for rollback. Deploy the staging Worker instead (see
    `docs/CLOUDFLARE_MIGRATION.md`), or run a manual Vercel deploy only when
    deliberately testing the Vercel path.
-3. The founder tests the change on staging.
-4. Only after the founder's sign-off, merge `staging` into `master`. That push
+3. Deploy the staging Worker from the `staging` head:
+   ```sh
+   # KID-2538: the Chatwoot widget is baked in at build time. Export both
+   # NEXT_PUBLIC_* values before the build (token from the Paperclip binding),
+   # or set KIDDY_CHATWOOT_OFF=1 for a deliberately widget-off build.
+   export NEXT_PUBLIC_CHATWOOT_BASE_URL=https://chatwoot.kiddyapp.net
+   export NEXT_PUBLIC_CHATWOOT_WEBSITE_TOKEN="$NEXT_PUBLIC_CHATWOOT_WEBSITE_TOKEN"
+   npx opennextjs-cloudflare build
+   CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=\
+     postgres://user:password@localhost:5432/postgres \
+     npx wrangler deploy --env staging
+   ```
+   `staging.kiddyapp.net` is declared in `wrangler.jsonc` as a Workers custom
+   domain, so a normal `--env staging` deploy keeps the host attached. The
+   `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE` value is only a
+   CLI placeholder for Wrangler's local platform proxy; the deployed Worker
+   uses the real `HYPERDRIVE` binding.
+4. Verify `https://staging.kiddyapp.net/login` returns 200, then prove the
+   Chatwoot values reached the bundle before asking anyone to test:
+   ```sh
+   node scripts/verify-chatwoot-bundle.mjs https://staging.kiddyapp.net
+   ```
+   See `docs/CHATWOOT_WIDGET.md` for the build guard, opt-out, and smoke-check
+   details.
+5. The founder tests the change on `https://staging.kiddyapp.net`.
+6. Only after the founder's sign-off, merge `staging` into `master`. That push
    is the production cut.
 
 `master` is reserved for verified production cuts. Do not commit directly to

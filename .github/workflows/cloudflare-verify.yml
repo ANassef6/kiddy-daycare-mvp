@@ -22,6 +22,9 @@ jobs:
       NEXT_PUBLIC_SUPABASE_ANON_KEY: placeholder
       NEXT_PUBLIC_CHATWOOT_BASE_URL: ""
       NEXT_PUBLIC_CHATWOOT_WEBSITE_TOKEN: ""
+      # KID-2538: PR verify builds intentionally ship widget-off. The staging
+      # deploy job below must carry the real pair (the build fails otherwise).
+      KIDDY_CHATWOOT_OFF: "1"
       # Build-time only: next build refuses to collect page data in production
       # unless a >=32-char secret is present. Runtime uses the Worker secret.
       SESSION_SECRET: cloudflare-verify-build-placeholder-0a1b2c3d4e5f6071
@@ -82,3 +85,5 @@ jobs:
             echo "STAGING_NEXT_PUBLIC_CHATWOOT_WEBSITE_TOKEN is unset"; exit 1; }
       - run: npx opennextjs-cloudflare build
       - run: npx wrangler deploy --env staging
+      - name: Verify the Chatwoot build values reached the deployed bundle
+        run: node scripts/verify-chatwoot-bundle.mjs https://staging.kiddyapp.net
