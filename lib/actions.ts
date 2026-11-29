@@ -105,6 +105,7 @@ import {
   updateStaffPhoto,
   updateRoomPhoto,
   toggleLike,
+  newsfeedPostVisibleToAccount,
   setNewsfeedPhotoTags,
   saveWorkingHours,
   checkInAllowed,
@@ -129,7 +130,8 @@ import {
   uploadPrivateObject,
   uploadPublicObject,
 } from "@/lib/storage";
-import { isAllowedPurposeMime, maxUploadBytesFor, takeUploadedRef } from "@/lib/media-upload";
+import { isAllowedPurposeMime, maxUploadBytesFor } from "@/lib/media-upload";
+import { finalizeUploadedRef } from "@/lib/media-finalize";
 import { activationStepError } from "@/lib/activation";
 import { requestOrigin, publicOrigin, resetRedirectOrigin } from "@/lib/url";
 import { sendContactInvite, contactNameForInvite } from "@/lib/contact-invite";
@@ -2066,23 +2068,36 @@ export async function commentAction(formData: FormData) {
   const me = await authAccount();
   // KID-112: pickup accounts may only register pickup time — no commenting.
   await assertFamilyAction(me, "comment");
-  const comment = await addComment(String(formData.get("postId") ?? ""), me.accountId, String(formData.get("body") ?? ""));
-  // KID-477: comments join the audit trail with their post link only.
-  const parent = comment.post_id
-    ? await queryGet("SELECT institute_id FROM newsfeed_post WHERE id = ?", String(comment.post_id))
-    : undefined;
-  if (parent) {
-    await recordAuditEvent({
-      instituteId: String(parent.institute_id ?? ""),
-      actorAccountId: me.accountId,
-      action: "create",
-      entityType: "newsfeed_comment",
-      entityId: String(comment.id),
-      summary: "Commented on a newsfeed post",
-      metadata: { postId: String(comment.post_id) },
-    });
+  const postId = String(formData.get("postId") ?? "");
+  const back = formData.get("fromParent") === "1" ? "/child/newsfeed" : "/portal/newsfeed";
+  // KID-2535/F-03: resolve the post and enforce the newsfeed visibility rule
+  // BEFORE any write. A foreign-tenant post (or one this account cannot see in
+  // the request tenant) is refused with no comment row and no audit side effect.
+  const instituteId = await firstInstituteId();
+  if (!postId || !instituteId || !(await newsfeedPostVisibleToAccount(instituteId, me.accountId, me.role, postId))) {
+    console.error("KID-2535 refused a comment on an invisible or foreign post:", me.email);
+    redirect(withQueryParam(back, "commentError", "forbidden"));
   }
-  redirect(formData.get("fromParent") === "1" ? "/child/newsfeed" : "/portal/newsfeed");
+  const comment = await addComment(
+    postId,
+    me.accountId,
+    String(formData.get("body") ?? ""),
+    instituteId
+  );
+  // The tenant-constrained write can only refuse if the row moved between the
+  // visibility check and the insert — treat it as a refusal, never an audit.
+  if (!comment) redirect(withQueryParam(back, "commentError", "forbidden"));
+  // KID-477: comments join the audit trail with their post link only.
+  await recordAuditEvent({
+    instituteId: String(instituteId),
+    actorAccountId: me.accountId,
+    action: "create",
+    entityType: "newsfeed_comment",
+    entityId: String(comment.id),
+    summary: "Commented on a newsfeed post",
+    metadata: { postId: String(comment.post_id) },
+  });
+  redirect(back);
 }
 
 export async function createConsentAction(formData: FormData) {
@@ -2786,10 +2801,13 @@ export async function uploadRoomPhotoAction(formData: FormData) {
 
   // KID-2453: presigned direct upload first (the REF is re-verified by
   // takeUploadedRef); the multipart file stays the fallback.
-  const presignedPhoto = await takeUploadedRef(formData, {
+  const presignedPhoto = await finalizeUploadedRef(formData, {
     purpose: "photo",
     instituteId,
     field: "fileRef",
+    actor: { accountId: me.accountId, role: me.role },
+    entityType: "room",
+    entityId: roomId,
   });
   let file: File | null = null;
   let photoPath = "";
@@ -3572,10 +3590,11 @@ export async function addEventMediaAction(formData: FormData) {
 
   // KID-2453/2466: a direct upload submits only `attachmentRef`; validate the
   // REF first (tenant prefix, HEAD size and MIME) before it can reach a row.
-  const presigned = await takeUploadedRef(formData, {
+  const presigned = await finalizeUploadedRef(formData, {
     purpose: "event",
     instituteId: String(instituteId),
     field: "attachmentRef",
+    actor: { accountId: me.accountId, role: me.role },
   });
   if (presigned.ok) {
     mediaRef = presigned.ref;
@@ -3824,10 +3843,11 @@ export async function addDriveFileAction(formData: FormData) {
     let sizeBytes: number | undefined;
     // KID-2453: the browser may have already streamed the file to R2 and
     // submitted only its verified private REF.
-    const presigned = await takeUploadedRef(formData, {
+    const presigned = await finalizeUploadedRef(formData, {
       purpose: "drive",
       instituteId,
       field: "fileRef",
+      actor: { accountId: me.accountId, role: me.role },
     });
     if (presigned.ok) {
       url = presigned.ref;
@@ -4045,13 +4065,15 @@ type ResolvedMessageAttachment =
  */
 async function resolveMessageAttachment(
   formData: FormData,
-  instituteId: string
+  instituteId: string,
+  me: SessionCookie
 ): Promise<ResolvedMessageAttachment> {
   const rawRef = String(formData.get("attachmentRef") ?? "").trim();
-  const presigned = await takeUploadedRef(formData, {
+  const presigned = await finalizeUploadedRef(formData, {
     purpose: "message",
     instituteId,
     field: "attachmentRef",
+    actor: { accountId: me.accountId, role: me.role },
   });
   if (presigned.ok) {
     const name =
@@ -4112,7 +4134,7 @@ export async function sendMessageAction(formData: FormData) {
   await ensureSchema();
   const instituteId = await firstInstituteId();
   if (recipient && body && instituteId) {
-    const attachment = await resolveMessageAttachment(formData, String(instituteId));
+    const attachment = await resolveMessageAttachment(formData, String(instituteId), me);
     if (!attachment.ok) redirect(`/portal/messages?with=${recipient}&error=attachment`);
     const { latestPairThread } = await import("@/lib/store");
     const threadId = await latestPairThread(me.accountId, recipient);
@@ -4175,7 +4197,7 @@ export async function sendComposerAction(formData: FormData) {
 
   // Attachment (KID-182, per-message since KID-2455): one optional file on
   // each message row. The thread row keeps a copy for legacy thread headers.
-  const resolvedAttachment = await resolveMessageAttachment(formData, String(instituteId));
+  const resolvedAttachment = await resolveMessageAttachment(formData, String(instituteId), me);
   if (!resolvedAttachment.ok) {
     redirect(`/portal/messages?error=attachment&preserve=${encodeURIComponent(String(formData.get("body") ?? ""))}`);
   }
@@ -4320,7 +4342,7 @@ export async function replyThreadAction(formData: FormData) {
   const thread = await threadForViewer(threadId, me.accountId);
   if (!thread) redirect("/portal/messages?error=thread");
   const backTo = returnTo.startsWith("/") ? returnTo : `/portal/messages?thread=${threadId}`;
-  const attachment = await resolveMessageAttachment(formData, String(instituteId));
+  const attachment = await resolveMessageAttachment(formData, String(instituteId), me);
   if (!attachment.ok) {
     const separator = backTo.includes("?") ? "&" : "?";
     redirect(`${backTo}${separator}error=attachment`);
@@ -4391,7 +4413,7 @@ export async function sendParentMessageAction(formData: FormData) {
 
   // KID-2455: one optional attachment per message, resolved before any write so
   // a bad file never leaves a body-only message behind.
-  const attachment = await resolveMessageAttachment(formData, String(instituteId));
+  const attachment = await resolveMessageAttachment(formData, String(instituteId), me);
   if (!attachment.ok) {
     redirect(
       threadId
@@ -4539,13 +4561,20 @@ export async function uploadPhotoAction(formData: FormData) {
   }
   const entityType = String(formData.get("entityType") ?? ""); // "child" | "staff"
   const entityId = String(formData.get("entityId") ?? "");
-  if (!entityType || !entityId) {
+  if (!entityId || (entityType !== "child" && entityType !== "staff")) {
     redirect(entityType === "child" ? "/portal/children" : "/portal/staff");
   }
   if (entityType === "child") {
     // KID-2481: changing a child's photo is a child edit, not a parent action.
     if (!canEditChildren(me.role)) redirect("/portal/children?error=scope");
     await assertChildInScope(entityId, me);
+  } else {
+    // KID-2535/F-04: the staff photo surface is self-or-admin, matching the
+    // presign/finalize guard. A plain staff account cannot edit a colleague.
+    if (!isAdminRole(me.role)) {
+      const myStaffId = await staffIdForAccount(me.accountId);
+      if (!myStaffId || myStaffId !== entityId) redirect("/portal/staff?error=scope");
+    }
   }
   const photoBack = entityType === "child" ? `/portal/children/${entityId}` : `/portal/staff/${entityId}`;
   const photoInstituteId = String(
@@ -4562,10 +4591,13 @@ export async function uploadPhotoAction(formData: FormData) {
   // KID-2453: prefer the presigned direct upload (the REF was HEAD-verified
   // against the same caps); the multipart file remains the fallback. The
   // direct path submits only `fileRef`, so the file check must come after.
-  const presignedPhoto = await takeUploadedRef(formData, {
+  const presignedPhoto = await finalizeUploadedRef(formData, {
     purpose: "photo",
     instituteId: photoInstituteId,
     field: "fileRef",
+    actor: { accountId: me.accountId, role: me.role },
+    entityType,
+    entityId,
   });
   let file: File | null = null;
   let photoPath = "";
@@ -4676,10 +4708,13 @@ export async function uploadAccountPhotoAction(formData: FormData) {
   const accountInstituteId = String(
     (await queryGet("SELECT institute_id FROM staff WHERE id = ?", staffId))?.institute_id ?? ""
   );
-  const presignedPhoto = await takeUploadedRef(formData, {
+  const presignedPhoto = await finalizeUploadedRef(formData, {
     purpose: "photo",
     instituteId: accountInstituteId,
     field: "fileRef",
+    actor: { accountId: me.accountId, role: me.role },
+    entityType: "staff",
+    entityId: staffId,
   });
   let file: File | null = null;
   let photoPath = "";
@@ -4881,10 +4916,13 @@ export async function uploadPaymentProofAction(formData: FormData) {
   }
   // KID-2453: a direct upload submits only `fileRef`, so check the REF first
   // and validate the multipart file only for the fallback path.
-  const presigned = await takeUploadedRef(formData, {
+  const presigned = await finalizeUploadedRef(formData, {
     purpose: "proof",
     instituteId: String(billing!.institute_id),
     field: "fileRef",
+    actor: { accountId: me.accountId, role: me.role },
+    entityType: "billing",
+    entityId: billingId,
   });
   let proofExt = "";
   // Boundary validation — before any storage or DB write.
@@ -4987,10 +5025,13 @@ export async function uploadDaycareInvoiceProofAction(formData: FormData) {
   }
   // KID-2453: a direct upload submits only `fileRef`, so check the REF first
   // and validate the multipart file only for the fallback path.
-  const presigned = await takeUploadedRef(formData, {
+  const presigned = await finalizeUploadedRef(formData, {
     purpose: "proof",
     instituteId: String(invoice!.institute_id),
     field: "fileRef",
+    actor: { accountId: me.accountId, role: me.role },
+    entityType: "invoice",
+    entityId: invoiceId,
   });
   let proofExt = "";
   // Boundary validation — before any storage or DB write.
@@ -5117,10 +5158,23 @@ export async function toggleLikeAction(formData: FormData) {
   // KID-112: pickup accounts may only register pickup time — no likes.
   await assertFamilyAction(me, "toggleLike");
   const postId = String(formData.get("postId") ?? "");
+  const referer = (await headers()).get("referer") || "/portal/newsfeed";
+  const back = pathAndQuery(referer);
   if (postId) {
-    const result = await toggleLike(postId, me.accountId);
+    // KID-2535/F-03: same visibility gate as commenting — resolve the post in
+    // the request tenant first and refuse before the like row moves.
+    const instituteId = await firstInstituteId();
+    if (!instituteId || !(await newsfeedPostVisibleToAccount(instituteId, me.accountId, me.role, postId))) {
+      console.error("KID-2535 refused a like on an invisible or foreign post:", me.email);
+      redirect(withQueryParam(back, "likeError", "forbidden"));
+    }
+    const result = await toggleLike(postId, me.accountId, instituteId);
     // KID-477: likes/unlikes are attributed one-row-per-toggle.
-    const post = await queryGet("SELECT institute_id FROM newsfeed_post WHERE id = ?", postId);
+    const post = await queryGet(
+      "SELECT institute_id FROM newsfeed_post WHERE id = ? AND institute_id = ?",
+      postId,
+      instituteId
+    );
     if (post) {
       await recordAuditEvent({
         instituteId: String(post.institute_id ?? ""),
@@ -5132,7 +5186,6 @@ export async function toggleLikeAction(formData: FormData) {
       });
     }
   }
-  const referer = (await headers()).get("referer") || "/portal/newsfeed";
   redirect(referer);
 }
 
@@ -5215,10 +5268,11 @@ export async function createNewsfeedWithAttachmentAction(formData: FormData) {
   const attachment = formData.get("attachment");
   const rawAttachmentRef = String(formData.get("attachmentRef") ?? "").trim();
   // KID-2453: direct-upload REF first; the multipart file is the fallback.
-  const presigned = await takeUploadedRef(formData, {
+  const presigned = await finalizeUploadedRef(formData, {
     purpose: "newsfeed",
     instituteId: String(instituteId ?? ""),
     field: "attachmentRef",
+    actor: { accountId: me.accountId, role: me.role },
   });
   if (presigned.ok) {
     mediaUrl = presigned.ref;

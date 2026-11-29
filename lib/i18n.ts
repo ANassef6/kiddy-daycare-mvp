@@ -1677,6 +1677,10 @@ export const en = {
     forChild: "for {name}",
     forAll: "for all children",
     dueOn: "due {date}",
+    // KID-2535: parity repair — the Arabic key shipped in KID-2482 but the
+    // English copy was missed, so an out-of-scope homework pick rendered the
+    // MISSING marker instead of the explanation.
+    errorScope: "Pick a classroom or a child inside your classrooms. Nothing was assigned.",
     noInstitute: "No institute configured.",
   },
   // KID-221: the in-app notification feed strings. The feed itself is built

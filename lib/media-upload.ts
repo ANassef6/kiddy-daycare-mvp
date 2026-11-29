@@ -149,8 +149,10 @@ export function uploadKeyFor(
     case "photo": {
       // KID-2481: room photos ride the same photo purpose and private-REF
       // model as child/staff avatars.
-      const entityType =
-        intent.entityType === "staff" ? "staff" : intent.entityType === "room" ? "room" : "child";
+      // KID-2535/F-04: do not fold an unknown type into "child" — the presign
+      // route authorizes the exact type, and the key must encode it.
+      const entityType = String(intent.entityType ?? "");
+      if (entityType !== "child" && entityType !== "staff" && entityType !== "room") return null;
       const entityId = String(intent.entityId ?? "");
       if (!entityId) return null;
       return `${config.folder}/${instituteId}/${entityType}/${entityId}/photo-${now}-${uuid}.${ext}`;
