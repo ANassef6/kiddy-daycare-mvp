@@ -52,6 +52,7 @@ import {
   isAccountAccessWithdrawn,
   runWithdrawalSweep,
   isChildInScope,
+  isChildVisibleToAccount,
   scopedRoomIds,
   messagingRoomIds,
   setBusStatus,
@@ -70,9 +71,9 @@ import {
   createNewsfeedPost,
   addComment,
   createConsents,
-  respondConsent,
+  respondConsentForAccount,
   createIncident,
-  acknowledgeIncident,
+  acknowledgeIncidentForAccount,
   createChild,
   createStaff,
   createRoom,
@@ -2148,19 +2149,48 @@ export async function respondConsentAction(formData: FormData) {
   await assertFamilyAction(me, "respondConsent");
   const consentId = String(formData.get("id") ?? "");
   const status = String(formData.get("status") ?? "approved") as "approved" | "denied";
-  await respondConsent(consentId, status, me.accountId);
-  // KID-477: a parent decision is a record mutation — attributed per parent.
-  const row = await queryGet("SELECT institute_id FROM consent_request WHERE id = ?", consentId);
-  if (row) {
+  const instituteId = await firstInstituteId();
+  // KID-2534 (F-01): the raw consent id is not authorization. Load the row and
+  // require the request tenant plus a child this account may see BEFORE any
+  // write. A legacy general row has no child to prove ownership against, so it
+  // fails closed here (parents never see those in the portal anyway).
+  const consent = await queryGet(
+    "SELECT id, institute_id, child_id FROM consent_request WHERE id = ? LIMIT 1",
+    consentId
+  );
+  const childId = consent?.child_id ? String(consent.child_id) : "";
+  const sameTenant =
+    !!instituteId && !!consent && String(consent.institute_id ?? "") === instituteId;
+  const owned =
+    sameTenant && !!childId && (await isChildVisibleToAccount(instituteId, me.accountId, childId));
+  if (!owned) {
+    console.error("KID-2534 refused a consent response by raw id:", me.email);
     await recordAuditEvent({
-      instituteId: String(row.institute_id ?? ""),
+      instituteId: instituteId || null,
       actorAccountId: me.accountId,
-      action: "respond",
+      action: "refuse",
       entityType: "consent_request",
-      entityId: consentId,
-      summary: `Responded “${status}” to a consent request`,
+      entityId: consentId || null,
+      summary: "Refused a consent response attempt",
+      metadata: { reason: sameTenant ? "not-family" : "tenant-or-child" },
     });
+    redirect(sameTenant ? "/child/consents?error=scope" : KID372_TENANT_REFUSAL);
   }
+  const wrote = await respondConsentForAccount(consentId, status, me.accountId, instituteId, childId);
+  if (!wrote) {
+    // The row changed/disappeared between the ownership check and the write.
+    console.error("KID-2534 consent response matched no owned row:", me.email);
+    redirect("/child/consents?error=scope");
+  }
+  // KID-477: a parent decision is a record mutation — attributed per parent.
+  await recordAuditEvent({
+    instituteId,
+    actorAccountId: me.accountId,
+    action: "respond",
+    entityType: "consent_request",
+    entityId: consentId,
+    summary: `Responded “${status}” to a consent request`,
+  });
   redirect("/child/consents");
 }
 
@@ -2207,19 +2237,47 @@ export async function acknowledgeIncidentAction(formData: FormData) {
   // KID-112: incident acknowledgement is parent-only (family/pickup denied).
   await assertFamilyAction(me, "acknowledgeIncident");
   const incidentId = String(formData.get("id") ?? "");
-  await acknowledgeIncident(incidentId);
-  // KID-477: the acknowledgement flips the record — one attributed row per parent.
-  const row = await queryGet("SELECT institute_id FROM incident_report WHERE id = ?", incidentId);
-  if (row) {
+  const instituteId = await firstInstituteId();
+  // KID-2534 (F-02): the raw incident id is not authorization. Load the row and
+  // require the request tenant plus a child this account may see BEFORE any
+  // write; refuse with a security audit entry otherwise.
+  const incident = await queryGet(
+    "SELECT id, institute_id, child_id FROM incident_report WHERE id = ? LIMIT 1",
+    incidentId
+  );
+  const childId = incident?.child_id ? String(incident.child_id) : "";
+  const sameTenant =
+    !!instituteId && !!incident && String(incident.institute_id ?? "") === instituteId;
+  const owned =
+    sameTenant && !!childId && (await isChildVisibleToAccount(instituteId, me.accountId, childId));
+  if (!owned) {
+    console.error("KID-2534 refused an incident acknowledgement by raw id:", me.email);
     await recordAuditEvent({
-      instituteId: String(row.institute_id ?? ""),
+      instituteId: instituteId || null,
       actorAccountId: me.accountId,
-      action: "acknowledge",
+      action: "refuse",
       entityType: "incident_report",
-      entityId: incidentId,
-      summary: "Acknowledged an incident report",
+      entityId: incidentId || null,
+      summary: "Refused an incident acknowledgement attempt",
+      metadata: { reason: sameTenant ? "not-family" : "tenant-or-child" },
     });
+    redirect(sameTenant ? "/child/incidents?error=scope" : KID372_TENANT_REFUSAL);
   }
+  const wrote = await acknowledgeIncidentForAccount(incidentId, instituteId, childId);
+  if (!wrote) {
+    // The row changed/disappeared between the ownership check and the write.
+    console.error("KID-2534 incident acknowledgement matched no owned row:", me.email);
+    redirect("/child/incidents?error=scope");
+  }
+  // KID-477: the acknowledgement flips the record — one attributed row per parent.
+  await recordAuditEvent({
+    instituteId,
+    actorAccountId: me.accountId,
+    action: "acknowledge",
+    entityType: "incident_report",
+    entityId: incidentId,
+    summary: "Acknowledged an incident report",
+  });
   const fromPortal = String(formData.get("portal") ?? "") === "1";
   redirect(fromPortal ? "/portal/incidents" : "/child/incidents");
 }
