@@ -3397,6 +3397,30 @@ export async function respondConsent(
   );
 }
 
+// KID-2534 (F-01): the responder-scoped write. The raw consent id alone is
+// never authorization: the row must still belong to the request tenant AND to
+// the child the caller was authorized for. Returns false when nothing matched,
+// so the action can refuse a row that changed between the check and the write.
+export async function respondConsentForAccount(
+  id: string,
+  status: "approved" | "denied",
+  accountId: string,
+  instituteId: string,
+  childId: string
+): Promise<boolean> {
+  const result = await queryRun(
+    `UPDATE consent_request SET status = ?, responded_at = ?, responded_by_account_id = ?
+     WHERE id = ? AND institute_id = ? AND child_id = ?`,
+    status,
+    new Date().toISOString(),
+    accountId,
+    id,
+    instituteId,
+    childId
+  );
+  return result.rowCount > 0;
+}
+
 // KID-2494: one row per send for the portal list. Legacy rows have batch_id
 // backfilled to their own id, so they still resolve. Counts let the page show
 // answered/pending at a glance before the user opens the recipient list.
@@ -3514,6 +3538,23 @@ export async function createIncident(data: {
 
 export async function acknowledgeIncident(id: string): Promise<void> {
   await queryRun("UPDATE incident_report SET acknowledged = 1 WHERE id = ?", id);
+}
+
+// KID-2534 (F-02): acknowledge only an incident that still belongs to the
+// request tenant AND to the authorized child. Returns false when no owned row
+// matched so the caller can refuse instead of acknowledging nothing.
+export async function acknowledgeIncidentForAccount(
+  id: string,
+  instituteId: string,
+  childId: string
+): Promise<boolean> {
+  const result = await queryRun(
+    "UPDATE incident_report SET acknowledged = 1 WHERE id = ? AND institute_id = ? AND child_id = ?",
+    id,
+    instituteId,
+    childId
+  );
+  return result.rowCount > 0;
 }
 
 export async function listIncidents(instituteId: string): Promise<Row[]> {
