@@ -1,27 +1,47 @@
 # Chatwoot support widget: configuration and deployment runbook (KID-308)
 
-**Status as of 2026-10-31 (KID-308).** Env names below are verified against
-the KID-306 implementation head (`kid306-chatwoot-widget` @ `4ab7977`:
-`components/ChatwootWidget.tsx`, mounted in `app/layout.tsx`, contract pinned
-by `tests/unit/kid306-chatwoot-widget.test.tsx`). The widget code itself is
-not yet merged to `master`; this runbook describes the merged-code contract
-so an operator can enable it as soon as it lands, with zero code changes.
+**Status as of 2026-11-29 (KID-2538).** The widget
+(`components/ChatwootWidget.tsx`) is mounted once in `app/layout.tsx` and is
+controlled entirely by two `NEXT_PUBLIC_*` **build-time** values. The contract
+is pinned by `tests/unit/kid306-chatwoot-widget.test.tsx`, the build guard by
+`tests/unit/kid2538-chatwoot-build-env.test.ts`, and the deploy smoke check by
+`tests/unit/kid2538-chatwoot-bundle-smoke.test.ts`.
 
 ## What this gets you
 
 A live-chat support bubble (bottom-right, Chatwoot default) on every Kiddy
-web page, backed by the board's Chatwoot server. Setting two env vars turns
-it on; clearing either one turns it fully off.
+web page, backed by the board's Chatwoot server. Both build values set turns it
+on; an explicit opt-out turns it off for a whole build.
 
 ## Enable / disable
 
-1. Set **both** vars (`.env.local` locally, deploy env in production):
-   `NEXT_PUBLIC_CHATWOOT_BASE_URL` and `NEXT_PUBLIC_CHATWOOT_WEBSITE_TOKEN`.
-2. Rebuild and redeploy (they are `NEXT_PUBLIC_*`, baked in at build time).
-   The bubble appears bottom-right after reload.
-3. To disable: empty or unset **either** var and redeploy. The widget then
-   renders nothing and makes no request to the Chatwoot server, so previews
-   and tenants without Chatwoot stay clean.
+1. Export **both** vars in the environment that runs the build (`.env.local`
+   locally, the CI/deploy shell for staging and production):
+   - `NEXT_PUBLIC_CHATWOOT_BASE_URL=https://chatwoot.kiddyapp.net`
+   - `NEXT_PUBLIC_CHATWOOT_WEBSITE_TOKEN=<website-inbox token from the
+     Paperclip secret binding — never paste it into docs, tickets, or chat>`
+2. Rebuild and redeploy (the values are inlined into the client bundle, so a
+   runtime/Worker secret does **not** work). The bubble appears after reload.
+3. To ship a build without the widget, set `KIDDY_CHATWOOT_OFF=1` in the build
+   env and leave both Chatwoot values unset. This is the only supported off
+   state for a production build.
+
+### Build guard (KID-2465, strengthened by KID-2538)
+
+`assertChatwootBuildEnv()` in `next.config.mjs` runs on every config load and
+fails a `NODE_ENV=production` build when:
+
+- both `NEXT_PUBLIC_CHATWOOT_*` values are missing and `KIDDY_CHATWOOT_OFF=1`
+  is not set (KID-2538: this was the silent widget-off regression), or
+- exactly one of the pair is set (KID-2465: a half-configured pair renders
+  nothing permanently), or
+- `KIDDY_CHATWOOT_OFF=1` is set **and** one or both values are also set
+  (contradictory configuration).
+
+Local and preview builds (and `NODE_ENV` other than `production`) only warn on
+the partial/contradictory cases; set `KIDDY_CHATWOOT_OFF=1` for a deliberately
+widget-off preview build. Never set the token with `wrangler secret put`: the
+browser bundle cannot read Worker secrets.
 
 ### Cloudflare Worker builds (KID-2465)
 
@@ -38,6 +58,8 @@ supported "widget off" state.
 Every web page: the component is mounted once at the bottom of the root
 layout (`app/layout.tsx`), below `{children}`. Mobile apps get it
 automatically — they are the same PWA/TWA build, not a separate codebase.
+It is intentionally hidden on `/child/messages` and `/portal/messages`
+(KID-475: the launcher overlaps the composer).
 
 Technically: the widget loads `${BASE_URL}/packs/js/sdk.js` once via
 `next/script` (`afterInteractive`) and calls `chatwootSDK.run` exactly once
@@ -53,7 +75,9 @@ Create/find it in the Chatwoot dashboard: **Settings → Inboxes → Add inbox �
 Website**, then copy the channel's **website token** (shown in the inbox
 configuration snippet). Do NOT use a Chatwoot API key here; API keys are
 private server credentials and must never appear in docs, env examples, or
-chat logs.
+chat logs. The production/staging value lives in the Paperclip secret
+`chatwoot_website_token` and is delivered to the build as
+`NEXT_PUBLIC_CHATWOOT_WEBSITE_TOKEN`.
 
 ## Known limitation: one shared inbox
 
@@ -63,23 +87,56 @@ parent issue KID-305 — do not invent per-tenant routing around this doc.
 
 ## Deployment env checklist
 
-| Var | Dev / QA | Production |
-| --- | --------- | ---------- |
-| `NEXT_PUBLIC_CHATWOOT_BASE_URL` | `http://100.71.115.5:3000` (board's Chatwoot; plain HTTP over Tailscale) | **`https://chatwoot.kiddyapp.net`** (set on Vercel production on 2026-11-01, KID-429). The operator HTTPS origin resolved the old mixed-content blocker: the board's first answer on KID-305 was the plain-HTTP Tailscale address `http://100.71.115.5:3000` (same server, one shared inbox), which browsers block as mixed content on an HTTPS page — production therefore used the HTTPS reverse-proxied origin instead, verified loading `GET /packs/js/sdk.js` → 200 with no mixed-content or CSP errors |
-| `NEXT_PUBLIC_CHATWOOT_WEBSITE_TOKEN` | Board's shared website-inbox token (single shared platform inbox, confirmed by the board) | Set by the operator in the deploy env. Never paste the production token into docs, tickets, or chat |
+| Var | Staging | Production |
+| --- | ------- | ---------- |
+| `NEXT_PUBLIC_CHATWOOT_BASE_URL` | **`https://chatwoot.kiddyapp.net`** | **`https://chatwoot.kiddyapp.net`** |
+| `NEXT_PUBLIC_CHATWOOT_WEBSITE_TOKEN` | From the `chatwoot_website_token` binding. Never paste the value into docs, evidence, tickets, or chat | Same binding. Never paste the value anywhere |
+| `KIDDY_CHATWOOT_OFF` | Unset for a normal cut; `1` only for a deliberately widget-off build | Unset for a normal cut |
 
-**Mixed-content warning:** browsers block a plain-HTTP widget script on an
-HTTPS page. Dev/QA works only because those pages are served over HTTP; if
-production serves HTTPS (it does), an HTTP Chatwoot origin means **no widget
-at all**. This was the KID-429 production root cause (the build shipped
-without either env var, and the only recorded origin was HTTP/Tailscale);
-production now runs `https://chatwoot.kiddyapp.net` and the widget is
-verified visible on the web app and staff portal for logged-in users
-(2026-11-01).
+The base URL must be the HTTPS origin. Browsers block a plain-HTTP widget
+script on an HTTPS page, so the old HTTP/Tailscale origin (`http://100.71...`)
+means **no widget at all** on staging or production — that oversight
+contributed to KID-429.
+
+## Post-deploy smoke check (KID-2538)
+
+The build guard cannot catch a deploy of the wrong artifact (stale bundle,
+wrong branch, wrangler-only config). Run the bundle smoke check against the
+freshly deployed host **before asking the founder to test**:
+
+```sh
+NEXT_PUBLIC_CHATWOOT_WEBSITE_TOKEN="$NEXT_PUBLIC_CHATWOOT_WEBSITE_TOKEN" \
+  node scripts/verify-chatwoot-bundle.mjs https://staging.kiddyapp.net
+```
+
+The script fetches the deployed page, reads every
+`/_next/static/chunks/app/layout-*.js` chunk, and fails (exit 1) unless the
+Chatwoot base URL was inlined. When `NEXT_PUBLIC_CHATWOOT_WEBSITE_TOKEN` is set
+in the shell it also checks the token, without printing it. It falls back to
+the page's other static chunks only when the widget was legitimately
+code-split, and says so.
+
+## Cut checklist (staging, and later production)
+
+1. Export `NEXT_PUBLIC_CHATWOOT_BASE_URL=https://chatwoot.kiddyapp.net` and
+   `NEXT_PUBLIC_CHATWOOT_WEBSITE_TOKEN` in the build shell, or set
+   `KIDDY_CHATWOOT_OFF=1` for an intentional off build.
+2. `npx opennextjs-cloudflare build` — a missing pair fails here before a
+   bundle is produced.
+3. Deploy the Worker (`wrangler deploy --env staging` for staging).
+4. Run `node scripts/verify-chatwoot-bundle.mjs <deployed host>` — a stale or
+   wrong-artifact bundle fails here.
+5. Sign in on the deployed host and confirm the launcher bubble is visible
+   (and absent on `/child/messages` + `/portal/messages`). Check the browser
+   console for CSP/mixed-content errors; the CSP already allowlists the
+   Chatwoot host when the base URL is set.
 
 ## Tests
 
-`tests/unit/kid306-chatwoot-widget.test.tsx` (on the KID-306 branch) — null
-render unless both vars are set, the script `src`/strategy/once-only `run`
-guard, and a no-hardcoded-URL-or-token scan over `app/` + `components/` with
-the example-env contract.
+- `tests/unit/kid306-chatwoot-widget.test.tsx` — null render unless both vars
+  are set, the script `src`/strategy/once-only `run` guard, route-based bubble
+  hiding, and a no-hardcoded-URL-or-token scan over `app/` + `components/`.
+- `tests/unit/kid2538-chatwoot-build-env.test.ts` — production builds fail on
+  a missing or half-set pair unless explicitly opted out.
+- `tests/unit/kid2538-chatwoot-bundle-smoke.test.ts` — the post-deploy check
+  fails when the deployed bundle lacks the values.

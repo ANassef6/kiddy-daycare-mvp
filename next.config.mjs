@@ -55,31 +55,70 @@ function chatwootOrigin() {
   }
 }
 
-// KID-2465: NEXT_PUBLIC_* values are inlined into the client bundle at build
-// time; Worker secrets are NOT visible to the browser. A build that carries
-// only one of the two Chatwoot values therefore ships a permanently disabled
-// widget (components/ChatwootWidget.tsx renders nothing when either is empty).
-// That is exactly how production lost the launcher on 2026-11-23, so fail the
-// build instead. Both unset stay supported: that is the intentional
-// "Chatwoot off" state for previews and tenants without support.
+// KID-2538: NEXT_PUBLIC_* values are inlined into the client bundle at build
+// time; Worker secrets are NOT visible to the browser. A production build that
+// carries neither Chatwoot value silently ships the widget off, and one that
+// carries only half of the pair ships a permanently disabled widget
+// (components/ChatwootWidget.tsx renders nothing when either is empty). Both
+// are exactly how production and staging lost the launcher (KID-429,
+// KID-2465, KID-2538), so a production build now fails unless the pair is set
+// or the deployment explicitly opts out with KIDDY_CHATWOOT_OFF=1.
+//
+// Staging/production cuts must export both values before `next build`; local
+// and preview builds keep the supported off state by setting the opt-out.
+export const CHATWOOT_OFF_ENV = "KIDDY_CHATWOOT_OFF";
+
 export function assertChatwootBuildEnv(
   /** @type {Record<string, string | undefined>} */
   env = process.env,
 ) {
   const baseUrl = (env.NEXT_PUBLIC_CHATWOOT_BASE_URL ?? "").trim();
   const websiteToken = (env.NEXT_PUBLIC_CHATWOOT_WEBSITE_TOKEN ?? "").trim();
-  if (Boolean(baseUrl) === Boolean(websiteToken)) return;
-  const missing = baseUrl
-    ? "NEXT_PUBLIC_CHATWOOT_WEBSITE_TOKEN"
-    : "NEXT_PUBLIC_CHATWOOT_BASE_URL";
-  const message =
-    `KID-2465: ${missing} is empty while the other Chatwoot build value is set. ` +
-    "NEXT_PUBLIC_* values are inlined at build time, so a production build " +
-    "would ship a disabled support widget. Set both or unset both.";
-  if ((env.NODE_ENV ?? "").toLowerCase() === "production") throw new Error(message);
-  // Development/test shells may intentionally leave the pair half-set while
-  // working on other surfaces; keep them running, but say it loudly.
-  console.warn(`${message} (not a production build)`);
+  const optedOut = (env[CHATWOOT_OFF_ENV] ?? "").trim() === "1";
+  const isProduction = (env.NODE_ENV ?? "").toLowerCase() === "production";
+
+  const fail = (message) => {
+    if (isProduction) throw new Error(message);
+    // Development/test shells may intentionally run widget-off while working
+    // on other surfaces; keep them running, but say it loudly.
+    console.warn(`${message} (not a production build)`);
+  };
+
+  if (optedOut) {
+    if (baseUrl || websiteToken) {
+      fail(
+        `KID-2538: ${CHATWOOT_OFF_ENV}=1 is set but Chatwoot build values are ` +
+          "also set. Remove the values or remove the opt-out; a build must not " +
+          "carry both an explicit off switch and widget configuration.",
+      );
+    }
+    return;
+  }
+
+  if (Boolean(baseUrl) !== Boolean(websiteToken)) {
+    const missing = baseUrl
+      ? "NEXT_PUBLIC_CHATWOOT_WEBSITE_TOKEN"
+      : "NEXT_PUBLIC_CHATWOOT_BASE_URL";
+    fail(
+      `KID-2538: ${missing} is empty while the other Chatwoot build value is ` +
+        "set. NEXT_PUBLIC_* values are inlined at build time, so this build " +
+        "would ship a disabled support widget. Set both or unset both.",
+    );
+    return;
+  }
+
+  if (!baseUrl && !websiteToken) {
+    // Development/test builds default to widget-off silently; only a
+    // production build must say "on" or opt out explicitly.
+    if (!isProduction) return;
+    fail(
+      "KID-2538: the production Chatwoot build is missing both " +
+        "NEXT_PUBLIC_CHATWOOT_BASE_URL and NEXT_PUBLIC_CHATWOOT_WEBSITE_TOKEN, " +
+        "so the deployed widget would silently render nothing. Export both " +
+        `before the build, or set ${CHATWOOT_OFF_ENV}=1 to intentionally ship ` +
+        "the widget off.",
+    );
+  }
 }
 
 function supabaseOrigin() {
@@ -176,9 +215,10 @@ export function securityHeaders(mode) {
   return headers;
 }
 
-// Runs on every config load (next build, dev, tests). Clean envs pass; in a
-// production build a half-configured Chatwoot env aborts before a bundle can
-// be produced, while development/test only warns.
+// Runs on every config load (next build, dev, tests). Clean envs pass; a
+// production build without the Chatwoot pair aborts before a bundle can be
+// produced unless KIDDY_CHATWOOT_OFF=1 explicitly opts out, while
+// development/test only warns.
 assertChatwootBuildEnv();
 
 const nextConfig = {

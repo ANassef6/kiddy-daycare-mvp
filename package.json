@@ -17,6 +17,7 @@
     "db:init": "tsx lib/seed.ts",
     "db:verify-migrations": "node supabase/verify-migrations.mjs",
     "test": "vitest run",
+    "chatwoot:verify-bundle": "node scripts/verify-chatwoot-bundle.mjs",
     "cf:build": "opennextjs-cloudflare build",
     "cf:preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "cf:deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
