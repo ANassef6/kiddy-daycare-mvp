@@ -49,16 +49,35 @@ falls back to a safe local default so plain-http local dev keeps working.
 - **Never log the value**; unauthorized attempts are logged without request
   details on purpose.
 
+## Build-time public values (not Worker secrets)
+
+`NEXT_PUBLIC_*` values are inlined into the client bundle by `next build`, so
+they must be **exported in the build shell**, not set with `wrangler secret
+put` (the browser bundle never reads Worker secrets — that was the KID-2465
+root cause). The Chatwoot support widget needs:
+
+- `NEXT_PUBLIC_CHATWOOT_BASE_URL=https://chatwoot.kiddyapp.net`
+- `NEXT_PUBLIC_CHATWOOT_WEBSITE_TOKEN` from the Paperclip secret binding
+  (public client-side value; still never paste it into docs, logs, or chat)
+
+A production build fails without the pair unless the build explicitly sets
+`KIDDY_CHATWOOT_OFF=1`. After deploying, run
+`node scripts/verify-chatwoot-bundle.mjs <deployed host>` and require exit 0
+before sign-off. Full details: `docs/CHATWOOT_WIDGET.md`.
+
 ## One-page checklist for a production deploy
 
 1. `openssl rand -base64 48` → `SESSION_SECRET` (fresh value; rotating the
    old one is the documented one-time global logout).
 2. `openssl rand -base64 48` → `CRON_SECRET`; point the cron job's
    `Authorization` header at it.
-3. Deploy. Boot must succeed; an unauthenticated `POST
-   /api/attendance/sweep` must answer `401 {"ok":false}` and the authorized
-   call `200 {"ok":true}`.
-4. If a boot ever fails with a `KID-1175/F-04` error, resolve the secret
+3. Export both Chatwoot build values (or `KIDDY_CHATWOOT_OFF=1`), then build
+   and deploy. A missing pair fails the build before a bundle is produced.
+4. Run `node scripts/verify-chatwoot-bundle.mjs <deployed host>` and require
+   exit 0.
+5. Boot must succeed; an unauthenticated `POST /api/attendance/sweep` must
+   answer `401 {"ok":false}` and the authorized call `200 {"ok":true}`.
+6. If a boot ever fails with a `KID-1175/F-04` error, resolve the secret
    first — there is deliberately no override switch.
 
 Out of scope here (separate tasks): RLS, security headers, rate limiting.
