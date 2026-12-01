@@ -24,6 +24,7 @@ import {
   addContactAction,
   createIncidentAction,
   saveChildStatusAction,
+  deleteChildStatusAction,
   uploadPhotoAction,
   removeChildPhotoAction,
   acknowledgeIncidentAction,
@@ -42,6 +43,7 @@ import { curriculumTree, ensureCurriculumSeeded } from "@/lib/curriculum";
 import ObservationModalTrigger from "@/components/ObservationModalTrigger";
 import MediaUploadForm from "@/components/MediaUploadForm";
 import StatusChipButton from "@/components/StatusChipButton";
+import DeleteStatusButton from "@/components/DeleteStatusButton";
 import { mediaUploadLabels } from "@/lib/media-i18n";
 import { MAX_PHOTO_UPLOAD_BYTES } from "@/lib/media-limits";
 import { queryGet } from "@/lib/db";
@@ -49,6 +51,8 @@ import { CONTACT_RELATIONSHIP_LABELS } from "@/lib/contact-relationship";
 import { i18nForAccount } from "@/lib/i18n-session";
 import { configuredReportDate, todayIso } from "@/lib/report-dates";
 import { fmtDateFor, fmtDateTimeFor, fmtTimeFor, tr, type Locale } from "@/lib/i18n";
+import { zonedDateKey } from "@/lib/timezone";
+import { isAdminRole } from "@/lib/role";
 
 export const dynamic = "force-dynamic";
 
@@ -62,7 +66,7 @@ export default async function PortalChildPage(
     params: Promise<{ id: string }>;
     // KID-180: the Add-contact action lands back here with the family tab +
     // the invite outcome, so the view the staff was working in survives submit.
-    searchParams: Promise<{ tab?: string; date?: string; error?: string; invite?: string; email?: string; activationUrl?: string; inviteDetail?: string; parent?: string }>;
+    searchParams: Promise<{ tab?: string; date?: string; error?: string; invite?: string; email?: string; activationUrl?: string; inviteDetail?: string; parent?: string; deleted?: string }>;
   }
 ) {
   const searchParams = await props.searchParams;
@@ -156,7 +160,7 @@ export default async function PortalChildPage(
         reportDate === today
           ? t("profile.todaysDailyReport")
           : t("profile.dailyReportForDate", { date: fmtDateFor(locale, reportDate, timeZone) }),
-      node: dailyReportTab(child, report, today, todayStatuses, dict, reportDate, locale, timeZone),
+      node: dailyReportTab(child, report, today, todayStatuses, dict, reportDate, locale, timeZone, session.role, session.accountId),
     },
     {
       id: "about",
@@ -212,6 +216,7 @@ export default async function PortalChildPage(
   const relationshipError = searchParams.error === "relationship";
   // KID-2454: the status-log guard rejected a duplicate sleep state or an
   // accidental double-tap; say why instead of dropping the submit silently.
+  // KID-2549: a checked-out child is refused too, and a refused delete says so.
   const statusError =
     searchParams.error === "sleep_state"
       ? "profile.statusSleepStateError"
@@ -221,7 +226,12 @@ export default async function PortalChildPage(
           ? "profile.statusNoSleepError"
           : searchParams.error === "not_checked_in"
             ? "profile.statusNotCheckedInError"
-            : null;
+            : searchParams.error === "checked_out"
+              ? "profile.statusCheckedOutError"
+              : searchParams.error === "delete_forbidden"
+                ? "profile.statusDeleteForbiddenError"
+                : null;
+  const statusDeleted = searchParams.deleted === "1";
   // KID-2450: server-side photo cap refusal (old clients / direct posts).
   const photoError = searchParams.error === "photoType" || searchParams.error === "photoSize";
   // KID-2482: update refused because no classroom was selected.
@@ -288,6 +298,11 @@ export default async function PortalChildPage(
           <p className="small" style={{ margin: 0 }}>
             {t(statusError)}
           </p>
+        </div>
+      )}
+      {statusDeleted && (
+        <div role="status" className="card mt-3" style={{ borderLeft: "4px solid #047857" }}>
+          <p className="small" style={{ margin: 0 }}>{t("profile.statusDeleted")}</p>
         </div>
       )}
       {photoError && (
@@ -383,9 +398,18 @@ export default async function PortalChildPage(
   );
 }
 
-function dailyReportTab(child: any, report: any, today: string, todayStatuses: any[], dict: any, reportDate: string, locale: any, timeZone: string) {
+function dailyReportTab(child: any, report: any, today: string, todayStatuses: any[], dict: any, reportDate: string, locale: any, timeZone: string, viewerRole: string, viewerAccountId: string) {
   const meal = safeJson(report?.meal);
   const t = (key: string, vars?: Record<string, string | number>) => tr(dict, key, vars);
+  // KID-2549: owner/admin may remove any entry; a teacher may remove only their
+  // own entries from the current center-local day. The server action repeats
+  // this check, so the affordance is only a hint.
+  const centerToday = zonedDateKey(new Date(), timeZone);
+  const canDeleteEntry = (s: any) =>
+    isAdminRole(viewerRole) ||
+    (viewerRole === "staff" &&
+      String(s.recorded_by_account_id ?? "") === viewerAccountId &&
+      zonedDateKey(new Date(String(s.recorded_at)), timeZone) === centerToday);
   return (
     <div>
       <DailyReportDateNav
@@ -546,6 +570,17 @@ function dailyReportTab(child: any, report: any, today: string, todayStatuses: a
                   {s.note ? <span className="muted"> — {s.note}</span> : null}
                 </div>
                 <span className="muted">{time(s.recorded_at, locale, timeZone)}{s.recorded_by_name ? ` · ${s.recorded_by_name}` : ""}</span>
+                {canDeleteEntry(s) && (
+                  <form action={deleteChildStatusAction} style={{ marginLeft: 8 }}>
+                    <input type="hidden" name="childId" value={child.id as string} />
+                    <input type="hidden" name="statusId" value={String(s.id)} />
+                    <input type="hidden" name="statusDate" value={reportDate} />
+                    <DeleteStatusButton
+                      label={t("profile.deleteStatusEntry")}
+                      confirmText={t("profile.deleteStatusConfirm")}
+                    />
+                  </form>
+                )}
               </div>
             ))}
           </div>
