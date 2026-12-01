@@ -153,17 +153,36 @@ export function contentSecurityPolicy() {
     ["report-uri", ["/api/csp-report"]],
   ]);
 
+  // KID-2536: Supabase storage is read by the browser for branding images,
+  // child/staff photos, message attachments and newsfeed media. The exact
+  // project origin is only known at build time when NEXT_PUBLIC_SUPABASE_URL
+  // is inlined, but the Workers deployment carries the Supabase URL as a
+  // runtime secret only. The wildcard pair is therefore unconditional so the
+  // build-time policy still covers signed storage URLs; the violation scan
+  // found these blocked on every production and staging surface.
   const supabase = supabaseOrigin();
+  csp.get("img-src").push("https://*.supabase.co", "https://*.supabase.in");
+  csp.get("media-src").push("https://*.supabase.co", "https://*.supabase.in");
+  csp
+    .get("connect-src")
+    .push(
+      "https://*.supabase.co",
+      "wss://*.supabase.co",
+      "https://*.supabase.in",
+      "wss://*.supabase.in",
+    );
   if (supabase) {
-    csp.get("img-src").push(supabase, "https://*.supabase.co", "https://*.supabase.in");
-    csp.get("media-src").push(supabase, "https://*.supabase.co", "https://*.supabase.in");
-    csp
-      .get("connect-src")
-      .push(supabase, `wss://${hostOf(supabase)}`);
-    csp
-      .get("connect-src")
-      .push("https://*.supabase.co", "wss://*.supabase.co");
+    csp.get("img-src").push(supabase);
+    csp.get("media-src").push(supabase);
+    csp.get("connect-src").push(supabase, `wss://${hostOf(supabase)}`);
   }
+
+  // KID-2536: Cloudflare Web Analytics is injected at the zone edge (observed
+  // as script-src-elem violations on every page in the violation scan). The
+  // beacon script is served by static.cloudflareinsights.com and posts its RUM
+  // payload to cloudflareinsights.com.
+  csp.get("script-src").push("https://static.cloudflareinsights.com");
+  csp.get("connect-src").push("https://cloudflareinsights.com");
 
   const chatwoot = chatwootOrigin();
   if (chatwoot) {
