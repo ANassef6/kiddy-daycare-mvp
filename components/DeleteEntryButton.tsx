@@ -2,10 +2,11 @@
 
 import { useFormStatus } from "react-dom";
 
-// KID-2549: small trash affordance on a status entry. The confirm step keeps a
-// single click from deleting a real entry; the server action re-checks the role
-// and day rules, so this button is only an affordance, not authorization.
-export default function DeleteStatusButton({
+// KID-2549/KID-2553: small trash affordance on a log entry. The confirm step
+// keeps a single click from deleting a real entry; the server action re-checks
+// the role and day rules, so this button is only an affordance, not
+// authorization.
+export default function DeleteEntryButton({
   label,
   confirmText,
 }: {
