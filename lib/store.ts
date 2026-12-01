@@ -1475,7 +1475,7 @@ export async function attendanceHistoryForChild(
         args: [start, end],
       };
   return queryAll(
-    `SELECT ci.id, ci.type, ci.source, ci.is_edit, ci.recorded_at,
+    `SELECT ci.id, ci.type, ci.source, ci.is_edit, ci.recorded_at, ci.account_id,
             a.full_name AS recorded_by_name
      FROM check_in ci
      LEFT JOIN account a ON a.id = ci.account_id
@@ -2254,8 +2254,37 @@ export async function logChildStatus(data: {
   return (await queryGet("SELECT * FROM child_status WHERE id = ?", id))!;
 }
 
-export async function statusesForChild(childId: string, day?: string, limit = 30): Promise<Row[]> {
+export async function statusesForChild(
+  childId: string,
+  day?: string,
+  limit = 30,
+  timeZone?: string
+): Promise<Row[]> {
   if (day) {
+    // KID-2553: the selected day is a center-local calendar day, so translate
+    // it to the UTC half-open range the center's clock occupies before reading
+    // the ledger. The caller may pass the already-resolved zone; otherwise fall
+    // back to the child's own center. `date(recorded_at)` is the UTC day and
+    // would shift entries near midnight out of the selected day.
+    let zone = timeZone;
+    if (!zone) {
+      const child = await queryGet("SELECT institute_id FROM child WHERE id = ?", childId);
+      const instituteId = String(child?.institute_id ?? "");
+      if (instituteId) zone = (await getCenterSchedule(instituteId)).timeZone;
+    }
+    if (zone) {
+      const range = centerDayRange("cs.recorded_at", day, zone);
+      return queryAll(
+        `SELECT cs.*, a.full_name AS recorded_by_name
+         FROM child_status cs
+         LEFT JOIN account a ON a.id = cs.recorded_by_account_id
+         WHERE cs.child_id = ? AND ${range.sql}
+         ORDER BY cs.recorded_at DESC, cs.id DESC LIMIT ?`,
+        childId,
+        ...range.args,
+        limit
+      );
+    }
     return queryAll(
       `SELECT cs.*, a.full_name AS recorded_by_name
        FROM child_status cs

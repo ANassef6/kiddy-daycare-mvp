@@ -2252,3 +2252,46 @@ html[dir="rtl"] .skip-link:focus {
     padding-bottom: 8px;
   }
 }
+
+/* KID-2553: the child daily tab has one day navigator. On a phone it splits
+   into two rows — arrows/date/Today, then a horizontally scrollable chip
+   strip — so the seven day chips never push the controls off-screen. Status
+   and attendance log rows stack their time/actor on the narrowest screens. */
+@media (max-width: 720px) {
+  .daily-date-nav-row {
+    flex-direction: column;
+    align-items: stretch !important;
+    gap: 8px !important;
+  }
+
+  .daily-date-nav-main {
+    flex-wrap: nowrap;
+    width: 100%;
+  }
+
+  .daily-date-nav-main input[type="date"] {
+    flex: 1 1 120px;
+    min-width: 0;
+  }
+
+  .daily-date-nav-chips {
+    flex-wrap: nowrap !important;
+    justify-content: flex-start !important;
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 2px;
+  }
+
+  .daily-date-nav-chips > button {
+    flex: 0 0 auto;
+  }
+}
+
+@media (max-width: 480px) {
+  .daily-log-item {
+    flex-direction: column;
+    align-items: flex-start !important;
+    gap: 4px;
+  }
+}
