@@ -101,6 +101,25 @@ export default async function PortalReportCenterPage(
         </form>
       </div>
 
+      <div className="card mt-4" id="attendance-export">
+        <h3 className="subtitle">{t("reportCenter.attendanceExportTitle")}</h3>
+        <p className="muted small">{t("reportCenter.attendanceExportHint")}</p>
+        <form method="get" action="/api/export" className="row" style={{ gap: 10, alignItems: "flex-end", flexWrap: "wrap" }}>
+          <input type="hidden" name="type" value="attendance" />
+          <div className="col field">
+            <label className="label">{t("reportCenter.from")}</label>
+            <input className="input" type="date" name="from" defaultValue={today} />
+          </div>
+          <div className="col field">
+            <label className="label">{t("reportCenter.to")}</label>
+            <input className="input" type="date" name="to" defaultValue={today} />
+          </div>
+          <div className="field" style={{ alignSelf: "flex-end" }}>
+            <button className="btn btn-primary" type="submit">{t("reportCenter.dlAttendance")}</button>
+          </div>
+        </form>
+      </div>
+
       <h3 className="subtitle">{t("reportCenter.overview")}</h3>
       <div className="grid mb-4">
         <div className="card"><div style={{ fontSize: 28, fontWeight: 800 }}>{stats.childrenCount}</div><div className="muted">{t("reportCenter.colChildren")}</div></div>
