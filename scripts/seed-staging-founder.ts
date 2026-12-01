@@ -95,8 +95,14 @@ async function seed() {
     ownerFullName: "Founder Test Owner",
   });
 
-  const roomA = await store.createRoom(instituteId, "Sunflowers", 12);
-  const roomB = await store.createRoom(instituteId, "Little Stars", 10);
+  // KID-2552: internal fixture — the two-room demo center needs the seed
+  // bypass (never available on a user path).
+  const roomA = await store.createRoom(instituteId, "Sunflowers", 12, undefined, {
+    bypassLimits: true,
+  });
+  const roomB = await store.createRoom(instituteId, "Little Stars", 10, undefined, {
+    bypassLimits: true,
+  });
 
   // Teacher (account role staff + classroom-scoped staff row).
   const teacherStaff = await store.createStaff({
@@ -124,6 +130,7 @@ async function seed() {
     dob: "2022-04-12",
     roomId: String(roomA.id),
     allergies: "None",
+    bypassLimits: true,
   });
   const childB = await store.createChild({
     instituteId,
@@ -132,6 +139,7 @@ async function seed() {
     dob: "2021-11-03",
     roomId: String(roomB.id),
     allergies: "Pollen",
+    bypassLimits: true,
   });
 
   // Parent/guardian.
