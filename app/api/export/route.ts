@@ -50,20 +50,50 @@ export async function GET(req: Request) {
   } else if (type === "attendance") {
     const { attendanceOn, centerToday, getCenterSchedule } = await import("@/lib/store");
     const { zonedWallClock } = await import("@/lib/timezone");
+    const { isIsoDate, shiftIsoDate } = await import("@/lib/report-dates");
     // KID-2437: the export default is the center-local day.
-    const day = url.searchParams.get("day") ?? (await centerToday(instituteId));
+    const today = await centerToday(instituteId);
+    const dayParam = url.searchParams.get("day") ?? "";
+    // KID-2550: honor a chosen day, or a from/to range capped at 30 days,
+    // instead of always exporting today.
+    let days: string[];
+    if (isIsoDate(dayParam)) {
+      days = [String(dayParam)];
+    } else if (isIsoDate(from) || isIsoDate(to)) {
+      const end = isIsoDate(to) ? String(to) : isIsoDate(from) ? String(from) : today;
+      const requestedStart = isIsoDate(from) ? String(from) : end;
+      const earliest = shiftIsoDate(end, -29);
+      const start = requestedStart > end ? end : requestedStart < earliest ? earliest : requestedStart;
+      days = [];
+      for (let d = start; d <= end && days.length < 30; d = shiftIsoDate(d, 1)) days.push(d);
+    } else {
+      days = [today];
+    }
     // KID-2496: export timestamps on the center clock, not raw UTC.
     const timeZone = instituteId ? (await getCenterSchedule(instituteId)).timeZone : undefined;
-    rows = ((await attendanceOn(instituteId, day)) as Record<string, unknown>[]).map((r) => ({
-      child: `${r.first_name} ${r.last_name}`,
-      room: r.room_name ?? "",
-      status: r.last_event ?? "absent",
-      checked_in: timeZone ? zonedWallClock(r.checked_in_at, timeZone) : r.checked_in_at ?? "",
-      checked_in_source: r.checked_in_source ?? "",
-      checked_out: timeZone ? zonedWallClock(r.checked_out_at, timeZone) : r.checked_out_at ?? "",
-      checked_out_source: r.checked_out_source ?? "",
-    }));
-    name = `attendance-${day}.csv`;
+    rows = [];
+    // Scope checks: the export uses the same classroom-scoped read as the page.
+    for (const day of days) {
+      const dayRows = (await attendanceOn(instituteId, day, {
+        accountId: session.accountId,
+      })) as Record<string, unknown>[];
+      rows.push(
+        ...dayRows.map((r) => ({
+          day,
+          child: `${r.first_name} ${r.last_name}`,
+          room: r.room_name ?? "",
+          status: r.last_event ?? "absent",
+          checked_in: timeZone ? zonedWallClock(r.checked_in_at, timeZone) : r.checked_in_at ?? "",
+          checked_in_source: r.checked_in_source ?? "",
+          checked_out: timeZone ? zonedWallClock(r.checked_out_at, timeZone) : r.checked_out_at ?? "",
+          checked_out_source: r.checked_out_source ?? "",
+        }))
+      );
+    }
+    name =
+      days.length === 1
+        ? `attendance-${days[0]}.csv`
+        : `attendance-${days[0]}-to-${days[days.length - 1]}.csv`;
   } else if (type === "children") {
     const gender = (url.searchParams.get("gender") ?? "").toLowerCase();
     const maxAge = Number(url.searchParams.get("maxAge") ?? "") || null;

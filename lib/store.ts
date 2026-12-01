@@ -27,6 +27,7 @@ import {
   type WorkingWeek,
 } from "./working-hours";
 import { localDayBoundsUtc, normalizeTimeZone, zonedDateKey } from "./timezone";
+import { isIsoDate, shiftIsoDate } from "./report-dates";
 import { weekdayOf } from "./staff-schedule";
 import { feedCopyFor, type FeedCopy } from "./i18n";
 import { syncChatwootContactForAccount } from "./chatwoot-contacts";
@@ -1443,6 +1444,61 @@ export async function attendanceOn(
     ...range.args,
     ...range.args,
     ...args
+  );
+}
+
+// KID-2550: the per-child event log reads a center-local date range, capped at
+// 30 days so a crafted query cannot walk the whole ledger.
+export const ATTENDANCE_HISTORY_MAX_DAYS = 30;
+
+/** Normalizes a requested attendance-history window against the center-local
+ *  today: malformed values fall back to `today`, an inverted window collapses
+ *  to its end day, and the start is clamped to the last 30 days. */
+export function normalizeAttendanceHistoryRange(
+  from: unknown,
+  to: unknown,
+  today: string
+): { from: string; to: string } {
+  const end = isIsoDate(to) ? String(to) : today;
+  const requestedStart = isIsoDate(from) ? String(from) : end;
+  const earliest = shiftIsoDate(end, -(ATTENDANCE_HISTORY_MAX_DAYS - 1));
+  if (requestedStart > end) return { from: end, to: end };
+  return { from: requestedStart < earliest ? earliest : requestedStart, to: end };
+}
+
+/** KID-2550: the raw check_in events for one child over a center-local window,
+ *  newest first, with the writing account's name and the bus/manual/auto
+ *  source marker. Read-only; callers own the child-scope check. */
+export async function attendanceHistoryForChild(
+  childId: string,
+  opts: { from?: string; to?: string; limit?: number } = {}
+): Promise<Row[]> {
+  const child = await getChild(childId);
+  const instituteId = String(child?.institute_id ?? "");
+  if (!instituteId) return [];
+  const { timeZone } = await getCenterSchedule(instituteId);
+  const today = zonedDateKey(new Date(), timeZone);
+  const { from, to } = normalizeAttendanceHistoryRange(opts.from, opts.to, today);
+  const start = localDayBoundsUtc(from, timeZone).start.toISOString();
+  const end = localDayBoundsUtc(to, timeZone).end.toISOString();
+  const limit = Math.min(Math.max(opts.limit ?? 200, 1), 500);
+  const range = isPostgresMode()
+    ? { sql: "ci.recorded_at >= ? AND ci.recorded_at < ?", args: [start, end] }
+    : {
+        sql: "datetime(ci.recorded_at) >= datetime(?) AND datetime(ci.recorded_at) < datetime(?)",
+        args: [start, end],
+      };
+  return queryAll(
+    `SELECT ci.id, ci.type, ci.source, ci.is_edit, ci.recorded_at,
+            a.full_name AS recorded_by_name
+     FROM check_in ci
+     LEFT JOIN account a ON a.id = ci.account_id
+     WHERE ci.child_id = ? AND ${range.sql}
+     ORDER BY ci.recorded_at DESC, ci.id DESC
+     LIMIT ?`,
+    childId,
+    ...range.args,
+    limit
   );
 }
 
