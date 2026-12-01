@@ -1,0 +1,46 @@
+{
+  "production": {
+    "windowDays": 7,
+    "cspReportPosts": 49,
+    "violationLogLines": 46,
+    "byDirectiveAndBlockedHost": [
+      {
+        "directive": "script-src-elem",
+        "blockedHost": "static.cloudflareinsights.com",
+        "count": 25
+      },
+      {
+        "directive": "img-src",
+        "blockedHost": "sfetmfmtoubtdyyeyudd.supabase.co",
+        "count": 21
+      }
+    ]
+  },
+  "staging": {
+    "windowDays": 7,
+    "cspReportPosts": 130,
+    "violationLogLines": 120,
+    "byDirectiveAndBlockedHost": [
+      {
+        "directive": "script-src-elem",
+        "blockedHost": "static.cloudflareinsights.com",
+        "count": 66
+      },
+      {
+        "directive": "img-src",
+        "blockedHost": "pjubkhhuccoqboypgpty.supabase.co",
+        "count": 34
+      },
+      {
+        "directive": "media-src",
+        "blockedHost": "pjubkhhuccoqboypgpty.supabase.co",
+        "count": 15
+      },
+      {
+        "directive": "img-src",
+        "blockedHost": "r2-private",
+        "count": 5
+      }
+    ]
+  }
+}
