@@ -8,6 +8,14 @@ import {
 import { normalizeCurrency } from "./currency";
 import { normalizeSubdomainSlug } from "./subdomain";
 import { hasOverdueInvoice, nextMonthStart, type BillingPlan } from "./billing";
+// KID-2552: Demo hard caps are enforced here in the data layer so no action,
+// API path or bulk import can bypass them (pricing plan v3, section 5 rule 5).
+import {
+  assertDemoBusAllowed,
+  assertDemoChildAllowed,
+  assertDemoRoomAllowed,
+  demoBusTrackingAllowed,
+} from "./plan-limits";
 import {
   normalizeWorkingHours,
   encodeWorkingHours,
@@ -151,8 +159,11 @@ export async function createRoom(
   instituteId: string,
   name: string,
   capacity?: number,
-  colour?: string
+  colour?: string,
+  // KID-2552: internal bypass for the demo seed only — never a user path.
+  opts: { bypassLimits?: boolean } = {}
 ): Promise<Row> {
+  await assertDemoRoomAllowed(instituteId, { bypass: opts.bypassLimits });
   const id = uid();
   await queryRun(
     "INSERT INTO room (id, institute_id, name, capacity, colour) VALUES (?, ?, ?, ?, ?)",
@@ -239,7 +250,10 @@ export async function createChild(data: {
   allergies?: string;
   conditions?: string;
   healthNotes?: string;
+  // KID-2552: internal bypass for the demo seed only — never a user path.
+  bypassLimits?: boolean;
 }): Promise<Row> {
+  await assertDemoChildAllowed(data.instituteId, 1, { bypass: data.bypassLimits });
   const childId = uid();
   await queryRun(
     `INSERT INTO child (id, institute_id, branch_id, room_id, first_name, last_name, dob)
@@ -1918,6 +1932,9 @@ export async function setBusStatus(data: {
   if (!child) throw new Error(`setBusStatus: child ${data.childId} not found`);
   const recordedAt = data.recordedAt ?? new Date().toISOString();
   const instituteId = String(child.institute_id ?? "");
+  // KID-2552: bus tracking is excluded from Demo (pricing plan v3, section 5
+  // rule 10). The gate lives here so no action or API path can bypass it.
+  await assertDemoBusAllowed(instituteId);
   const timeZone = instituteId ? (await getCenterSchedule(instituteId)).timeZone : normalizeTimeZone(undefined);
   const day = zonedDateKey(new Date(recordedAt), timeZone);
   const range = centerDayRange("be.recorded_at", day, timeZone);
@@ -2044,6 +2061,11 @@ export async function runBusAutoOffSweep(
       cutoff: cutoff ? cutoff.toISOString() : null,
       reason: cutoff ? "before bus cutoff" : "no working hours configured for today",
     };
+  }
+  // KID-2552: a Demo center without bus tracking never gets system bus
+  // events — skip the sweep instead of throwing past the caller.
+  if (!(await demoBusTrackingAllowed(instituteId))) {
+    return { children: [], cutoff: cutoff.toISOString(), reason: "bus tracking disabled for this plan" };
   }
   const actor = await systemAccountId();
   const today = zonedDateKey(now, timeZone);

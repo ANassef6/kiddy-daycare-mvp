@@ -4,6 +4,8 @@ import { requireSession } from "@/lib/require";
 import { staffIdForAccount } from "@/lib/auth";
 import { isAdminRole } from "@/lib/role";
 import { listRooms, listChildren, staffRooms } from "@/lib/store";
+import { resolveDemoState } from "@/lib/plan-limits";
+import { PLATFORM_CONTACT_EMAIL } from "@/lib/site";
 import { addRoomAction } from "@/lib/actions";
 import { i18nForAccount } from "@/lib/i18n-session";
 import { tr } from "@/lib/i18n";
@@ -15,12 +17,21 @@ export const dynamic = "force-dynamic";
 // KID-221: Rooms (sidebar Tools) used to ship entirely in English — heading,
 // create form, capacity/children counts and the click hint. Localized; the
 // "1 child" case now gets a proper singular form per locale.
-export default async function PortalRoomsPage() {
+export default async function PortalRoomsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
+  const { error } = await searchParams;
   const session = await requireSession();
   const { dict } = await i18nForAccount(session.accountId);
   const t = (key: string, vars?: Record<string, string | number>) => tr(dict, key, vars);
   const iid = await resolveTenantInstituteId();
   await recordToolUsage({ instituteId: String(iid ?? "") || null, accountId: session.accountId, toolKey: "rooms", source: "portal", metadata: null });
+  // KID-2552: the Demo room cap is enforced in the data layer; the banner
+  // explains the limit and the upgrade path when the create was refused.
+  const roomLimitError = error === "demo_room_limit";
+  const roomLimit = roomLimitError && iid ? (await resolveDemoState(String(iid))).roomLimit : 0;
   const allRooms = iid ? await listRooms(iid) : [];
   const children = iid ? await listChildren(iid) : [];
 
@@ -44,6 +55,13 @@ export default async function PortalRoomsPage() {
   return (
     <div>
       <h1 className="title">{t("rooms.title")}</h1>
+      {roomLimitError && (
+        <div role="alert" className="card mb-4" style={{ borderLeft: "4px solid #b91c1c" }}>
+          <p className="small" style={{ margin: 0 }}>
+            {t("rooms.demoRoomLimit", { n: roomLimit, email: PLATFORM_CONTACT_EMAIL })}
+          </p>
+        </div>
+      )}
       {isAdminRole(session.role) && (
         <form className="card mb-4" action={addRoomAction}>
           <div className="row">

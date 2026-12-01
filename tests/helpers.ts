@@ -30,6 +30,13 @@ export async function seedFixture(): Promise<void> {
   await resetDb();
   await seedDemo();
   await queryRun("UPDATE institute SET timezone = 'UTC'");
+  // KID-2552: the shared fixture keeps acting like a healthy Demo center —
+  // generous caps and bus tracking on. The plan-limits suite raises and
+  // lowers these admin-editable settings itself for the boundary tests.
+  await queryRun(
+    "UPDATE pricing_config SET value = '50' WHERE key IN ('demo.room_limit', 'demo.child_limit')"
+  );
+  await queryRun("UPDATE pricing_config SET value = '1' WHERE key = 'demo.bus_tracking'");
 }
 
 // Strict helper for lookup queries that must resolve: throws on a missing row
