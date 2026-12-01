@@ -14,6 +14,8 @@ export function AttendanceCheckIn({
   lastEvent,
   labels = { checkIn: "Check in", checkOut: "Check out", saving: "Saving…" },
   requireLocation = false,
+  busPhase = null,
+  busCheckInHint = "Arriving by bus checks the child in automatically",
   dict = en,
 }: {
   childId: string;
@@ -21,12 +23,20 @@ export function AttendanceCheckIn({
   labels: { checkIn: string; checkOut: string; saving: string };
   /** KID-2503: admins bypass the premises fence on this management surface. */
   requireLocation?: boolean;
+  /** KID-2548: the child's bus phase for the day (null when off the bus). */
+  busPhase?: string | null;
+  /** KID-2548: why the manual check-in is unavailable while on the bus. */
+  busCheckInHint?: string;
   dict?: Dict;
 }) {
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const geo = useGeolocation(requireLocation, dict);
   const checkedIn = lastEvent === "in";
+  // KID-2548: while the child is on the bus to daycare, arriving by bus writes
+  // the check-in (source 'bus'), so a manual Check in must not be offered. The
+  // server auto-check-in stays untouched — this only hides the redundant path.
+  const checkInBlocked = busPhase === "morning_on" && !checkedIn;
   return (
     <div>
       <form
@@ -50,9 +60,11 @@ export function AttendanceCheckIn({
         <input type="hidden" name="childId" value={childId} />
         <input type="hidden" name="type" value={checkedIn ? "out" : "in"} />
         <button
-          className={checkedIn ? "btn btn-ghost small" : "btn btn-primary small"}
+          className={checkInBlocked || checkedIn ? "btn btn-ghost small" : "btn btn-primary small"}
           type="submit"
-          disabled={pending}
+          disabled={pending || checkInBlocked}
+          style={checkInBlocked ? { opacity: 0.4 } : undefined}
+          title={checkInBlocked ? busCheckInHint : undefined}
         >
           {pending ? labels.saving : checkedIn ? labels.checkOut : labels.checkIn}
         </button>
