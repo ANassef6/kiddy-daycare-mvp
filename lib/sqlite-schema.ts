@@ -2,6 +2,22 @@
 // supabase/migrations/0001_init.sql (Postgres) exactly.
 import { normalizeSubdomainSlug } from "./subdomain";
 
+// KID-2543: create an index only when every column it references exists.
+// `CREATE TABLE IF NOT EXISTS` is a no-op on a pre-existing database, so an
+// index in the first schema block can name a column that only an
+// `ALTER TABLE ... ADD COLUMN` later in this function introduces. That throws
+// "no such column" and aborts the entire schema pass, so every later migration
+// (and the billing sweep) is skipped. These indexes are created at the end,
+// behind this check, so fresh and legacy databases converge on one schema.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function createIndexIfColumns(db: any, table: string, columns: string[], sql: string): void {
+  const info = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+  if (info.length === 0) return;
+  const present = new Set(info.map((c) => c.name));
+  if (!columns.every((c) => present.has(c))) return;
+  db.exec(sql);
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function sqliteSchema(db: any): void {
   db.exec(`
@@ -298,7 +314,8 @@ export function sqliteSchema(db: any): void {
     PRIMARY KEY (thread_id, account_id)
   );
 
-  CREATE INDEX IF NOT EXISTS idx_message_thread ON message (thread_id, created_at);
+  -- KID-2543: idx_message_thread is created at the end, after message.thread_id
+  -- is guaranteed to exist on legacy databases.
   CREATE INDEX IF NOT EXISTS idx_message_unread ON message (recipient_account_id, read);
 
   CREATE TABLE IF NOT EXISTS media (
@@ -313,7 +330,7 @@ export function sqliteSchema(db: any): void {
     caption TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
-  CREATE INDEX IF NOT EXISTS idx_media_post ON media (post_id);
+  -- KID-2543: idx_media_post is created at the end, after media.post_id exists.
   CREATE INDEX IF NOT EXISTS idx_media_child ON media (institute_id, child_id);
 
   CREATE TABLE IF NOT EXISTS consent_request (
@@ -333,7 +350,8 @@ export function sqliteSchema(db: any): void {
   );
   CREATE INDEX IF NOT EXISTS idx_consent_request_institute ON consent_request (institute_id);
   CREATE INDEX IF NOT EXISTS idx_consent_request_child ON consent_request (child_id);
-  CREATE INDEX IF NOT EXISTS idx_consent_request_batch ON consent_request (batch_id);
+  -- KID-2543: idx_consent_request_batch is created at the end, after
+  -- consent_request.batch_id exists.
 
   CREATE TABLE IF NOT EXISTS incident_report (
     id TEXT PRIMARY KEY,
@@ -509,7 +527,8 @@ export function sqliteSchema(db: any): void {
 
   CREATE INDEX IF NOT EXISTS idx_billing_child ON child_billing (child_id);
   CREATE INDEX IF NOT EXISTS idx_event_date ON event (institute_id, event_date);
-  CREATE INDEX IF NOT EXISTS idx_event_classroom ON event (classroom_id);
+  -- KID-2543: idx_event_classroom is created at the end, after event.classroom_id
+  -- exists.
   CREATE INDEX IF NOT EXISTS idx_drive_child ON drive_file (child_id);
   CREATE INDEX IF NOT EXISTS idx_obs_child ON learning_observation (child_id);
   CREATE INDEX IF NOT EXISTS idx_form_resp_form ON form_response (form_id);
@@ -551,7 +570,8 @@ export function sqliteSchema(db: any): void {
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
   CREATE INDEX IF NOT EXISTS idx_schedule_staff ON staff_schedule (staff_id);
-  CREATE INDEX IF NOT EXISTS idx_schedule_date ON staff_schedule (schedule_date);
+  -- KID-2543: idx_schedule_date is created at the end, after
+  -- staff_schedule.schedule_date exists.
   CREATE INDEX IF NOT EXISTS idx_schedule_staff_day ON staff_schedule (staff_id, day_of_week);
 
   -- KID-2483: mirror of supabase/migrations/0056 — the rooms worked per shift.
@@ -624,10 +644,12 @@ export function sqliteSchema(db: any): void {
   CREATE INDEX IF NOT EXISTS idx_push_subscription_account
     ON push_subscription (account_id);
   CREATE INDEX IF NOT EXISTS idx_billing_institute ON child_billing (institute_id, due_date);
-  CREATE INDEX IF NOT EXISTS idx_form_resp_status ON form_response (form_id, status);
+  -- KID-2543: idx_form_resp_status is created at the end, after
+  -- form_response.status exists.
   CREATE INDEX IF NOT EXISTS idx_child_status ON child (institute_id, status);
   CREATE INDEX IF NOT EXISTS idx_child_last_date ON child (last_date);
-  CREATE INDEX IF NOT EXISTS idx_staff_last_date ON staff (last_date);
+  -- KID-2543: idx_staff_last_date is created at the end, after staff.last_date
+  -- exists.
 
   -- KID-113: audit log for admin "Resend activation" attempts.
   CREATE TABLE IF NOT EXISTS activation_resend_log (
@@ -711,7 +733,8 @@ export function sqliteSchema(db: any): void {
   CREATE INDEX IF NOT EXISTS idx_branch_billing_institute ON branch_billing (institute_id);
   CREATE INDEX IF NOT EXISTS idx_branch_billing_plan ON branch_billing (plan);
   CREATE INDEX IF NOT EXISTS idx_branch_billing_founding ON branch_billing (founding_client);
-  CREATE INDEX IF NOT EXISTS idx_branch_billing_band ON branch_billing (band_key);
+  -- KID-2543: idx_branch_billing_band is created at the end, after
+  -- branch_billing.band_key exists.
 
   -- KID-245: mirror of supabase/migrations/0028_daycare_invoice.sql — one
   -- invoice per billed cycle, (institute_id, cycle_month) unique so the lazy
@@ -763,14 +786,13 @@ export function sqliteSchema(db: any): void {
     pilot_credit_egp INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
-  CREATE UNIQUE INDEX IF NOT EXISTS uq_daycare_invoice_branch_cycle
-    ON daycare_invoice (branch_id, cycle_month);
+  -- KID-2543: uq_daycare_invoice_branch_cycle and idx_daycare_invoice_branch
+  -- are created at the end, after daycare_invoice.branch_id is guaranteed to
+  -- exist on legacy databases.
   CREATE INDEX IF NOT EXISTS idx_daycare_invoice_status_due
     ON daycare_invoice (status, due_date);
   CREATE INDEX IF NOT EXISTS idx_daycare_invoice_institute
     ON daycare_invoice (institute_id, cycle_month DESC);
-  CREATE INDEX IF NOT EXISTS idx_daycare_invoice_branch
-    ON daycare_invoice (branch_id, cycle_month DESC);
 
   -- KID-2434/2435: mirror of the pricing-band migrations — the six
   -- operator-editable standard monthly bands plus the demo and founding-
@@ -1580,4 +1602,69 @@ export function sqliteSchema(db: any): void {
         )
         WHERE staff_id IS NULL AND role <> 'parent'`);
     } catch {}
+
+  // KID-2543: indexes that reference a column added by an ALTER TABLE in this
+  // function. They run last so a pre-existing database (where the first block's
+  // CREATE TABLE IF NOT EXISTS was a no-op) has every column before the index
+  // is attempted, and the column check keeps a re-run idempotent.
+  createIndexIfColumns(
+    db,
+    "message",
+    ["thread_id", "created_at"],
+    "CREATE INDEX IF NOT EXISTS idx_message_thread ON message (thread_id, created_at)"
+  );
+  createIndexIfColumns(
+    db,
+    "media",
+    ["post_id"],
+    "CREATE INDEX IF NOT EXISTS idx_media_post ON media (post_id)"
+  );
+  createIndexIfColumns(
+    db,
+    "consent_request",
+    ["batch_id"],
+    "CREATE INDEX IF NOT EXISTS idx_consent_request_batch ON consent_request (batch_id)"
+  );
+  createIndexIfColumns(
+    db,
+    "event",
+    ["classroom_id"],
+    "CREATE INDEX IF NOT EXISTS idx_event_classroom ON event (classroom_id)"
+  );
+  createIndexIfColumns(
+    db,
+    "staff_schedule",
+    ["schedule_date"],
+    "CREATE INDEX IF NOT EXISTS idx_schedule_date ON staff_schedule (schedule_date)"
+  );
+  createIndexIfColumns(
+    db,
+    "staff",
+    ["last_date"],
+    "CREATE INDEX IF NOT EXISTS idx_staff_last_date ON staff (last_date)"
+  );
+  createIndexIfColumns(
+    db,
+    "form_response",
+    ["form_id", "status"],
+    "CREATE INDEX IF NOT EXISTS idx_form_resp_status ON form_response (form_id, status)"
+  );
+  createIndexIfColumns(
+    db,
+    "branch_billing",
+    ["band_key"],
+    "CREATE INDEX IF NOT EXISTS idx_branch_billing_band ON branch_billing (band_key)"
+  );
+  createIndexIfColumns(
+    db,
+    "daycare_invoice",
+    ["branch_id", "cycle_month"],
+    "CREATE UNIQUE INDEX IF NOT EXISTS uq_daycare_invoice_branch_cycle ON daycare_invoice (branch_id, cycle_month)"
+  );
+  createIndexIfColumns(
+    db,
+    "daycare_invoice",
+    ["branch_id", "cycle_month"],
+    "CREATE INDEX IF NOT EXISTS idx_daycare_invoice_branch ON daycare_invoice (branch_id, cycle_month DESC)"
+  );
 }
