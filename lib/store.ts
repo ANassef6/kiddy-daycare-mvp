@@ -2082,7 +2082,12 @@ const CHILD_STATUS_FELL_ASLEEP = ["fellAsleep", "Fell asleep", "خلد إلى ا
 const CHILD_STATUS_WOKE_UP = ["wokeUp", "Woke up", "استيقظ"];
 const CHILD_STATUS_DUPLICATE_WINDOW_MS = 60_000;
 
-export type ChildStatusGuardReason = "sleep-state" | "no-sleep" | "duplicate" | "not-checked-in";
+export type ChildStatusGuardReason =
+  | "sleep-state"
+  | "no-sleep"
+  | "duplicate"
+  | "not-checked-in"
+  | "checked-out";
 
 export class ChildStatusGuardError extends Error {
   readonly reason: ChildStatusGuardReason;
@@ -2105,10 +2110,12 @@ export async function logChildStatus(data: {
   const recordedAt = data.recordedAt ? new Date(data.recordedAt) : new Date();
   const recordedAtIso = recordedAt.toISOString();
 
-  // Guard 0 (KID-2454 scope addition): a status entry only makes sense for a
-  // child who attended today. Any check-in row for the center-local day
-  // satisfies it — including a child already checked out (late notes stay
-  // valid). Only a day with no check-in at all is refused.
+  // Guard 0 (KID-2454 scope addition, KID-2549 reversal): a status entry only
+  // makes sense for a child who is currently checked in. A day with no
+  // check-in at all is refused, and so is a day whose latest check_in event is
+  // 'out' — once the child is checked out the log closes until a fresh
+  // check-in. (KID-2454 previously allowed late notes after checkout; the
+  // founder reversed that rule in KID-215.)
   const child = await getChild(data.childId);
   const instituteId = String(child?.institute_id ?? "");
   const timeZone = instituteId ? (await getCenterSchedule(instituteId)).timeZone : undefined;
@@ -2117,11 +2124,14 @@ export async function logChildStatus(data: {
     ? centerDayRange("recorded_at", day, timeZone)
     : { sql: "date(recorded_at) = ?", args: [day] };
   const attendance = await queryGet(
-    `SELECT id FROM check_in WHERE child_id = ? AND ${dayRange.sql} LIMIT 1`,
+    `SELECT type FROM check_in
+      WHERE child_id = ? AND ${dayRange.sql}
+      ORDER BY recorded_at DESC, id DESC LIMIT 1`,
     data.childId,
     ...dayRange.args
   );
   if (!attendance) throw new ChildStatusGuardError("not-checked-in");
+  if (String(attendance.type) === "out") throw new ChildStatusGuardError("checked-out");
 
   // Guard 1 — sleep state: sleep entries must alternate. A second "fell
   // asleep" with no wake-up in between is a duplicate, and "woke up" needs a

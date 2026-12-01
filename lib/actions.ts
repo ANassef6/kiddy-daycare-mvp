@@ -22,7 +22,7 @@ import {
 import { sessionCookieOptions } from "@/lib/auth";
 import { queryGet, queryRun, queryAll, ensureSchema, isForeignKeyViolation } from "@/lib/db";
 import { normalizeCurrency } from "@/lib/currency";
-import { isValidTimeZone } from "@/lib/timezone";
+import { isValidTimeZone, zonedDateKey } from "@/lib/timezone";
 import { parsePaymentLink } from "@/lib/instapay";
 import { validatePaymentProof, paymentProofFilename } from "@/lib/payment-proof";
 import { validateContract, contractStorageFilename } from "@/lib/contract";
@@ -79,6 +79,7 @@ import {
   createRoom,
   updateRoom,
   getRoom,
+  getChild,
   addContact,
   logChildStatus,
   ChildStatusGuardError,
@@ -2960,13 +2961,72 @@ export async function saveChildStatusAction(formData: FormData) {
               ? "no_sleep"
               : err.reason === "not-checked-in"
                 ? "not_checked_in"
-                : "duplicate";
+                : err.reason === "checked-out"
+                  ? "checked_out"
+                  : "duplicate";
         redirect(`${dailyHref}&error=${code}`);
       }
       throw err;
     }
   }
   redirect(dailyHref);
+}
+
+// KID-2549: a mistaken status entry can be removed, but never edited (delete
+// then log again). Owner/admin remove any entry; a teacher (account role
+// "staff") removes only their own entries from the current center-local day; a
+// caregiver ("carer") and every other role are refused. Every delete writes an
+// audit_event row before the hard delete.
+export async function deleteChildStatusAction(formData: FormData) {
+  const me = await authAccount();
+  await ensureSchema();
+  const childId = String(formData.get("childId") ?? "");
+  const statusId = String(formData.get("statusId") ?? "");
+  const dailyHref = `/portal/children/${childId}?tab=daily&date=${encodeURIComponent(
+    configuredReportDate(formData.get("statusDate"), todayIso())
+  )}`;
+  if (!childId || !statusId) redirect(dailyHref);
+  await assertChildInScope(childId, me);
+
+  const entry = await queryGet(
+    "SELECT id, child_id, kind, value, recorded_by_account_id, recorded_at FROM child_status WHERE id = ? AND child_id = ?",
+    statusId,
+    childId
+  );
+  if (!entry) redirect(dailyHref);
+
+  const child = await getChild(childId);
+  const instituteId = String(child?.institute_id ?? "");
+  const { getCenterSchedule } = await import("@/lib/store");
+  const timeZone = instituteId ? (await getCenterSchedule(instituteId)).timeZone : undefined;
+  const recordedAt = new Date(String(entry.recorded_at));
+  const entryDay = timeZone ? zonedDateKey(recordedAt, timeZone) : String(entry.recorded_at).slice(0, 10);
+  const currentDay = timeZone ? zonedDateKey(new Date(), timeZone) : todayIso();
+
+  const allowed =
+    isAdminRole(me.role) ||
+    (me.role === "staff" &&
+      String(entry.recorded_by_account_id ?? "") === me.accountId &&
+      entryDay === currentDay);
+  if (!allowed) redirect(`${dailyHref}&error=delete_forbidden`);
+
+  await queryRun("DELETE FROM child_status WHERE id = ? AND child_id = ?", statusId, childId);
+  await recordAuditEvent({
+    instituteId,
+    actorAccountId: me.accountId,
+    action: "delete",
+    entityType: "child_status",
+    entityId: statusId,
+    summary: `Deleted a ${String(entry.kind)} status entry`,
+    metadata: {
+      childId,
+      day: entryDay,
+      kind: String(entry.kind),
+      value: String(entry.value),
+      recordedByAccountId: entry.recorded_by_account_id ?? null,
+    },
+  });
+  redirect(`${dailyHref}&deleted=1`);
 }
 
 export async function addContactAction(formData: FormData) {
