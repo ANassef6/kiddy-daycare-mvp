@@ -85,11 +85,16 @@ describe("KID-1178/F-03 the CSP is tailored to this app", () => {
     process.env.NEXT_PUBLIC_SUPABASE_URL = "https://abcdefgh.supabase.co";
     try {
       const csp = contentSecurityPolicy();
-      expect(csp).toContain("img-src 'self' data: blob: https://abcdefgh.supabase.co");
-      expect(csp).toContain("https://*.supabase.co https://*.supabase.in");
-      expect(csp).toContain("wss://abcdefgh.supabase.co");
-      expect(csp).toContain("wss://*.supabase.co");
-      expect(csp.split("img-src")[1]?.split(";")[0]).not.toContain("wss:");
+      const directive = (name: string) =>
+        csp.split("; ").find((entry) => entry.startsWith(`${name} `)) ?? "";
+      expect(directive("img-src").split(" ")).toContain("https://abcdefgh.supabase.co");
+      expect(directive("img-src").split(" ")).toContain("https://*.supabase.co");
+      expect(directive("img-src").split(" ")).toContain("https://*.supabase.in");
+      expect(directive("connect-src").split(" ")).toContain(
+        "wss://abcdefgh.supabase.co"
+      );
+      expect(directive("connect-src").split(" ")).toContain("wss://*.supabase.co");
+      expect(directive("img-src")).not.toContain("wss:");
     } finally {
       delete process.env.NEXT_PUBLIC_SUPABASE_URL;
     }
@@ -99,10 +104,12 @@ describe("KID-1178/F-03 the CSP is tailored to this app", () => {
     process.env.NEXT_PUBLIC_CHATWOOT_BASE_URL = "https://chat.example.com";
     try {
       const csp = contentSecurityPolicy();
-      expect(csp).toContain("script-src 'self' 'unsafe-inline' https://chat.example.com");
-      expect(csp).toContain("frame-src 'self' https://chat.example.com");
-      expect(csp).toContain("wss://chat.example.com");
-      expect(csp).toContain("img-src 'self' data: blob: https://chat.example.com");
+      const directive = (name: string) =>
+        csp.split("; ").find((entry) => entry.startsWith(`${name} `)) ?? "";
+      expect(directive("script-src").split(" ")).toContain("https://chat.example.com");
+      expect(directive("frame-src").split(" ")).toContain("https://chat.example.com");
+      expect(directive("connect-src").split(" ")).toContain("wss://chat.example.com");
+      expect(directive("img-src").split(" ")).toContain("https://chat.example.com");
     } finally {
       delete process.env.NEXT_PUBLIC_CHATWOOT_BASE_URL;
     }
@@ -127,8 +134,37 @@ describe("KID-1178/F-03 the CSP is tailored to this app", () => {
     expect(directive("frame-src")).not.toContain(r2Origin);
   });
 
-  it("stays quiet about third parties that are not configured", () => {
-    expect(contentSecurityPolicy()).not.toContain("supabase");
+  it("always covers Supabase storage wildcards because the project URL is runtime-only (KID-2536)", () => {
+    delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const csp = contentSecurityPolicy();
+    const directive = (name: string) =>
+      csp.split("; ").find((entry) => entry.startsWith(`${name} `)) ?? "";
+    expect(directive("img-src").split(" ")).toContain("https://*.supabase.co");
+    expect(directive("img-src").split(" ")).toContain("https://*.supabase.in");
+    expect(directive("media-src").split(" ")).toContain("https://*.supabase.co");
+    expect(directive("connect-src").split(" ")).toContain("wss://*.supabase.co");
+    // The wildcard never grants script or frame privileges.
+    expect(directive("script-src")).not.toContain("https://*.supabase.co");
+    expect(directive("frame-src")).not.toContain("https://*.supabase.co");
+  });
+
+  it("allows the edge-injected Cloudflare Web Analytics beacon (KID-2536)", () => {
+    const csp = contentSecurityPolicy();
+    const directive = (name: string) =>
+      csp.split("; ").find((entry) => entry.startsWith(`${name} `)) ?? "";
+    expect(directive("script-src").split(" ")).toContain(
+      "https://static.cloudflareinsights.com"
+    );
+    expect(directive("connect-src").split(" ")).toContain(
+      "https://cloudflareinsights.com"
+    );
+    expect(directive("frame-src")).not.toContain(
+      "https://static.cloudflareinsights.com"
+    );
+  });
+
+  it("stays quiet about the Chatwoot widget when it is not configured", () => {
+    delete process.env.NEXT_PUBLIC_CHATWOOT_BASE_URL;
     expect(contentSecurityPolicy()).not.toContain("chatwoot");
   });
 });
