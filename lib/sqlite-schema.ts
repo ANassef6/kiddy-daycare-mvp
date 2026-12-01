@@ -812,7 +812,8 @@ export function sqliteSchema(db: any): void {
     ('demo.room_limit', '1'),
     ('demo.child_limit', '20'),
     ('demo.branded_app', '1'),
-    ('demo.bus_tracking', '1'),
+    -- KID-2552 (pricing plan v3 rule 10): bus tracking is excluded from Demo.
+    ('demo.bus_tracking', '0'),
     ('founding.enabled', '1'),
     ('founding.cap', '10'),
     ('founding.offer_days', '90'),
@@ -1218,10 +1219,24 @@ export function sqliteSchema(db: any): void {
   db.exec(
     "CREATE INDEX IF NOT EXISTS idx_branch_billing_band ON branch_billing (band_key)"
   );
-  // KID-2435: mirror of 0052 — bus tracking and branded app are always on.
+  // KID-2435: mirror of 0052 — bus tracking is included in every paid band
+  // and branded app is always on for demo accounts.
   db.exec("UPDATE pricing_band SET bus_tracking_included = 1");
   db.exec(
-    "UPDATE pricing_config SET value = '1' WHERE key IN ('demo.branded_app', 'demo.bus_tracking')"
+    "UPDATE pricing_config SET value = '1' WHERE key = 'demo.branded_app'"
+  );
+  // KID-2552: mirror of 0065 — demo bus tracking returns to OFF (pricing plan
+  // v3 section 5 rule 10: bus tracking is excluded from Demo). Runs once per
+  // database; the `kid2552.demo_bus_gate` marker keeps operator edits made
+  // afterwards on /platform/pricing durable across restarts.
+  db.exec(
+    "INSERT OR IGNORE INTO pricing_config (key, value) VALUES ('kid2552.demo_bus_gate', 'pending')"
+  );
+  db.exec(
+    "UPDATE pricing_config SET value = '0' WHERE key = 'demo.bus_tracking' AND (SELECT value FROM pricing_config WHERE key = 'kid2552.demo_bus_gate') = 'pending'"
+  );
+  db.exec(
+    "UPDATE pricing_config SET value = 'done' WHERE key = 'kid2552.demo_bus_gate'"
   );
   // KID-2435 v3: mirror of 0050 — the branch is the subscription record.
   // Add the invoice branch anchor for databases created before it, move the
