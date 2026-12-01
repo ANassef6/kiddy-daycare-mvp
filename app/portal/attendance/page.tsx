@@ -203,6 +203,8 @@ export default async function PortalAttendancePage(
                         childId={r.id as string}
                         lastEvent={r.last_event}
                         requireLocation={requireCheckInLocation}
+                        busPhase={phase}
+                        busCheckInHint={tr(dict, "attendance.busCheckInAutoHint")}
                         dict={dict}
                         labels={{
                           checkIn: tr(dict, "attendees.checkIn"),
