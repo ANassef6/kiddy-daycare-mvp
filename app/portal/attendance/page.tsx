@@ -10,6 +10,7 @@ import { BusStatusButtons } from "@/components/BusStatusButtons";
 import { recordToolUsage } from "@/lib/tool-usage";
 import { i18nForAccount } from "@/lib/i18n-session";
 import { fmtDateFor, fmtTimeFor, tr } from "@/lib/i18n";
+import { isIsoDate } from "@/lib/report-dates";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +25,10 @@ export default async function PortalAttendancePage(
   const iid = await resolveTenantInstituteId();
   await recordToolUsage({ instituteId: String(iid ?? "") || null, accountId: session.accountId, toolKey: "attendance", source: "portal", metadata: null });
   // KID-2437: the default day is the center's local calendar day.
-  const day = searchParams.day ?? (iid ? await centerToday(iid) : new Date().toISOString().slice(0, 10));
+  const today = iid ? await centerToday(iid) : new Date().toISOString().slice(0, 10);
+  // KID-2550: the visible date picker drives the same `?day=` parameter; a
+  // malformed value falls back to the center-local today.
+  const day = isIsoDate(searchParams.day) ? String(searchParams.day) : today;
   const q = searchParams.q ?? "";
   const roomId = searchParams.room ?? "";
 
@@ -106,8 +110,11 @@ export default async function PortalAttendancePage(
       )}
 
       <form className="card mb-4" method="get">
-        <input type="hidden" name="day" value={day} />
         <div className="row" style={{ alignItems: "flex-end", gap: 12 }}>
+          <div className="col field" style={{ minWidth: 170 }}>
+            <label className="label">{tr(dict, "attendance.dayLabel")}</label>
+            <input className="input" type="date" name="day" defaultValue={day} max={today} />
+          </div>
           <div className="col field" style={{ minWidth: 180 }}>
             <label className="label">{tr(dict, "attendance.searchLabel")}</label>
             <input className="input" name="q" defaultValue={q} placeholder={tr(dict, "attendance.searchPlaceholder")} />
@@ -124,7 +131,13 @@ export default async function PortalAttendancePage(
           <div>
             <button className="btn btn-ghost" type="submit">{tr(dict, "attendance.filter")}</button>
           </div>
-          {(q || effectiveRoomId) && (
+          <a
+            className="btn btn-ghost"
+            href={`/api/export?type=attendance&day=${day}`}
+          >
+            {tr(dict, "attendance.export")}
+          </a>
+          {(q || effectiveRoomId || day !== today) && (
             <Link href="/portal/attendance" className="btn btn-ghost">{tr(dict, "attendance.clear")}</Link>
           )}
         </div>

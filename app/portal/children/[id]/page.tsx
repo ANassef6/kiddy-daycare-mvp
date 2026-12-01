@@ -16,6 +16,7 @@ import {
   listConsents,
   isChildInScope,
   getInstitute,
+  attendanceHistoryForChild,
 } from "@/lib/store";
 import { DEFAULT_CURRENCY, normalizeCurrency } from "@/lib/currency";
 import {
@@ -24,6 +25,8 @@ import {
   addContactAction,
   createIncidentAction,
   saveChildStatusAction,
+  deleteChildStatusAction,
+  deleteCheckInRecordAction,
   uploadPhotoAction,
   removeChildPhotoAction,
   acknowledgeIncidentAction,
@@ -42,6 +45,7 @@ import { curriculumTree, ensureCurriculumSeeded } from "@/lib/curriculum";
 import ObservationModalTrigger from "@/components/ObservationModalTrigger";
 import MediaUploadForm from "@/components/MediaUploadForm";
 import StatusChipButton from "@/components/StatusChipButton";
+import DeleteEntryButton from "@/components/DeleteEntryButton";
 import { mediaUploadLabels } from "@/lib/media-i18n";
 import { MAX_PHOTO_UPLOAD_BYTES } from "@/lib/media-limits";
 import { queryGet } from "@/lib/db";
@@ -49,6 +53,9 @@ import { CONTACT_RELATIONSHIP_LABELS } from "@/lib/contact-relationship";
 import { i18nForAccount } from "@/lib/i18n-session";
 import { configuredReportDate, todayIso } from "@/lib/report-dates";
 import { fmtDateFor, fmtDateTimeFor, fmtTimeFor, tr, type Locale } from "@/lib/i18n";
+import { zonedDateKey } from "@/lib/timezone";
+import { isAdminRole } from "@/lib/role";
+import { canDeleteAttendanceRecord } from "@/lib/attendance-permissions";
 
 export const dynamic = "force-dynamic";
 
@@ -62,7 +69,7 @@ export default async function PortalChildPage(
     params: Promise<{ id: string }>;
     // KID-180: the Add-contact action lands back here with the family tab +
     // the invite outcome, so the view the staff was working in survives submit.
-    searchParams: Promise<{ tab?: string; date?: string; error?: string; invite?: string; email?: string; activationUrl?: string; inviteDetail?: string; parent?: string }>;
+    searchParams: Promise<{ tab?: string; date?: string; error?: string; invite?: string; email?: string; activationUrl?: string; inviteDetail?: string; parent?: string; deleted?: string; histDeleted?: string }>;
   }
 ) {
   const searchParams = await props.searchParams;
@@ -86,24 +93,25 @@ export default async function PortalChildPage(
     notFound();
   }
 
-  // KID-472 item 4: the daily report is date-navigable. `?date=` (validated —
-  // anything malformed falls back to today) selects which day's record the
-  // staff member edits; the status log card below keeps its existing today
-  // semantics ("logged instantly"), so it stays pinned to today.
+  // KID-472 item 4 / KID-2553: `?date=` (validated — anything malformed falls
+  // back to today) is the single day selector for the whole tab. The daily
+  // report, status log and check-in/out history all read this day, so the page
+  // has no competing date controls.
   const today = todayIso();
   const reportDate = configuredReportDate(searchParams.date, today);
-  const [report, contacts, incidents, status, todayStatuses, observations, billing, media, consents, rooms] =
+  const [report, contacts, incidents, status, dayStatuses, observations, billing, media, consents, rooms, attendanceHistory] =
     await Promise.all([
       reportFor(child.id, reportDate),
       listContacts(child.id),
       incidentsForChild(child.id),
       todayStatus(child.id),
-      statusesForChild(child.id, today),
+      statusesForChild(child.id, reportDate, 30, timeZone),
       observationsForChild(child.id),
       listChildBilling(child.id),
       iid ? listMedia(iid, child.id) : Promise.resolve([]),
       iid ? listConsents(iid) : Promise.resolve([]),
       iid ? listRooms(iid) : Promise.resolve([]),
+      attendanceHistoryForChild(child.id, { from: reportDate, to: reportDate }),
     ]);
   const meal = safeJson(report?.meal);
   const branding = await getBranding();
@@ -156,7 +164,19 @@ export default async function PortalChildPage(
         reportDate === today
           ? t("profile.todaysDailyReport")
           : t("profile.dailyReportForDate", { date: fmtDateFor(locale, reportDate, timeZone) }),
-      node: dailyReportTab(child, report, today, todayStatuses, dict, reportDate, locale, timeZone),
+      node: dailyReportTab(
+        child,
+        report,
+        today,
+        dayStatuses,
+        dict,
+        reportDate,
+        locale,
+        timeZone,
+        session.role,
+        session.accountId,
+        attendanceHistory
+      ),
     },
     {
       id: "about",
@@ -212,6 +232,7 @@ export default async function PortalChildPage(
   const relationshipError = searchParams.error === "relationship";
   // KID-2454: the status-log guard rejected a duplicate sleep state or an
   // accidental double-tap; say why instead of dropping the submit silently.
+  // KID-2549: a checked-out child is refused too, and a refused delete says so.
   const statusError =
     searchParams.error === "sleep_state"
       ? "profile.statusSleepStateError"
@@ -221,7 +242,17 @@ export default async function PortalChildPage(
           ? "profile.statusNoSleepError"
           : searchParams.error === "not_checked_in"
             ? "profile.statusNotCheckedInError"
-            : null;
+            : searchParams.error === "checked_out"
+              ? "profile.statusCheckedOutError"
+              : searchParams.error === "delete_forbidden"
+                ? "profile.statusDeleteForbiddenError"
+                : searchParams.error === "attendance_delete_forbidden"
+                  ? "attendance.deleteForbiddenError"
+                  : null;
+  const statusDeleted = searchParams.deleted === "1";
+  // KID-2553: an attendance delete reports its own outcome so the banner does
+  // not call a check-in/out row a status entry.
+  const attendanceDeleted = searchParams.histDeleted === "1";
   // KID-2450: server-side photo cap refusal (old clients / direct posts).
   const photoError = searchParams.error === "photoType" || searchParams.error === "photoSize";
   // KID-2482: update refused because no classroom was selected.
@@ -288,6 +319,16 @@ export default async function PortalChildPage(
           <p className="small" style={{ margin: 0 }}>
             {t(statusError)}
           </p>
+        </div>
+      )}
+      {statusDeleted && (
+        <div role="status" className="card mt-3" style={{ borderLeft: "4px solid #047857" }}>
+          <p className="small" style={{ margin: 0 }}>{t("profile.statusDeleted")}</p>
+        </div>
+      )}
+      {attendanceDeleted && (
+        <div role="status" className="card mt-3" style={{ borderLeft: "4px solid #047857" }}>
+          <p className="small" style={{ margin: 0 }}>{t("attendance.historyDeleted")}</p>
         </div>
       )}
       {photoError && (
@@ -383,9 +424,40 @@ export default async function PortalChildPage(
   );
 }
 
-function dailyReportTab(child: any, report: any, today: string, todayStatuses: any[], dict: any, reportDate: string, locale: any, timeZone: string) {
+function dailyReportTab(
+  child: any,
+  report: any,
+  today: string,
+  dayStatuses: any[],
+  dict: any,
+  reportDate: string,
+  locale: any,
+  timeZone: string,
+  viewerRole: string,
+  viewerAccountId: string,
+  attendanceHistory: any[]
+) {
   const meal = safeJson(report?.meal);
   const t = (key: string, vars?: Record<string, string | number>) => tr(dict, key, vars);
+  // KID-2549: owner/admin may remove any entry; a teacher may remove only their
+  // own entries from the current center-local day. The server action repeats
+  // this check, so the affordance is only a hint.
+  const centerToday = zonedDateKey(new Date(), timeZone);
+  const canDeleteEntry = (s: any) =>
+    isAdminRole(viewerRole) ||
+    (viewerRole === "staff" &&
+      String(s.recorded_by_account_id ?? "") === viewerAccountId &&
+      zonedDateKey(new Date(String(s.recorded_at)), timeZone) === centerToday);
+  // KID-2553: attendance rows use the same ladder plus a manual-source
+  // restriction, shared with the server action through one helper.
+  const canDeleteAttendance = (e: any) =>
+    canDeleteAttendanceRecord({
+      role: viewerRole,
+      accountId: viewerAccountId,
+      record: e,
+      centerToday,
+      timeZone,
+    });
   return (
     <div>
       <DailyReportDateNav
@@ -454,7 +526,9 @@ function dailyReportTab(child: any, report: any, today: string, todayStatuses: a
       </div>
 
       <div className="card mb-4">
-        <h3 className="subtitle">{t("profile.statusLog")}</h3>
+        <h3 className="subtitle">
+          {t("profile.statusLogForDate", { date: fmtDateFor(locale, reportDate, timeZone) })}
+        </h3>
         <p className="small muted">{t("profile.loggedInstantly")}</p>
         <div className="row mt-2">
           <div className="col">
@@ -534,20 +608,82 @@ function dailyReportTab(child: any, report: any, today: string, todayStatuses: a
           <div><button className="btn btn-ghost" type="submit">{t("profile.logStatus")}</button></div>
         </form>
 
-        {todayStatuses.length === 0 ? (
+        {dayStatuses.length === 0 ? (
           <p className="muted small mt-3">{t("profile.noStatusYet")}</p>
         ) : (
           <div className="mt-3" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            {todayStatuses.map((s: any) => (
-              <div className="list-item small" key={s.id}>
+            {dayStatuses.map((s: any) => (
+              <div className="list-item small daily-log-item" key={s.id}>
                 <span className={`status-chip status-chip-${String(s.kind)}`}>{kindName(String(s.kind), t)}</span>
                 <div>
                   <strong>{displayValue(String(s.kind), String(s.value), t)}</strong>
                   {s.note ? <span className="muted"> — {s.note}</span> : null}
                 </div>
                 <span className="muted">{time(s.recorded_at, locale, timeZone)}{s.recorded_by_name ? ` · ${s.recorded_by_name}` : ""}</span>
+                {canDeleteEntry(s) && (
+                  <form action={deleteChildStatusAction} style={{ marginLeft: 8 }}>
+                    <input type="hidden" name="childId" value={child.id as string} />
+                    <input type="hidden" name="statusId" value={String(s.id)} />
+                    <input type="hidden" name="statusDate" value={reportDate} />
+                    <DeleteEntryButton
+                      label={t("profile.deleteStatusEntry")}
+                      confirmText={t("profile.deleteStatusConfirm")}
+                    />
+                  </form>
+                )}
               </div>
             ))}
+          </div>
+        )}
+      </div>
+
+      <div className="card mb-4">
+        <h3 className="subtitle">
+          {t("attendance.historyForDate", { date: fmtDateFor(locale, reportDate, timeZone) })}
+        </h3>
+        <p className="small muted">{t("attendance.historyHint")}</p>
+
+        {attendanceHistory.length === 0 ? (
+          <p className="muted small mt-3">{t("attendance.historyEmpty")}</p>
+        ) : (
+          <div className="mt-3" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            {attendanceHistory.map((e: any) => {
+              const source = String(e.source ?? "");
+              const sourceLabel =
+                source === "bus"
+                  ? t("attendance.historySourceBus")
+                  : source === "auto_end_of_day"
+                    ? t("attendance.historySourceAuto")
+                    : t("attendance.historySourceManual");
+              return (
+                <div className="list-item small daily-log-item" key={e.id}>
+                  <span className={`badge ${e.type === "in" ? "badge-green" : "badge-gray"}`}>
+                    {e.type === "in" ? t("attendance.historyIn") : t("attendance.historyOut")}
+                  </span>
+                  <div>
+                    <strong>{fmtDateTimeFor(locale, e.recorded_at, timeZone)}</strong>{" "}
+                    <span className={`badge ${source === "bus" ? "badge-green" : "badge-gray"}`}>
+                      {sourceLabel}
+                    </span>
+                    {Number(e.is_edit) === 1 && (
+                      <span className="badge" style={{ marginLeft: 6 }}>{t("attendance.historyEdited")}</span>
+                    )}
+                  </div>
+                  <span className="muted">{String(e.recorded_by_name ?? "—")}</span>
+                  {canDeleteAttendance(e) && (
+                    <form action={deleteCheckInRecordAction} style={{ marginLeft: 8 }}>
+                      <input type="hidden" name="childId" value={child.id as string} />
+                      <input type="hidden" name="attendanceId" value={String(e.id)} />
+                      <input type="hidden" name="day" value={reportDate} />
+                      <DeleteEntryButton
+                        label={t("attendance.deleteRecord")}
+                        confirmText={t("attendance.deleteConfirm")}
+                      />
+                    </form>
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
       </div>
