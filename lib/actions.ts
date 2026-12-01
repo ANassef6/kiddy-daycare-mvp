@@ -62,6 +62,9 @@ import {
   BusCycleError,
   type BusCycleErrorCode,
 } from "@/lib/store";
+// KID-2552: typed plan-limit errors from the data layer, mapped to clear
+// messages with the limit and the upgrade path.
+import { PlanLimitError } from "@/lib/plan-limits";
 import {
   getInviteByCode,
   linkFamily,
@@ -1445,9 +1448,11 @@ export async function updatePricingSettingsAction(formData: FormData) {
       demoTrialDays: number("demoTrialDays"),
       demoRoomLimit: number("demoRoomLimit"),
       demoChildLimit: number("demoChildLimit"),
-      // KID-2435: branded app and bus tracking are always on for demo.
+      // KID-2435: branded app stays always-on for demo.
+      // KID-2552: bus tracking is excluded from Demo by default and the
+      // operator can re-enable it here — the gate reads this setting.
       demoBrandedApp: true,
-      demoBusTracking: true,
+      demoBusTracking: checked("demoBusTracking"),
       foundingEnabled: checked("foundingEnabled"),
       foundingCap: number("foundingCap"),
       foundingOfferDays: number("foundingOfferDays"),
@@ -1978,6 +1983,12 @@ export async function busStatusAction(formData: FormData) {
         revalidatePath("/portal/attendance");
         return { ok: false as const, code: err.code as BusCycleErrorCode, phase: null };
       }
+      // KID-2552: bus tracking is excluded from Demo — the typed plan-limit
+      // error maps onto the same result shape as the cycle errors.
+      if (err instanceof PlanLimitError) {
+        revalidatePath("/portal/attendance");
+        return { ok: false as const, code: "plan_limit" as const, phase: null };
+      }
       throw err;
     }
     revalidatePath("/portal/attendance");
@@ -2344,14 +2355,23 @@ export async function addChildAction(formData: FormData) {
     }
   }
 
-  const child = await createChild({
-    instituteId,
-    firstName: String(formData.get("firstName") ?? ""),
-    lastName: String(formData.get("lastName") ?? ""),
-    dob: String(formData.get("dob") ?? "") || undefined,
-    roomId,
-    allergies: String(formData.get("allergies") ?? ""),
-  });
+  let child: Awaited<ReturnType<typeof createChild>>;
+  try {
+    child = await createChild({
+      instituteId,
+      firstName: String(formData.get("firstName") ?? ""),
+      lastName: String(formData.get("lastName") ?? ""),
+      dob: String(formData.get("dob") ?? "") || undefined,
+      roomId,
+      allergies: String(formData.get("allergies") ?? ""),
+    });
+  } catch (err) {
+    // KID-2552: Demo centers cap at `demo.child_limit` children (pricing plan
+    // v3 section 2). The banner names the limit and the upgrade path; nothing
+    // was written.
+    if (err instanceof PlanLimitError) redirect(`/portal/children?error=${err.code}`);
+    throw err;
+  }
   await addContact({
     childId: child.id,
     fullName: guardianName,
@@ -2793,12 +2813,20 @@ export async function addRoomAction(formData: FormData) {
   await ensureSchema();
   const instituteId = await firstInstituteId();
   const me = await authAccount();
-  const room = await createRoom(
-    String(instituteId),
-    String(formData.get("name") ?? ""),
-    Number(formData.get("capacity")) || undefined,
-    String(formData.get("colour") ?? "") || undefined
-  );
+  let room: Awaited<ReturnType<typeof createRoom>>;
+  try {
+    room = await createRoom(
+      String(instituteId),
+      String(formData.get("name") ?? ""),
+      Number(formData.get("capacity")) || undefined,
+      String(formData.get("colour") ?? "") || undefined
+    );
+  } catch (err) {
+    // KID-2552: Demo centers get one room (pricing plan v3 section 2). The
+    // banner names the limit and the upgrade path; nothing was written.
+    if (err instanceof PlanLimitError) redirect(`/portal/rooms?error=${err.code}`);
+    throw err;
+  }
   // KID-477: rooms are settings on the trail.
   if (instituteId && room) {
     await recordAuditEvent({

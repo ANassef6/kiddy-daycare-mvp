@@ -12,6 +12,8 @@ import { i18nForAccount } from "@/lib/i18n-session";
 import { signedUrlsForRefs } from "@/lib/storage";
 import { tr } from "@/lib/i18n";
 import type { Dict } from "@/lib/i18n";
+import { PLATFORM_CONTACT_EMAIL } from "@/lib/site";
+import { resolveDemoState } from "@/lib/plan-limits";
 
 export const dynamic = "force-dynamic";
 
@@ -117,6 +119,10 @@ export default async function PortalChildrenPage(
   const relationshipError = searchParams.error === "relationship";
   // KID-2482: add/update refused because no classroom was selected.
   const classroomError = searchParams.error === "classroom";
+  // KID-2552: the Demo child cap is enforced in the data layer; the banner
+  // explains the limit and the upgrade path when the create was refused.
+  const childLimitError = searchParams.error === "demo_child_limit";
+  const demoState = childLimitError && instituteId ? await resolveDemoState(String(instituteId)) : null;
   // KID-733: the Add-a-child parent-login rejections each name what went wrong
   // and that nothing was created (no child, no contact, no account).
   const addChildLoginError = addChildLoginErrorMessage(searchParams.error, dict);
@@ -231,6 +237,18 @@ export default async function PortalChildrenPage(
       {classroomError && (
         <div role="alert" className="card mt-3" style={{ borderLeft: "4px solid #b91c1c" }}>
           <p className="small" style={{ margin: 0 }}>{tr(dict, "childrenAdd.classroomRequiredError")}</p>
+        </div>
+      )}
+      {/* KID-2552: Demo child cap enforced in the data layer; the banner
+          explains the limit and the upgrade path. */}
+      {searchParams.error === "demo_child_limit" && (
+        <div role="alert" className="card mt-3" style={{ borderLeft: "4px solid #b91c1c" }}>
+          <p className="small" style={{ margin: 0 }}>
+            {tr(dict, "childrenAdd.demoChildLimit", {
+              n: demoState?.childLimit ?? 20,
+              email: PLATFORM_CONTACT_EMAIL,
+            })}
+          </p>
         </div>
       )}
 

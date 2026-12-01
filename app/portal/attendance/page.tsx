@@ -3,6 +3,7 @@ import { resolveTenantInstituteId } from "@/lib/tenant";
 import { requireSession } from "@/lib/require";
 import {attendanceOn, runAutoCheckoutSweep, scopedRoomIds, listRooms, busStatusByChild, busPhaseForCount, busBadgeIsStale, parentCheckInOutAllowed, centerToday, AUTO_CHECKOUT_SOURCE, getInstitute } from "@/lib/store";
 import { geofenceFromInstitute } from "@/lib/geofence";
+import { demoBusTrackingAllowed } from "@/lib/plan-limits";
 import { isAdminRole } from "@/lib/role";
 import { AttendanceCheckIn } from "@/components/AttendanceCheckIn";
 import { BusStatusButtons } from "@/components/BusStatusButtons";
@@ -67,6 +68,10 @@ export default async function PortalAttendancePage(
   // premises; admins override the fence (the row is marked as overridden).
   const geofenceOn = iid ? geofenceFromInstitute(await getInstitute(String(iid))) !== null : false;
   const requireCheckInLocation = geofenceOn && !isAdminRole(session.role);
+  // KID-2552: bus tracking is excluded from Demo (pricing plan v3, section 5
+  // rule 10). The controls stay hidden for the plan; the server rejects the
+  // action either way.
+  const busAllowed = iid ? await demoBusTrackingAllowed(String(iid)) : true;
 
   return (
     <div>
@@ -226,6 +231,7 @@ export default async function PortalAttendancePage(
                         }}
                       />
                     )}
+                    {busAllowed ? (
                     <BusStatusButtons
                       childId={r.id as string}
                       busEvent={
@@ -249,10 +255,16 @@ export default async function PortalAttendancePage(
                           off_without_on: tr(dict, "attendance.busErrorOffWithoutOn"),
                           on_before_off: tr(dict, "attendance.busErrorOnBeforeOff"),
                           cycle_complete: tr(dict, "attendance.busErrorCycleComplete"),
+                          plan_limit: tr(dict, "attendance.busPlanLimit"),
                           unknown: tr(dict, "attendance.busErrorCycleComplete"),
                         },
                       }}
                     />
+                    ) : (
+                      <span className="badge badge-gray" title={tr(dict, "attendance.busPlanLimit")}>
+                        {tr(dict, "attendance.busPlanLimitBadge")}
+                      </span>
+                    )}
                   </div>
                 </td>
               </tr>

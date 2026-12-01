@@ -16,6 +16,7 @@ const ROW_MESSAGE_KEYS: Record<string, string> = {
   "email-role": "platform.bulkUploadRow_emailRole",
   role: "platform.bulkUploadRow_role",
   classroom: "platform.bulkUploadRow_classroom",
+  "child-limit": "platform.bulkUploadRow_childLimit",
   unknown: "platform.bulkUploadRow_unknown",
 };
 
