@@ -395,3 +395,78 @@ describe("KID-2553 attendance delete affordance", () => {
     expect(html).not.toContain(`aria-label="${tr(dictionaries.en, "attendance.deleteRecord")}"`);
   });
 });
+
+// KID-2549 follow-up (founder review): the daily tab must never let a delete
+// leave an orphan check-out. A check-in ("in") that has a newer check-out on
+// the same day is not deletable until that check-out is removed first.
+describe("KID-2549 attendance delete cannot orphan a check-out", () => {
+  function trashCount(html: string): number {
+    return html.split(`aria-label="${tr(dictionaries.en, "attendance.deleteRecord")}"`).length - 1;
+  }
+
+  it("refuses deleting a check-in that has a later check-out", async () => {
+    const before = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    const checkInId = await insertAttendance({ accountId: ownerId, type: "in", recordedAt: before });
+    await insertAttendance({ accountId: ownerId, type: "out" });
+    mockState.cookie = sessionCookieFor(ownerId, "owner", ownerEmail);
+
+    const target = await targetOf(() => deleteCheckInRecordAction(deleteForm(checkInId)));
+    expect(queryOf(target).error).toBe("attendance_delete_dependent");
+    expect(await attendanceRows()).toBe(2);
+    expect((await auditRowsFor(checkInId)).length).toBe(0);
+  });
+
+  it("allows the check-in after the dependent check-out is removed", async () => {
+    const before = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    const checkInId = await insertAttendance({ accountId: ownerId, type: "in", recordedAt: before });
+    const checkOutId = await insertAttendance({ accountId: ownerId, type: "out" });
+    mockState.cookie = sessionCookieFor(ownerId, "owner", ownerEmail);
+
+    const outTarget = await targetOf(() => deleteCheckInRecordAction(deleteForm(checkOutId)));
+    expect(queryOf(outTarget).histDeleted).toBe("1");
+    const inTarget = await targetOf(() => deleteCheckInRecordAction(deleteForm(checkInId)));
+    expect(queryOf(inTarget).histDeleted).toBe("1");
+    expect(await attendanceRows()).toBe(0);
+    expect((await auditRowsFor(checkInId)).length).toBe(1);
+  });
+
+  it("allows deleting an open check-in with no later check-out", async () => {
+    const checkInId = await insertAttendance({ accountId: ownerId, type: "in" });
+    mockState.cookie = sessionCookieFor(ownerId, "owner", ownerEmail);
+
+    const target = await targetOf(() => deleteCheckInRecordAction(deleteForm(checkInId)));
+    expect(queryOf(target).histDeleted).toBe("1");
+    expect(await attendanceRows()).toBe(0);
+  });
+
+  it("hides the trash on the dependent check-in but keeps it on the check-out", async () => {
+    const before = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    await insertAttendance({ accountId: ownerId, type: "in", recordedAt: before });
+    await insertAttendance({ accountId: ownerId, type: "out" });
+    mockState.cookie = sessionCookieFor(ownerId, "owner", ownerEmail);
+
+    const html = await renderPage();
+    expect(trashCount(html)).toBe(1);
+  });
+
+  it("lets a teacher delete their own check-out first, then the check-in", async () => {
+    const before = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    const checkInId = await insertAttendance({
+      accountId: teacherId,
+      type: "in",
+      recordedAt: before,
+    });
+    const checkOutId = await insertAttendance({ accountId: teacherId, type: "out" });
+    mockState.cookie = sessionCookieFor(teacherId, "staff", teacherEmail);
+
+    const blocked = await targetOf(() => deleteCheckInRecordAction(deleteForm(checkInId)));
+    expect(queryOf(blocked).error).toBe("attendance_delete_dependent");
+    expect(await attendanceRows()).toBe(2);
+
+    const outTarget = await targetOf(() => deleteCheckInRecordAction(deleteForm(checkOutId)));
+    expect(queryOf(outTarget).histDeleted).toBe("1");
+    const inTarget = await targetOf(() => deleteCheckInRecordAction(deleteForm(checkInId)));
+    expect(queryOf(inTarget).histDeleted).toBe("1");
+    expect(await attendanceRows()).toBe(0);
+  });
+});
