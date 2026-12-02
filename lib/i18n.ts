@@ -812,24 +812,14 @@ export const en = {
     forcePasswordContinue: "Continue to Kiddy",
   },
   children: {
-    // KID-495: admin-created parent login beside the invite flow — a temporary
-    // password shared in person instead of an activation email.
-    createParentLoginTitle: "Create a parent login",
-    createParentLoginHint: "Create the login with a temporary password and share the email + password in person. The parent is asked to change it after the first sign-in.",
-    createParentLoginChild: "Child",
-    createParentLoginChildPlaceholder: "— select a child —",
-    createParentLoginName: "Parent full name",
-    createParentLoginEmail: "Parent email",
-    createParentLoginRelationship: "Relationship",
+    // KID-495: temporary password on the Add-a-child login flow — shared in
+    // person instead of an activation email.
     createParentLoginPassword: "Temporary password",
     changePasswordMinLengthHint: "At least 8 characters, or press Generate",
     createParentLoginGenerate: "Generate",
-    createParentLoginSubmit: "Create parent login",
     parentLoginCreated: "Parent login created.",
     parentLoginCreatedHint: "Share the email and temporary password in person; the parent changes it after signing in.",
     parentLoginLinked: "An account with this email already existed — it was linked to the new child; no duplicate account was created.",
-    parentLoginChildRequired: "Every parent login must be attached to a child. Select the child, then try again.",
-    parentLoginError: "Parent login not created. Check the email, the relationship, and that the password is at least 8 characters, then try again.",
     // KID-733: the Add a child form can create (or link) the parent login in
     // the same flow, using the guardian email.
     addChildLoginSection: "Create a parent login (optional)",
@@ -3473,24 +3463,14 @@ export const ar = {
     forcePasswordContinue: "المتابعة إلى Kiddy",
   },
   children: {
-    // KID-495: admin-created parent login beside the invite flow — a temporary
-    // password shared in person instead of an activation email. (AR twin.)
-    createParentLoginTitle: "إنشاء حساب لولي أمر",
-    createParentLoginHint: "أنشئ الحساب بكلمة مرور مؤقتة وسلّم البريد وكلمة المرور مباشرةً. وعلى ولي الأمر تغيير كلمة المرور بعد أول تسجيل دخول.",
-    createParentLoginChild: "الطفل",
-    createParentLoginChildPlaceholder: "— اختر طفلًا —",
-    createParentLoginName: "اسم ولي الأمر الكامل",
-    createParentLoginEmail: "بريد ولي الأمر الإلكتروني",
-    createParentLoginRelationship: "صلة القرابة",
+    // KID-495: temporary password on the Add-a-child login flow — shared in
+    // person instead of an activation email. (AR twin.)
     createParentLoginPassword: "كلمة مرور مؤقتة",
     changePasswordMinLengthHint: "8 أحرف على الأقل، أو اضغط إنشاء تلقائي",
     createParentLoginGenerate: "إنشاء تلقائي",
-    createParentLoginSubmit: "إنشاء حساب ولي الأمر",
     parentLoginCreated: "تم إنشاء حساب ولي الأمر.",
     parentLoginCreatedHint: "سلّم البريد وكلمة المرور المؤقتة مباشرةً؛ يغيّرها ولي الأمر بعد تسجيل الدخول.",
     parentLoginLinked: "يوجد بالفعل حساب بهذا البريد — تم ربطه بالطفل الجديد ولم يُنشأ حساب مكرّر.",
-    parentLoginChildRequired: "يجب ربط كل حساب لولي أمر بطفل. اختر الطفل ثم أعد المحاولة.",
-    parentLoginError: "لم يتم إنشاء الحساب. تحقق من البريد وصلة القرابة ومن أن كلمة المرور 8 أحرف على الأقل، ثم أعد المحاولة.",
     // KID-733: the Add a child form can create (or link) the parent login in
     // the same flow, using the guardian email. (AR twin.)
     addChildLoginSection: "إنشاء حساب لولي الأمر (اختياري)",

@@ -2652,9 +2652,8 @@ function genTempPassword(): string {
 }
 
 // KID-733: shared GoTrue signUp tail of every temp-password parent creation
-// (createParentLoginAction and the Add-a-child login flow). A failure must
-// never roll back the app-side account (logged, not silent) — the app-side
-// hash already signs the parent in.
+// (the Add-a-child login flow). A failure must never roll back the app-side
+// account (logged, not silent) — the app-side hash already signs the parent in.
 async function bestEffortParentGoTrueSignUp(email: string, password: string): Promise<void> {
   if (!supabaseConfigured()) return;
   try {
@@ -2734,87 +2733,6 @@ export async function changePasswordAction(formData: FormData) {
 
   await updateAccountPassword(account.id, next);
   redirect(`${back}?pw=changed`);
-}
-
-// KID-495: admin-created parent login beside the invite flow. The daycare
-// enters (or generates) a temporary password, shares it in person, and the
-// parent is marked must_change_password. The account links through the same
-// family/sibling logic registration uses; tenant checks ride the existing
-// child-scope assert. Never puts the credential in a redirect URL.
-export async function createParentLoginAction(formData: FormData) {
-  await ensureSchema();
-  const me = await authAccount();
-  const instituteId = await firstInstituteId();
-  // KID-1178/F-06: creating a parent login mails a temp password — admin
-  // budget shares the invite mail ceiling.
-  if (!(await throttle("invite", RATE_LIMIT_RULES.inviteAccount, me.accountId)).ok) {
-    throttledRedirect();
-  }
-  // KID-733: a parent account can never exist without a child. The child is
-  // now REQUIRED, scope-checked against the caller, and verified to live in
-  // the request tenant BEFORE any account write — a missing, forged, or
-  // out-of-center child id refuses the whole action.
-  const childId = String(formData.get("childId") ?? "").trim();
-  if (!childId) redirect("/portal/children?parent=child-required");
-  await assertChildInScope(childId, me);
-  const childRow = instituteId
-    ? await queryGet("SELECT institute_id FROM child WHERE id = ?", childId)
-    : undefined;
-  if (!childRow || String(childRow.institute_id ?? "") !== String(instituteId)) {
-    redirect("/portal/children?parent=child-required");
-  }
-  const relationship = String(formData.get("relationship") ?? "parent").trim() || "parent";
-  const { isContactRelationship } = await import("@/lib/contact-relationship");
-  if (!isContactRelationship(relationship)) {
-    redirect("/portal/children?parent=relationship");
-  }
-  const email = String(formData.get("email") ?? "").trim().toLowerCase();
-  const passwordInput = String(formData.get("password") ?? "").trim();
-  const fullName = String(formData.get("fullName") ?? "").trim();
-  if (!isValidInviteEmail(email)) redirect("/portal/children?parent=invalid-email");
-  if (passwordInput.length < 8) redirect("/portal/children?parent=short-password");
-  if (!fullName) redirect("/portal/children?parent=missing-name");
-  if (await findAccountByEmail(email)) redirect(`/portal/children?parent=exists&email=${encodeURIComponent(email)}`);
-
-  const account = await createAccount({
-    email,
-    password: passwordInput,
-    fullName,
-    role: "parent",
-    // No invite code is consumed: the admin IS the authorization, so the
-    // account is born confirmed (no /welcome confirmation detour).
-    emailConfirmed: true,
-    mustChangePassword: true,
-  });
-
-  await linkFamily(account.id, childId, relationship);
-  if (instituteId) {
-    try {
-      await linkSiblingsByParentEmail(account.id, email, String(instituteId), childId);
-    } catch (err) {
-      console.error(
-        `KID-495 createParentLogin: sibling auto-link failed for ${email}:`,
-        err instanceof Error ? err.message : err
-      );
-    }
-    // KID-477: an admin-created login is an admin-authored change — one
-    // attributed audit row (name + email, never the password).
-    await recordAuditEvent({
-      instituteId,
-      actorAccountId: me.accountId,
-      action: "create",
-      entityType: "account",
-      entityId: String(account.id),
-      summary: `Created a parent login for ${fullName} (${email})`,
-      metadata: { childId, relationship },
-    });
-  }
-  await syncChatwootContactForAccount(String(account.id));
-
-  // Best-effort GoTrue identity so forgot-password/reset works later.
-  await bestEffortParentGoTrueSignUp(email, passwordInput);
-
-  redirect(`/portal/children?parent=created&email=${encodeURIComponent(email)}`);
 }
 
 // KID-495: after /reset-password updates the password in Supabase GoTrue, the
