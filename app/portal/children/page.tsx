@@ -2,7 +2,7 @@ import Link from "next/link";
 import { resolveTenantInstituteId } from "@/lib/tenant";
 import { requireSession } from "@/lib/require";
 import { checkedInNow, listChildren, listRoomsScoped } from "@/lib/store";
-import { addChildAction, inviteParentAction } from "@/lib/actions";
+import { addChildAction } from "@/lib/actions";
 import Avatar from "@/components/Avatar";
 import RelationshipSelect from "@/components/RelationshipSelect";
 import CreateParentLoginForm from "@/components/CreateParentLoginForm";
@@ -126,14 +126,15 @@ export default async function PortalChildrenPage(
   // KID-733: the Add-a-child parent-login rejections each name what went wrong
   // and that nothing was created (no child, no contact, no account).
   const addChildLoginError = addChildLoginErrorMessage(searchParams.error, dict);
-  // KID-111: invite-delivery outcome from inviteParentAction/resendParentInviteAction.
+  // KID-111: invite-delivery outcome from resendParentInviteAction.
   const inviteStatus = searchParams.invite;
   const inviteEmail = searchParams.email;
   const inviteActivationUrl = searchParams.activationUrl;
   const inviteDetail = searchParams.inviteDetail;
   const inviteCode = searchParams.code;
-  // KID-115: prefill the invite form when linked from a child-detail contact
-  // with no login and no pending invite yet. Only valid emails are accepted.
+  // KID-115/KID-2557: prefill the Create-a-parent-login form when linked from a
+  // child-detail contact with no login and no pending invite yet. Only valid
+  // emails are accepted.
   const rawPrefill = String(searchParams.prefillEmail ?? "").trim().toLowerCase();
   const prefillEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawPrefill) && rawPrefill.length <= 200 ? rawPrefill : "";
   // KID-495: outcome of createParentLoginAction (created | exists | invalid-email
@@ -398,24 +399,7 @@ export default async function PortalChildrenPage(
         </form>
       </details>
 
-      <h2 className="title mt-5" id="invite-parent">{tr(dict, "childrenAdd.inviteParentTitle")}</h2>
-      <form className="card" action={inviteParentAction}>
-        <div className="row">
-          <div className="col field">
-            <label className="label">{tr(dict, "common.child")}</label>
-            <select className="select" name="childId" required defaultValue="">
-              <option value="" disabled>{tr(dict, "children.createParentLoginChildPlaceholder")}</option>
-              {children.map((c: any) => <option key={c.id} value={String(c.id)}>{c.first_name} {c.last_name}</option>)}
-            </select>
-          </div>
-          <div className="col field"><label className="label">{tr(dict, "children.createParentLoginEmail")}</label><input className="input" name="email" type="email" required defaultValue={prefillEmail} /></div>
-          <div className="col field"><label className="label">{tr(dict, "profile.relationship")}</label><RelationshipSelect name="relationship" labels={relationshipLabels} /></div>
-          <div className="col field"><label className="label">{tr(dict, "childrenAdd.inviteCodeLabel")}</label><input className="input" name="code" required placeholder={tr(dict, "childrenAdd.inviteCodePlaceholder")} /></div>
-        </div>
-        <button className="btn btn-accent" type="submit">{tr(dict, "childrenAdd.sendInviteBtn")}</button>
-      </form>
-
-      {/* KID-495: admin-created parent login beside the invite flow — a
+      {/* KID-495: admin-created parent login — a
           temporary password shared in person instead of an activation email. */}
       <h2 className="title mt-5" id="create-parent-login">{tr(dict, "children.createParentLoginTitle")}</h2>
       <CreateParentLoginForm
@@ -433,6 +417,7 @@ export default async function PortalChildrenPage(
         }}
         kids={children.map((c: any) => ({ id: String(c.id), first_name: String(c.first_name), last_name: String(c.last_name) }))}
         relationship={<RelationshipSelect name="relationship" labels={relationshipLabels} />}
+        defaultEmail={prefillEmail}
       />
     </div>
   );

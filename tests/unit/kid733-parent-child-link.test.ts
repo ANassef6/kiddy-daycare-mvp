@@ -10,8 +10,8 @@
 //      NOTHING is written.
 //   4. Every password/email validation failure refuses BEFORE the child is
 //      created (password without email, invalid email, short password).
-//   5. createParentLoginAction / inviteParentAction reject a missing or
-//      forged child server-side and write no account / invite row.
+//   5. createParentLoginAction rejects a missing or forged child server-side
+//      and writes no account row.
 //   6. A legacy childless invite can never activate into a parent account.
 //   7. The Create parent login UI no longer offers a childless option.
 
@@ -290,55 +290,6 @@ describe("KID-733 createParentLoginAction requires a linked child", () => {
     );
     expect(target).toContain("/portal/children");
     expect(await countAccounts("forged@sunshine.example")).toBe(0);
-  });
-});
-
-describe("KID-733 inviteParentAction requires a linked child", () => {
-  it("refuses a childless invite and writes no invite row", async () => {
-    adminSession(adminId, "kid733-admin@sunshine.example");
-    const { inviteParentAction } = await import("@/lib/actions");
-    const target = await redirectTarget(() =>
-      inviteParentAction(form(
-        ["email", "nochild-invite@sunshine.example"],
-        ["code", "KID733NOTES"],
-        ["relationship", "parent"],
-      ))
-    );
-    expect(target).toContain("invite=child-required");
-    expect(await queryGet("SELECT id FROM invite WHERE code = 'KID733NOTES'")).toBeUndefined();
-  });
-
-  it("refuses a forged child id and writes no invite row", async () => {
-    adminSession(adminId, "kid733-admin@sunshine.example");
-    const { inviteParentAction } = await import("@/lib/actions");
-    const target = await redirectTarget(() =>
-      inviteParentAction(form(
-        ["childId", "another-forged-child-id"],
-        ["email", "forged-invite@sunshine.example"],
-        ["code", "KID733FORGE"],
-        ["relationship", "parent"],
-      ))
-    );
-    expect(target).toContain("/portal/children");
-    expect(await queryGet("SELECT id FROM invite WHERE code = 'KID733FORGE'")).toBeUndefined();
-  });
-
-  it("creates the invite when a real in-scope child is attached", async () => {
-    adminSession(adminId, "kid733-admin@sunshine.example");
-    const child = await store.createChild({ instituteId: iid, firstName: "Hana", lastName: "Sabry" });
-    const { inviteParentAction } = await import("@/lib/actions");
-    const target = await redirectTarget(() =>
-      inviteParentAction(form(
-        ["childId", String(child.id)],
-        ["email", "real-invite@sunshine.example"],
-        ["code", "KID733REAL1"],
-        ["relationship", "parent"],
-      ))
-    );
-    expect(target).not.toContain("child-required");
-    const invite = await queryGet("SELECT child_id FROM invite WHERE code = 'KID733REAL1'");
-    expect(invite).toBeTruthy();
-    expect(String(invite!.child_id)).toBe(String(child.id));
   });
 });
 
