@@ -1477,6 +1477,40 @@ export async function updatePricingSettingsAction(formData: FormData) {
   redirect(`${back}?saved=settings`);
 }
 
+/** KID-2554: the operator-managed Demo-enforcement exemption for one daycare
+ *  (institute.demo_exempt). Exempted daycares keep resolving as Demo for
+ *  billing and reporting, but the trial-expiry read-only state, the room cap,
+ *  the child cap and the bus gate no longer apply to them. Every change is
+ *  audited (entity_type "demo_exempt") and reversible by unchecking. */
+export async function updateDemoExemptAction(formData: FormData) {
+  const operator = await requirePlatformOperator();
+  const instituteId = String(formData.get("instituteId") ?? "");
+  if (!instituteId) redirect("/platform?error=missing-id");
+  const back = `/platform/daycares/${instituteId}/settings/billing`;
+  const inst = await queryGet("SELECT id FROM institute WHERE id = ?", instituteId);
+  if (!inst) redirect("/platform?error=missing-id");
+  const exempt = String(formData.get("demoExempt") ?? "") === "1";
+  const previous = await queryGet(
+    "SELECT demo_exempt FROM institute WHERE id = ?",
+    instituteId
+  );
+  const wasExempt = Number(previous?.demo_exempt ?? 0) === 1;
+  await queryRun("UPDATE institute SET demo_exempt = ? WHERE id = ?", exempt ? 1 : 0, instituteId);
+  await recordAuditEvent({
+    instituteId,
+    actorAccountId: operator.accountId,
+    action: "update",
+    entityType: "demo_exempt",
+    entityId: instituteId,
+    summary: exempt
+      ? "Exempted this daycare from Demo enforcement"
+      : "Restored Demo enforcement for this daycare",
+    metadata: { demoExempt: exempt, previous: wasExempt },
+  });
+  revalidatePath("/platform");
+  redirect(`${back}?saved=exempt`);
+}
+
 // ---------------------------------------------------------------------------
 // KID-245: Finance/2 — the superadmin invoice actions (view/edit amounts,
 // mark as paid) behind the /platform invoices page.
