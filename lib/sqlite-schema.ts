@@ -35,6 +35,11 @@ export function sqliteSchema(db: any): void {
     premises_lat REAL,
     premises_lng REAL,
     geofence_radius_m INTEGER NOT NULL DEFAULT 150,
+    -- KID-2554: operator-managed Demo-enforcement exemption. 0 = the normal
+    -- KID-2552 limits apply; 1 = this daycare stays fully writable (trial
+    -- read-only state, room/child caps and the bus gate do not apply).
+    -- Mirror of supabase/migrations/0066.
+    demo_exempt INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
@@ -1108,6 +1113,10 @@ export function sqliteSchema(db: any): void {
   }
   if (!instCols.some((c) => c.name === "geofence_radius_m")) {
     db.exec("ALTER TABLE institute ADD COLUMN geofence_radius_m INTEGER NOT NULL DEFAULT 150");
+  }
+  // KID-2554: mirror of supabase/migrations/0066_kid2554_demo_exempt.sql.
+  if (!instCols.some((c) => c.name === "demo_exempt")) {
+    db.exec("ALTER TABLE institute ADD COLUMN demo_exempt INTEGER NOT NULL DEFAULT 0");
   }
   try {
     db.exec("UPDATE institute SET timezone = 'Africa/Cairo' WHERE timezone IS NULL OR TRIM(timezone) = ''");

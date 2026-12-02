@@ -37,6 +37,10 @@ export class PlanLimitError extends Error {
 export type DemoState = {
   /** True when every subscription row for this institute is the Demo plan. */
   isDemo: boolean;
+  /** KID-2554: the operator lifted the Demo enforcement for this institute
+   *  (institute.demo_exempt). The tenant still resolves as Demo for billing
+   *  and reporting, but none of the four limits below apply. */
+  demoExempt: boolean;
   roomLimit: number;
   childLimit: number;
   trialDays: number;
@@ -121,17 +125,28 @@ export async function resolveDemoState(
   }
 
   const trialEndsOn = trialStart ? demoTrialEndsOn(trialStart, settings.demoTrialDays) : "";
+  // KID-2554: an operator-managed exemption lifts the Demo enforcement for
+  // this institute (institute.demo_exempt). The tenant stays Demo for billing
+  // and reporting; the trial read-only state, the room/child caps and the bus
+  // gate simply do not apply. Column absent (older deploys) means not exempt.
+  const exemptRow = await queryGet(
+    "SELECT demo_exempt FROM institute WHERE id = ?",
+    instituteId
+  );
+  const demoExempt = Number(exemptRow?.demo_exempt ?? 0) === 1;
   const trialExpired =
     isDemo &&
+    !demoExempt &&
     !!trialEndsOn &&
     demoTrialElapsedDays(trialStart, await centerTodayIso(instituteId, now)) >= settings.demoTrialDays;
 
   return {
     isDemo,
+    demoExempt,
     roomLimit: settings.demoRoomLimit,
     childLimit: settings.demoChildLimit,
     trialDays: settings.demoTrialDays,
-    busTrackingAllowed: !isDemo || settings.demoBusTracking,
+    busTrackingAllowed: !isDemo || demoExempt || settings.demoBusTracking,
     trialEndsOn,
     trialExpired,
   };
@@ -146,7 +161,7 @@ export async function assertDemoRoomAllowed(
 ): Promise<void> {
   if (opts.bypass) return;
   const state = await resolveDemoState(instituteId);
-  if (!state.isDemo) return;
+  if (!state.isDemo || state.demoExempt) return;
   const row = await queryGet(
     "SELECT COUNT(*) AS n FROM room WHERE institute_id = ?",
     instituteId
@@ -170,7 +185,7 @@ export async function assertDemoChildAllowed(
 ): Promise<void> {
   if (opts.bypass) return;
   const state = await resolveDemoState(instituteId);
-  if (!state.isDemo) return;
+  if (!state.isDemo || state.demoExempt) return;
   const row = await queryGet(
     "SELECT COUNT(*) AS n FROM child WHERE institute_id = ? AND active = 1",
     instituteId
