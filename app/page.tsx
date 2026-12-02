@@ -1,87 +1,214 @@
 import Link from "next/link";
-import { getFirstInstitute, getInstitute } from "@/lib/theme";
+import SiteHeader from "@/components/SiteHeader";
+import SiteFooter from "@/components/SiteFooter";
+import SiteReveal from "@/components/SiteReveal";
+import { SITE_BRAND } from "@/lib/site";
+import { siteContext } from "@/lib/site-i18n";
+import { withLang } from "@/lib/site-lang";
 
-export const dynamic = "force-dynamic";
+// KID-1632 rebrand — "the center's day". The landing shows the product's own
+// world instead of selling at it: a live day panel in the hero, a timeline
+// band anchoring the app to the real rhythm of a center, feature rows tied to
+// the moment of the day when each thing happens, and a genuine numbered
+// sequence only where the content really is one (getting started).
+// KID-1826: every rendered string is localized (site.landing.*) and the
+// tenant brand image rides inline in the header lockup.
+// KID-2077: sections below the hero carry data-reveal / data-reveal-stagger
+// (driven by <SiteReveal />) so each one fades/rises once on first scroll
+// entry; the hero itself keeps its load-time animation and is not re-revealed.
+export async function generateMetadata() {
+  const { locale, t } = await siteContext();
+  return {
+    title: t("site.meta.homeTitle", { brand: SITE_BRAND }),
+    description: t("site.meta.homeDesc"),
+  };
+}
 
-export default async function LandingPage() {
-  const institute = await getFirstInstitute();
-  const brand = institute?.name ?? "Kiddy";
+export default async function HomePage() {
+  const { locale, t, brandImage, brandName, nextPath } = await siteContext();
+  // Sample-day names: localized per locale so no mixed-language page ships.
+  const amira = locale === "ar" ? "أميرة" : "Amira";
+  const omar = locale === "ar" ? "عمر" : "Omar";
 
   return (
-    <div>
-      <header style={{ padding: "16px 0", borderBottom: "1px solid var(--color-border)" }}>
-        <div className="container row" style={{ justifyContent: "space-between" }}>
-          <span className="brand">{brand}</span>
-          <nav className="nav">
-            <Link href="/login">Parent sign in</Link>
-            <a className="btn btn-primary" href="#demo">Book a demo</a>
-          </nav>
-        </div>
-      </header>
+    <>
+      <SiteHeader active="/" locale={locale} brandImage={brandImage} brandName={brandName} nextPath={nextPath} />
+      <main id="main">
+        <section className="hero">
+          <div className="container hero-grid">
+            <div className="hero-copy">
+              <h1>{t("site.landing.heroTitle")}</h1>
+              <p className="hero-sub">{t("site.landing.heroSub")}</p>
+              <div className="row mt-4">
+                <Link className="btn btn-deep btn-lg" href={withLang("/contact", locale)}>
+                  {t("site.landing.heroCta")}
+                </Link>
+                <Link className="btn btn-ghost btn-lg" href={withLang("/for-parents", locale)}>
+                  {t("site.landing.heroParentCta")}
+                </Link>
+              </div>
+            </div>
 
-      <section className="hero">
-        <div className="container">
-          <h1>Parent — childcare management software, built for Canadian daycares.</h1>
-          <p>
-            Check-in, check-out, daily reports, and the newsfeed — in one simple app.{" "}
-            Your child&apos;s day, in your pocket.
-          </p>
-          <div className="row mt-4">
-            <a className="btn btn-accent" href="#demo">See your child&apos;s day</a>
-            <Link className="btn btn-ghost" style={{ background: "#fff", color: "var(--brand-primary)" }} href="/register">
-              I&apos;m a parent — get my invite
-            </Link>
+            <aside className="day-panel" aria-label={t("site.landing.dayPanelAria")}>
+              <div className="day-panel-head">
+                <h2>{t("site.landing.dayPanelTitle")}</h2>
+                <p className="muted small">{t("site.landing.dayPanelSub")}</p>
+              </div>
+              <ul className="day-list">
+                <li className="day-row">
+                  <span className="day-name">{amira}</span>
+                  <span className="day-detail">{t("site.landing.dayArrived", { time: "7:58" })}</span>
+                  <span className="status-chip">{t("site.landing.dayCheckedIn")}</span>
+                </li>
+                <li className="day-row">
+                  <span className="day-name">{omar}</span>
+                  <span className="day-detail">{t("site.landing.dayArrived", { time: "8:12" })}</span>
+                  <span className="status-chip">{t("site.landing.dayCheckedIn")}</span>
+                </li>
+                <li className="day-row day-row-report">
+                  <div className="day-report-head">
+                    <span className="day-name">{t("site.landing.dayNoonReport", { name: amira })}</span>
+                    <span className="status-chip status-chip-mood">{t("site.landing.dayCheerful")}</span>
+                  </div>
+                  <div className="day-report-chips">
+                    <span className="status-chip status-chip-diaper">{t("site.landing.dayLunch")}</span>
+                    <span className="status-chip status-chip-sleep">
+                      {t("site.landing.dayNap", { duration: locale === "ar" ? "١ س ٢٠ د" : "1h 20m" })}
+                    </span>
+                  </div>
+                  <p className="day-report-note small">{t("site.landing.dayNote")}</p>
+                </li>
+              </ul>
+              <p className="day-panel-foot muted small">{t("site.landing.dayPanelFoot")}</p>
+            </aside>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <section className="container mt-5">
-        <h2 className="title">How it works</h2>
-        <div className="grid">
-          <div className="card">
-            <div className="badge">1</div>
-            <h3 className="mt-2">Setup</h3>
-            <p className="muted small mt-1">Staff set up rooms, staff, and your child&apos;s profile.</p>
+        <section className="day-band" aria-label={t("site.landing.bandAria")}>
+          <div className="container day-band-grid" data-reveal-stagger>
+            <div className="day-band-item">
+              <span className="day-band-time">{t("site.landing.band1Time")}</span>
+              <p>{t("site.landing.band1Body")}</p>
+            </div>
+            <div className="day-band-item">
+              <span className="day-band-time">{t("site.landing.band2Time")}</span>
+              <p>{t("site.landing.band2Body")}</p>
+            </div>
+            <div className="day-band-item">
+              <span className="day-band-time">{t("site.landing.band3Time")}</span>
+              <p>{t("site.landing.band3Body")}</p>
+            </div>
           </div>
-          <div className="card">
-            <div className="badge">2</div>
-            <h3 className="mt-2">The day</h3>
-            <p className="muted small mt-1">Staff check your child in and out, and post a daily report.</p>
-          </div>
-          <div className="card">
-            <div className="badge">3</div>
-            <h3 className="mt-2">Stay informed</h3>
-            <p className="muted small mt-1">You see live status, read the report, and follow the newsfeed from anywhere.</p>
-          </div>
-        </div>
-      </section>
+        </section>
 
-      <section className="container mt-5">
-        <div className="row" style={{ justifyContent: "space-around" }}>
-          <span className="muted small">Loved by before-&amp;-after-school programs</span>
-          <span className="muted small">Real check-in/out records</span>
-          <span className="muted small">Daily reports parents actually read</span>
-        </div>
-      </section>
-
-      <section id="demo" className="container mt-6 mb-4">
-        <div className="card">
-          <h2 className="title">Book a demo</h2>
-          <p className="subtitle">
-            This is a demo environment. Use the sign-in links below to explore the{" "}
-            <strong>staff portal</strong> and the <strong>parent app</strong> with seeded data.
-          </p>
-          <div className="row">
-            <Link className="btn btn-primary" href="/login">Go to sign in</Link>
+        <section className="section">
+          <div className="container">
+            <h2 className="section-title center" data-reveal>{t("site.landing.whatRunsTitle")}</h2>
+            <p className="subtitle center" data-reveal>{t("site.landing.whatRunsSub")}</p>
+            <div className="feature-rows" data-reveal-stagger>
+              <div className="feature-row">
+                <span className="feature-moment">{t("site.landing.momentMorning")}</span>
+                <div>
+                  <h3>{t("site.landing.checkInOutTitle")}</h3>
+                  <p>{t("site.landing.checkInOutBody")}</p>
+                </div>
+              </div>
+              <div className="feature-row">
+                <span className="feature-moment">{t("site.landing.momentMidday")}</span>
+                <div>
+                  <h3>{t("site.landing.dailyReportsTitle")}</h3>
+                  <p>{t("site.landing.dailyReportsBody")}</p>
+                </div>
+              </div>
+              <div className="feature-row">
+                <span className="feature-moment">{t("site.landing.momentAllDay")}</span>
+                <div>
+                  <h3>{t("site.landing.newsfeedTitle")}</h3>
+                  <p>{t("site.landing.newsfeedBody")}</p>
+                </div>
+              </div>
+            </div>
+            <p className="center mt-5" data-reveal>
+              <Link href={withLang("/features", locale)} className="btn btn-ghost">
+                {t("site.landing.exploreFeatures")}
+              </Link>
+            </p>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <footer style={{ borderTop: "1px solid var(--color-border)", padding: "24px 0" }} className="mt-4">
-        <div className="container muted small">
-          © {new Date().getFullYear()} {brand}. White-label childcare management platform.
-        </div>
-      </footer>
-    </div>
+        <section className="section section-alt">
+          <div className="container">
+            <h2 className="section-title center" data-reveal>{t("site.landing.startedTitle")}</h2>
+            <ol className="step-flow" data-reveal-stagger>
+              <li className="step-flow-item">
+                <span className="step-num" aria-hidden="true">1</span>
+                <h3>{t("site.landing.step1Title")}</h3>
+                <p>{t("site.landing.step1Body")}</p>
+              </li>
+              <li className="step-flow-item">
+                <span className="step-num" aria-hidden="true">2</span>
+                <h3>{t("site.landing.step2Title")}</h3>
+                <p>{t("site.landing.step2Body")}</p>
+              </li>
+              <li className="step-flow-item">
+                <span className="step-num" aria-hidden="true">3</span>
+                <h3>{t("site.landing.step3Title")}</h3>
+                <p>{t("site.landing.step3Body")}</p>
+              </li>
+            </ol>
+          </div>
+        </section>
+
+        <section className="section">
+          <div className="container audience-grid" data-reveal-stagger>
+            <div className="audience-panel audience-parents">
+              <h2>{t("site.landing.parentsTitle")}</h2>
+              <p className="muted">{t("site.landing.parentsBody")}</p>
+              <ul className="audience-list">
+                <li>{t("site.landing.parentsItem1")}</li>
+                <li>{t("site.landing.parentsItem2")}</li>
+                <li>{t("site.landing.parentsItem3")}</li>
+                <li>{t("site.landing.parentsItem4")}</li>
+              </ul>
+              <Link className="btn btn-deep" href={withLang("/for-parents", locale)}>
+                {t("site.landing.parentsCta")}
+              </Link>
+            </div>
+            <div className="audience-panel audience-centers">
+              <h2>{t("site.landing.centersTitle")}</h2>
+              <p>{t("site.landing.centersBody")}</p>
+              <ul className="audience-list">
+                <li>{t("site.landing.centersItem1")}</li>
+                <li>{t("site.landing.centersItem2")}</li>
+                <li>{t("site.landing.centersItem3")}</li>
+                <li>{t("site.landing.centersItem4")}</li>
+              </ul>
+              <Link className="btn btn-deep" href={withLang("/for-centers", locale)}>
+                {t("site.landing.centersCta")}
+              </Link>
+            </div>
+          </div>
+        </section>
+
+        <section id="demo" className="section section-cta">
+          <div className="container">
+            <div className="cta-band" data-reveal>
+              <h2>{t("site.landing.ctaTitle", { brand: SITE_BRAND })}</h2>
+              <p>{t("site.landing.ctaBody")}</p>
+              <div className="row">
+                <Link className="btn btn-deep btn-lg" href={withLang("/contact", locale)}>
+                  {t("site.landing.ctaBook")}
+                </Link>
+                <Link className="btn btn-ghost btn-lg" href={withLang("/features", locale)}>
+                  {t("site.landing.ctaExplore")}
+                </Link>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+      <SiteFooter locale={locale} />
+      <SiteReveal />
+    </>
   );
 }

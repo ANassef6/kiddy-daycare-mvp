@@ -1,39 +1,128 @@
-"use client";
+import Link from "next/link";
+import { cookies, headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { getAccount, homeForRole, mustChangePasswordFor, sessionFromHeaders } from "@/lib/auth";
+import { LANG_COOKIE, getDictionary, localeOf, tenancyDisabledMessage, tr, type Locale, type TenancyDisabledReason } from "@/lib/i18n";
+import { brandNameForTitle } from "@/lib/theme";
+import AuthBrand from "@/components/AuthBrand";
+import AuthLangToggle from "@/components/AuthLangToggle";
+import LoginForm from "./login-form";
 
-import { useState } from "react";
-import { loginAction } from "@/lib/actions";
+export const dynamic = "force-dynamic";
 
-export default function LoginPage() {
-  const [error, setError] = useState<string | null>(null);
+// KID-368 (DEF-004): the login screen — the first screen AR-facing parents
+// see — was hardcoded English. Every string is resolved server-side from the
+// lib/i18n dictionary with the SAME precedence as app/layout.tsx resolveLocale:
+// the kiddy_lang cookie wins; pre-login there is no session to fall back on,
+// so it is English. Guard redirects (?error=…, ?confirmed=1) keep their
+// semantics; their wording now comes from the login section, and the
+// interpolated daycare name sits inside a <bdi> plus dir=auto so the RTL
+// bidi wrap artifacts (("?Forgot your password" etc.) cannot recur.
+
+type LoginSearchParams = {
+  confirmed?: string;
+  error?: string;
+  tenant?: string;
+  reason?: string;
+};
+
+// KID-236/KID-245 guard redirect kinds -> dict keys (wording identical to
+// what the login action itself returns after a failed gate).
+const GUARD_KEYS: Record<string, string> = {
+  withdrawn: "withdrawn",
+  disabled: "noAccess",
+  "operator-entry-invalid": "operatorEntryInvalid",
+};
+
+export default async function LoginPage({ searchParams }: { searchParams?: Promise<LoginSearchParams> }) {
+  const cookieStore = await cookies();
+  const cookieLang = cookieStore.get(LANG_COOKIE)?.value;
+  const locale: Locale = localeOf(cookieLang);
+  const dict = getDictionary(locale);
+  const t = (key: string, vars?: Record<string, string | number>) => tr(dict, `login.${key}`, vars);
+  const params = (await searchParams) ?? {};
+
+  // KID-2444: the v4 app launches /login on every cold start. Even when the
+  // 30-day session cookie was still valid, this page always painted the
+  // sign-in form, so a signed-in parent saw "login every time". Resume an
+  // existing session just like the login action does. Guard notices
+  // (?error=…, ?confirmed=1) must still render, and must not bounce a
+  // disabled/withdrawn account between /login and its home.
+  if (!params.error && !params.confirmed) {
+    const session = sessionFromHeaders(await headers());
+    if (session) {
+      const account = await getAccount(session.accountId);
+      redirect(mustChangePasswordFor(account) ? "/change-password" : homeForRole(session.role));
+    }
+  }
+
+  // KID-437: the header fallback is per-origin (same rule as the KID-435
+  // titles), so a tenant's own subdomain already names the daycare in the SSR
+  // paint instead of flashing generic Kiddy until the client fetch lands.
+  const headerBrand = (await brandNameForTitle()) || dict.app.name;
+
+  const confirmed = params.confirmed === "1";
+
+  // Build the guard/red notice as content (plain string or the isolated-name
+  // wrong-tenant message) so the tenancy wording stays in one place (lib/i18n).
+  let guard: React.ReactNode = null;
+  if (params.error === "wrong-tenant") {
+    const name = (params.tenant ?? "").trim().slice(0, 80);
+    guard = name ? t("wrongTenantNamed", { name }) : t("wrongTenant");
+  } else if (params.error === "disabled-institute") {
+    // KID-245: billing block vs manual disable, in the visitor's language.
+    const reason: TenancyDisabledReason = params.reason === "billing" ? "billing" : "manual";
+    guard = tenancyDisabledMessage(reason, locale);
+  } else if (params.error) {
+    const key = GUARD_KEYS[params.error];
+    guard = key ? t(key) : null;
+  }
 
   return (
     <div className="container" style={{ maxWidth: 420, paddingTop: 80 }}>
-      <span className="brand">Kiddy</span>
-      <h1 className="title mt-4">Sign in</h1>
-      <p className="subtitle">Welcome back. Sign in to see your child&apos;s day.</p>
-      <form
-        className="card"
-        action={async (fd) => {
-          const res = await loginAction(fd);
-          if (res?.error) setError(res.error);
-        }}
-      >
-        {error && <p style={{ color: "#dc2626", marginBottom: 12 }}>{error}</p>}
-        <div className="field">
-          <label className="label">Email</label>
-          <input className="input" name="email" type="email" required />
+      <AuthBrand brandName={headerBrand} />
+      {/* KID-443 (defect 3): the pre-sign-in EN/AR control. The SSR paint
+          already follows the kiddy_lang cookie (KID-368); the toggle is what
+          lets a first-time visitor change that preference. */}
+      <AuthLangToggle locale={locale} label={t("langLabel")} en={t("langEn")} ar={t("langAr")} />
+      <h1 className="title mt-4">{t("signIn")}</h1>
+      <p className="subtitle">{t("welcomeBack")}</p>
+      {guard && !confirmed && (
+        <div
+          className="small"
+          style={{
+            background: "#fee2e2",
+            border: "1px solid #dc2626",
+            borderRadius: 8,
+            padding: "10px 12px",
+            marginBottom: 16,
+          }}
+          dir="auto"
+        >
+          <bdi>{guard}</bdi>
         </div>
-        <div className="field">
-          <label className="label">Password</label>
-          <input className="input" name="password" type="password" required />
+      )}
+      {confirmed && (
+        <div
+          className="small"
+          style={{
+            background: "#d1fae5",
+            border: "1px solid #10b981",
+            borderRadius: 8,
+            padding: "10px 12px",
+            marginBottom: 16,
+          }}
+          dir="auto"
+        >
+          {t("emailConfirmed")}
         </div>
-        <button className="btn btn-primary btn-block" type="submit">Sign in</button>
-      </form>
-      <p className="muted small mt-3">
-        Demo: admin@sunshinedaycare.test / kiddy-admin (portal) · parent@example.test / kiddy-parent (parent)
-      </p>
+      )}
+      <LoginForm emailLabel={t("emailLabel")} passwordLabel={t("passwordLabel")} submitLabel={t("signIn")} />
       <p className="small mt-3">
-        <a href="/register">New parent? Register with your invite</a>
+        <Link href="/forgot-password">{t("forgotPassword")}</Link>
+      </p>
+      <p className="small mt-2">
+        <Link href="/register">{t("inviteActivate")}</Link>
       </p>
     </div>
   );

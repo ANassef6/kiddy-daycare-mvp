@@ -1,0 +1,87 @@
+"use client";
+
+import { useTransition, useState } from "react";
+import { checkInOutAction } from "@/lib/actions";
+import { en, type Dict } from "@/lib/i18n";
+import { GeolocationNotice } from "@/components/GeolocationNotice";
+import { useGeolocation } from "@/components/useGeolocation";
+
+// Per-row check-in/out control for the attendance page. Runs the same server
+// action the parent app uses so the "not open yet" guard surfaces the error
+// inline instead of silently failing.
+export function AttendanceCheckIn({
+  childId,
+  lastEvent,
+  labels = { checkIn: "Check in", checkOut: "Check out", saving: "Saving…" },
+  requireLocation = false,
+  busPhase = null,
+  busCheckInHint = "Arriving by bus checks the child in automatically",
+  dict = en,
+}: {
+  childId: string;
+  lastEvent?: string;
+  labels: { checkIn: string; checkOut: string; saving: string };
+  /** KID-2503: admins bypass the premises fence on this management surface. */
+  requireLocation?: boolean;
+  /** KID-2548: the child's bus phase for the day (null when off the bus). */
+  busPhase?: string | null;
+  /** KID-2548: why the manual check-in is unavailable while on the bus. */
+  busCheckInHint?: string;
+  dict?: Dict;
+}) {
+  const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const geo = useGeolocation(requireLocation, dict);
+  const checkedIn = lastEvent === "in";
+  // KID-2548: while the child is on the bus to daycare, arriving by bus writes
+  // the check-in (source 'bus'), so a manual Check in must not be offered. The
+  // server auto-check-in stays untouched — this only hides the redundant path.
+  const checkInBlocked = busPhase === "morning_on" && !checkedIn;
+  return (
+    <div>
+      <form
+        action={(fd) =>
+          start(async () => {
+            setError(null);
+            if (requireLocation) {
+              const point = await geo.capture();
+              if (!point) return;
+              fd.set("lat", String(point.lat));
+              fd.set("lng", String(point.lng));
+              if (point.accuracy !== undefined) fd.set("accuracy", String(point.accuracy));
+            }
+            const res = await checkInOutAction(fd);
+            if (res?.error) setError(res.error);
+          })
+        }
+        className="row"
+        style={{ gap: 6 }}
+      >
+        <input type="hidden" name="childId" value={childId} />
+        <input type="hidden" name="type" value={checkedIn ? "out" : "in"} />
+        <button
+          className={checkInBlocked || checkedIn ? "btn btn-ghost small" : "btn btn-primary small"}
+          type="submit"
+          disabled={pending || checkInBlocked}
+          style={checkInBlocked ? { opacity: 0.4 } : undefined}
+          title={checkInBlocked ? busCheckInHint : undefined}
+        >
+          {pending ? labels.saving : checkedIn ? labels.checkOut : labels.checkIn}
+        </button>
+      </form>
+      <GeolocationNotice
+        required={requireLocation}
+        state={geo.state}
+        hint={geo.hint}
+        busy={geo.busy}
+        onEnable={() => void geo.capture()}
+        dict={dict}
+      />
+      {error && (
+        <p className="small" style={{ color: "#dc2626", marginTop: 6, fontWeight: 600 }}>
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}

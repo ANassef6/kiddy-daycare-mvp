@@ -3,8 +3,22 @@ node_modules
 out
 *.tsbuildinfo
 next-env.d.ts
-data/
+data/*
+!data/curriculum-eg-kg.json
+!data/help-articles.json
 .env*.local
 .DS_Store
 .vercel
 .env*
+
+# scripted probes (may contain env)
+.probe-*.mjs
+
+# graphify generated artifacts
+graphify-out/
+
+# KID-2452 Cloudflare
+.open-next
+.wrangler
+cloudflare-env.d.ts
+.dev.vars*
