@@ -1068,6 +1068,8 @@ export const en = {
     bulkUploadRow_emailRole: "This email belongs to a non-parent account.",
     bulkUploadRow_role: "Role must be admin, teacher or caregiver.",
     bulkUploadRow_classroom: "Enter a classroom name that exists at this daycare. Every child needs a classroom.",
+    // KID-2552: Demo child cap reached during a bulk upload.
+    bulkUploadRow_childLimit: "Demo plan limit reached ({n} children). The row was not created. Upgrade to a paid plan to add more.",
     bulkUploadRow_unknown: "The row could not be created.",
     daycare: "Daycare",
     // KID-230: the visible link to the daycare's own https://<prefix>.<apex>.
@@ -1199,7 +1201,9 @@ export const en = {
     pricingReferenceFounding: "Founding year 1",
     pricingReferencePerChildAbove: "per child above {children}",
     pricingEditBands: "Edit bands",
-    pricingAlwaysOn: "Branded app and bus tracking are always on.",
+    // KID-2552: bus tracking is a Demo setting again; branded app stays always on.
+    pricingBrandedAlwaysOn: "Branded app is always on. Bus tracking follows the toggle below.",
+    pricingDemoBusTracking: "Bus tracking on Demo",
     pricingBack: "Back to daycares",
     pricingSavedBand: "Pricing band saved.",
     pricingSavedSettings: "Demo and founding-cohort policy saved.",
@@ -1516,6 +1520,8 @@ export const en = {
     removePhoto: "Remove photo",
     photoError: "The photo was not saved. Use a JPEG, PNG, WebP, GIF or HEIC image under 4 MB.",
     addRoom: "Add room",
+    // KID-2552: Demo room cap reached; enforced in the data layer.
+    demoRoomLimit: "The Demo plan allows {n} room(s) only. The room was not added. To add more, upgrade to a paid plan — contact {email}.",
     capacityOf: "Capacity: {n}",
     childrenCount: "{count} children",
     childCount: "1 child",
@@ -2101,6 +2107,10 @@ export const en = {
     busOnAfternoon: "On bus (home)",
     busOffAfternoon: "Dropped off at home",
     busCycleComplete: "Bus cycle complete",
+    // KID-2552: bus tracking is excluded from Demo; the plan gate rejects the
+    // action server-side and the roster hides the controls.
+    busPlanLimit: "Bus tracking is not included in the Demo plan. Upgrade to a paid plan to enable it.",
+    busPlanLimitBadge: "Bus off (Demo)",
     busSource: "Bus",
     busErrorOffWithoutOn: "Register On bus before Off bus.",
     busErrorOnBeforeOff: "Register Off bus before the next On bus.",
@@ -2528,6 +2538,8 @@ export const en = {
     checkedIn: "Checked in",
     // KID-2482: a child can never be saved without a classroom.
     classroomRequiredError: "A classroom is required. Nothing was saved — pick a classroom and try again.",
+    // KID-2552: Demo child cap reached; enforced in the data layer.
+    demoChildLimit: "The Demo plan allows up to {n} children. The child was not added. To add more, upgrade to a paid plan — contact {email}.",
     classroomRequiredHint: "A classroom is required. Create a classroom first.",
     needsClassroom: "Needs classroom",
     searchChildrenPlaceholder: "Search children…",
@@ -3660,6 +3672,7 @@ export const ar = {
     bulkUploadRow_emailRole: "هذا البريد الإلكتروني يخص حسابًا ليس ولي أمر.",
     bulkUploadRow_role: "يجب أن يكون الدور admin أو teacher أو caregiver.",
     bulkUploadRow_classroom: "أدخل اسم فصل موجود في هذه الحضانة. كل طفل يحتاج إلى فصل.",
+    bulkUploadRow_childLimit: "تم الوصول إلى حد خطة الديمو ({n} من الأطفال). لم يتم إنشاء الصف. قوموا بالترقية إلى خطة مدفوعة لإضافة المزيد.",
     bulkUploadRow_unknown: "تعذّر إنشاء الصف.",
     daycare: "الحضانة",
     brand: "الهوية",
@@ -3787,7 +3800,8 @@ export const ar = {
     pricingReferenceFounding: "المؤسِّس للسنة الأولى",
     pricingReferencePerChildAbove: "لكل طفل فوق {children}",
     pricingEditBands: "تعديل الفئات",
-    pricingAlwaysOn: "التطبيق المخصص وتتبع الحافلة مفعّلان دائمًا.",
+    pricingBrandedAlwaysOn: "التطبيق المخصص مفعّل دائمًا. تتبع الحافلة يتبع المفتاح أدناه.",
+    pricingDemoBusTracking: "تتبع الباص في الديمو",
     pricingBack: "العودة إلى الحضانات",
     pricingSavedBand: "تم حفظ فئة السعر.",
     pricingSavedSettings: "تم حفظ سياسة التجربة والدفعة المؤسِّسة.",
@@ -4035,6 +4049,7 @@ export const ar = {
     childCount: "طفل واحد",
     viewHint: "اضغط لعرض الإعدادات وتعديلها ←",
     noRooms: "لا توجد فصول بعد.",
+    demoRoomLimit: "تتيح خطة الديمو فصلًا واحدًا. لم يُضَف الفصل. لإضافة المزيد، قوموا بالترقية إلى خطة مدفوعة — تواصلوا مع {email}.",
   },
   // KID-221: المستلزمات (قائمة الأدوات الجانبية).
   supplies: {
@@ -4668,6 +4683,8 @@ export const ar = {
     busOnAfternoon: "في الباص (إلى المنزل)",
     busOffAfternoon: "وصل إلى المنزل",
     busCycleComplete: "اكتملت دورة الباص",
+    busPlanLimit: "تتبع الباص غير متضمن في خطة الديمو. قوموا بالترقية إلى خطة مدفوعة لتفعيله.",
+    busPlanLimitBadge: "الباص مغلق (ديمو)",
     busSource: "باص",
     busErrorOffWithoutOn: "سجّل ركوب الباص قبل نزوله.",
     busErrorOnBeforeOff: "سجّل نزول الباص قبل الركوب التالي.",
@@ -5089,6 +5106,7 @@ export const ar = {
     // KID-2505: النقطة الخضراء للحضور على صورة الطفل.
     checkedIn: "حاضر",
     classroomRequiredError: "الفصل مطلوب. لم يُحفظ أي شيء — اختر فصلًا وحاول مرة أخرى.",
+    demoChildLimit: "تتيح خطة الديمو حتى {n} من الأطفال. لم يُضَف الطفل. لإضافة المزيد، قوموا بالترقية إلى خطة مدفوعة — تواصلوا مع {email}.",
     classroomRequiredHint: "الفصل مطلوب. أنشئ فصلًا أولًا.",
     needsClassroom: "يحتاج فصلًا",
     searchChildrenPlaceholder: "ابحث في الأطفال…",

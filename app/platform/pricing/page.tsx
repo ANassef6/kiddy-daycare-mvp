@@ -148,7 +148,16 @@ export default async function PlatformPricingPage(props: {
             <input className="input" name="demoChildLimit" type="number" min={1} defaultValue={settings.demoChildLimit} />
           </div>
         </div>
-        <p className="small muted">{tr(dict, "platform.pricingAlwaysOn")}</p>
+        <p className="small muted">{tr(dict, "platform.pricingBrandedAlwaysOn")}</p>
+        <div className="row">
+          <div className="col field">
+            <label className="label">{tr(dict, "platform.pricingDemoBusTracking")}</label>
+            <label className="small">
+              <input type="checkbox" name="demoBusTracking" value="1" defaultChecked={settings.demoBusTracking} />{" "}
+              {tr(dict, "platform.pricingAllowed")}
+            </label>
+          </div>
+        </div>
 
         <h2 className="title">{tr(dict, "platform.pricingFoundingTitle")}</h2>
         <p className="small muted">{tr(dict, "platform.pricingFoundingHint")}</p>
