@@ -248,7 +248,9 @@ export default async function PortalChildPage(
                 ? "profile.statusDeleteForbiddenError"
                 : searchParams.error === "attendance_delete_forbidden"
                   ? "attendance.deleteForbiddenError"
-                  : null;
+                  : searchParams.error === "attendance_delete_dependent"
+                    ? "attendance.deleteDependentError"
+                    : null;
   const statusDeleted = searchParams.deleted === "1";
   // KID-2553: an attendance delete reports its own outcome so the banner does
   // not call a check-in/out row a status entry.
@@ -450,14 +452,22 @@ function dailyReportTab(
       zonedDateKey(new Date(String(s.recorded_at)), timeZone) === centerToday);
   // KID-2553: attendance rows use the same ladder plus a manual-source
   // restriction, shared with the server action through one helper.
-  const canDeleteAttendance = (e: any) =>
+  // KID-2549 follow-up (founder review): an "in" with a newer "out" on the
+  // same day cannot be removed, because that would leave an orphan check-out.
+  // The history is newest first, so a newer "out" is any "out" earlier in the
+  // array. The server action repeats this so a raw POST is refused too.
+  const canDeleteAttendance = (e: any, index: number) =>
     canDeleteAttendanceRecord({
       role: viewerRole,
       accountId: viewerAccountId,
       record: e,
       centerToday,
       timeZone,
-    });
+    }) &&
+    !(
+      String(e.type) === "in" &&
+      attendanceHistory.slice(0, index).some((later: any) => String(later.type) === "out")
+    );
   return (
     <div>
       <DailyReportDateNav
@@ -647,7 +657,7 @@ function dailyReportTab(
           <p className="muted small mt-3">{t("attendance.historyEmpty")}</p>
         ) : (
           <div className="mt-3" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            {attendanceHistory.map((e: any) => {
+            {attendanceHistory.map((e: any, index: number) => {
               const source = String(e.source ?? "");
               const sourceLabel =
                 source === "bus"
@@ -670,7 +680,7 @@ function dailyReportTab(
                     )}
                   </div>
                   <span className="muted">{String(e.recorded_by_name ?? "—")}</span>
-                  {canDeleteAttendance(e) && (
+                  {canDeleteAttendance(e, index) && (
                     <form action={deleteCheckInRecordAction} style={{ marginLeft: 8 }}>
                       <input type="hidden" name="childId" value={child.id as string} />
                       <input type="hidden" name="attendanceId" value={String(e.id)} />

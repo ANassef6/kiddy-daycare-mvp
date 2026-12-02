@@ -2149,6 +2149,8 @@ export const en = {
     deleteConfirm: "Delete this attendance record? This cannot be undone.",
     deleteForbiddenError:
       "That attendance record was not deleted: you can only delete your own manual records from today.",
+    deleteDependentError:
+      "That check-in was not deleted: a later check-out depends on it. Delete the check-out first.",
     historyDeleted: "Attendance record deleted.",
   },
   calendar: {
@@ -4753,6 +4755,8 @@ export const ar = {
     deleteConfirm: "هل تريد حذف سجل الحضور؟ لا يمكن التراجع عن ذلك.",
     deleteForbiddenError:
       "لم يُحذف سجل الحضور: يمكنك حذف سجلاتك اليدوية فقط من اليوم.",
+    deleteDependentError:
+      "لم يُحذف سجل الحضور: يعتمد عليه سجل انصراف لاحق. احذف سجل الانصراف أولًا.",
     historyDeleted: "تم حذف سجل الحضور.",
   },
   calendar: {

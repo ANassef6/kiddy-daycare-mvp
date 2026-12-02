@@ -3083,7 +3083,7 @@ export async function deleteCheckInRecordAction(formData: FormData) {
 
   const child = await getChild(childId);
   const instituteId = String(child?.institute_id ?? "");
-  const { getCenterSchedule } = await import("@/lib/store");
+  const { getCenterSchedule, attendanceHistoryForChild } = await import("@/lib/store");
   const timeZone = instituteId ? (await getCenterSchedule(instituteId)).timeZone : undefined;
   const recordedAt = new Date(String(entry.recorded_at));
   const entryDay = timeZone
@@ -3100,6 +3100,27 @@ export async function deleteCheckInRecordAction(formData: FormData) {
     timeZone,
   });
   if (!allowed) redirect(`${dailyHref}&error=attendance_delete_forbidden`);
+
+  // KID-2549 follow-up (founder review): deleting a check-in that a later
+  // check-out depends on would leave an orphan "out" for the day (the roster
+  // would show a child checked out who was never checked in). Refuse that
+  // delete; the check-out must be removed first, then the check-in. Deleting
+  // an "out" is always structurally safe because it reopens the child.
+  if (String(entry.type) === "in") {
+    const history = await attendanceHistoryForChild(childId, {
+      from: entryDay,
+      to: entryDay,
+      limit: 500,
+    });
+    const index = history.findIndex((row) => String(row.id) === attendanceId);
+    const newer =
+      index >= 0
+        ? history.slice(0, index)
+        : history.filter((row) => String(row.recorded_at) > String(entry.recorded_at));
+    if (newer.some((row) => String(row.type) === "out")) {
+      redirect(`${dailyHref}&error=attendance_delete_dependent`);
+    }
+  }
 
   await queryRun("DELETE FROM check_in WHERE id = ? AND child_id = ?", attendanceId, childId);
   await recordAuditEvent({
