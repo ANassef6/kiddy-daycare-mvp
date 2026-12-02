@@ -1,4 +1,4 @@
-import { isPostgresMode, queryAll, queryGet, queryRun, uid, withTransaction, type Row } from "./db";
+import { isPostgresMode, isUniqueViolation, queryAll, queryGet, queryRun, uid, withTransaction, type Row } from "./db";
 import {
   CONSENT_BATCHES_SQL,
   CONSENT_BATCH_CREATORS_SQL,
@@ -3554,8 +3554,8 @@ export async function createConsents(data: {
   const childIds = Array.from(new Set((data.childIds ?? []).filter(Boolean)));
   const targets: (string | null)[] = childIds.length > 0 ? childIds : [null];
   const batchId = uid();
-  return withTransaction(async (tx) => {
-    const rows: Row[] = [];
+  const rows = await withTransaction(async (tx) => {
+    const created: Row[] = [];
     for (const childId of targets) {
       const id = uid();
       await tx.queryRun(
@@ -3567,10 +3567,47 @@ export async function createConsents(data: {
         childId,
         batchId
       );
-      rows.push((await tx.queryGet("SELECT * FROM consent_request WHERE id = ?", id))!);
+      created.push((await tx.queryGet("SELECT * FROM consent_request WHERE id = ?", id))!);
     }
-    return rows;
+    return created;
   });
+  // KID-2555: a consent sent for a child reaches that child's parents in-app
+  // (and by push when enabled). Best-effort: the batch above always stands.
+  for (const row of rows) {
+    const childId = row.child_id ? String(row.child_id) : "";
+    if (!childId) continue;
+    try {
+      const parents = await parentAccountIdsForChild(childId);
+      if (parents.length === 0) continue;
+      const child = await queryGet(
+        "SELECT first_name, last_name FROM child WHERE id = ?",
+        childId
+      );
+      await emitNotifications({
+        instituteId: data.instituteId,
+        accountIds: parents,
+        activity: "consents",
+        kind: "consent",
+        payload: {
+          consentId: String(row.id),
+          batchId,
+          childId,
+          childName: child
+            ? `${String(child.first_name ?? "")} ${String(child.last_name ?? "")}`.trim()
+            : "",
+          title: data.title,
+        },
+        ref: `consent-created-${String(row.id)}`,
+        createdAt: row.created_at ? String(row.created_at) : undefined,
+      });
+    } catch (err) {
+      console.error(
+        `KID-2555 consent-created notification failed (consent=${String(row.id)}, child=${childId}):`,
+        err
+      );
+    }
+  }
+  return rows;
 }
 
 // KID-2494: record WHO answered and WHEN. The recipient list needs both, and
@@ -3610,7 +3647,67 @@ export async function respondConsentForAccount(
     instituteId,
     childId
   );
+  if (result.rowCount > 0) {
+    await notifyConsentResponse({ id, status, accountId, instituteId, childId });
+  }
   return result.rowCount > 0;
+}
+
+// KID-2555: a parent's decision reaches the staff account that sent the
+// consent. consent_request has no creator column, so the author is the actor on
+// the row's `create` audit event (the same snapshot listConsents reads).
+// Best-effort and self-suppressed; the ref keeps a repeated same-status reply
+// from notifying twice.
+async function notifyConsentResponse(data: {
+  id: string;
+  status: "approved" | "denied";
+  accountId: string;
+  instituteId: string;
+  childId: string;
+}): Promise<void> {
+  try {
+    const creator = await queryGet(
+      `SELECT actor_account_id FROM audit_event
+       WHERE entity_type = 'consent_request' AND entity_id = ? AND action = 'create'
+         AND actor_account_id IS NOT NULL
+       ORDER BY created_at DESC LIMIT 1`,
+      data.id
+    );
+    const creatorId = creator?.actor_account_id ? String(creator.actor_account_id) : "";
+    if (!creatorId || creatorId === data.accountId) return;
+    const [consent, parent] = await Promise.all([
+      queryGet(
+        `SELECT cr.batch_id, c.first_name, c.last_name
+         FROM consent_request cr LEFT JOIN child c ON c.id = cr.child_id
+         WHERE cr.id = ?`,
+        data.id
+      ),
+      queryGet("SELECT full_name FROM account WHERE id = ?", data.accountId),
+    ]);
+    const childName = consent
+      ? `${String(consent.first_name ?? "")} ${String(consent.last_name ?? "")}`.trim()
+      : "";
+    await emitNotifications({
+      instituteId: data.instituteId,
+      accountIds: [creatorId],
+      activity: "consents",
+      kind: "consent_response",
+      payload: {
+        consentId: data.id,
+        batchId: consent?.batch_id ? String(consent.batch_id) : data.id,
+        childId: data.childId,
+        childName,
+        parentName: String(parent?.full_name ?? ""),
+        status: data.status,
+      },
+      ref: `consent-response-${data.id}-${data.accountId}-${data.status}`,
+    });
+  } catch (err) {
+    console.error(
+      `KID-2555 consent-response notification failed (consent=${data.id}, account=${data.accountId}):`,
+      err
+    );
+  }
 }
 
 // KID-2494: one row per send for the portal list. Legacy rows have batch_id
@@ -3725,7 +3822,37 @@ export async function createIncident(data: {
     data.type ?? "incident",
     data.description
   );
-  return (await queryGet("SELECT * FROM incident_report WHERE id = ?", id))!;
+  const row = (await queryGet("SELECT * FROM incident_report WHERE id = ?", id))!;
+  // KID-2555: the child's parents hear about a new incident in-app (and by
+  // push when enabled). Best-effort; the report above always stands.
+  try {
+    const parents = await parentAccountIdsForChild(data.childId);
+    if (parents.length > 0) {
+      const child = await queryGet(
+        "SELECT first_name, last_name FROM child WHERE id = ?",
+        data.childId
+      );
+      await emitNotifications({
+        instituteId: data.instituteId,
+        accountIds: parents,
+        activity: "incidents",
+        kind: "incident",
+        payload: {
+          incidentId: id,
+          childId: data.childId,
+          childName: child
+            ? `${String(child.first_name ?? "")} ${String(child.last_name ?? "")}`.trim()
+            : "",
+          type: data.type ?? "incident",
+        },
+        ref: `incident-created-${id}`,
+        createdAt: row.created_at ? String(row.created_at) : undefined,
+      });
+    }
+  } catch (err) {
+    console.error(`KID-2555 incident-created notification failed (incident=${id}):`, err);
+  }
+  return row;
 }
 
 export async function acknowledgeIncident(id: string): Promise<void> {
@@ -3738,7 +3865,8 @@ export async function acknowledgeIncident(id: string): Promise<void> {
 export async function acknowledgeIncidentForAccount(
   id: string,
   instituteId: string,
-  childId: string
+  childId: string,
+  actorAccountId?: string
 ): Promise<boolean> {
   const result = await queryRun(
     "UPDATE incident_report SET acknowledged = 1 WHERE id = ? AND institute_id = ? AND child_id = ?",
@@ -3746,7 +3874,55 @@ export async function acknowledgeIncidentForAccount(
     instituteId,
     childId
   );
+  if (result.rowCount > 0) {
+    await notifyIncidentAcknowledged({ id, instituteId, childId, actorAccountId });
+  }
   return result.rowCount > 0;
+}
+
+// KID-2555: tell the staff member who filed the report that a parent
+// acknowledged it. The incident row stores its author in account_id; the ref
+// keeps a repeated acknowledgement to one notification. Best-effort.
+async function notifyIncidentAcknowledged(data: {
+  id: string;
+  instituteId: string;
+  childId: string;
+  actorAccountId?: string;
+}): Promise<void> {
+  try {
+    const incident = await queryGet(
+      `SELECT ir.account_id, ir.type, c.first_name, c.last_name
+       FROM incident_report ir LEFT JOIN child c ON c.id = ir.child_id
+       WHERE ir.id = ?`,
+      data.id
+    );
+    const creatorId = incident?.account_id ? String(incident.account_id) : "";
+    const actor = String(data.actorAccountId ?? "");
+    if (!creatorId || creatorId === actor) return;
+    const parent = actor ? await queryGet("SELECT full_name FROM account WHERE id = ?", actor) : undefined;
+    const childName = incident
+      ? `${String(incident.first_name ?? "")} ${String(incident.last_name ?? "")}`.trim()
+      : "";
+    await emitNotifications({
+      instituteId: data.instituteId,
+      accountIds: [creatorId],
+      activity: "incidents",
+      kind: "incident_acknowledged",
+      payload: {
+        incidentId: data.id,
+        childId: data.childId,
+        childName,
+        parentName: String(parent?.full_name ?? ""),
+        type: incident?.type ? String(incident.type) : "incident",
+      },
+      ref: `incident-ack-${data.id}`,
+    });
+  } catch (err) {
+    console.error(
+      `KID-2555 incident-acknowledged notification failed (incident=${data.id}):`,
+      err
+    );
+  }
 }
 
 export async function listIncidents(instituteId: string): Promise<Row[]> {
@@ -4097,6 +4273,17 @@ export async function getForm(formId: string): Promise<Row | undefined> {
   return queryGet("SELECT * FROM form_template WHERE id = ?", formId);
 }
 
+// KID-2555: one reply per parent per form. The migration adds a partial
+// unique index on (form_id, account_id); the insert below turns a replay into
+// a typed error the action can translate into friendly copy. A public
+// (no-login) submission has no account_id, so it stays unconstrained.
+export class DuplicateFormResponseError extends Error {
+  constructor() {
+    super("already_replied");
+    this.name = "DuplicateFormResponseError";
+  }
+}
+
 export async function saveFormResponse(data: {
   formId: string;
   accountId?: string;
@@ -4104,14 +4291,19 @@ export async function saveFormResponse(data: {
   answersJson: string;
 }): Promise<Row> {
   const id = uid();
-  await queryRun(
-    `INSERT INTO form_response (id, form_id, account_id, child_id, answers_json) VALUES (?, ?, ?, ?, ?)`,
-    id,
-    data.formId,
-    data.accountId ?? null,
-    data.childId ?? null,
-    data.answersJson
-  );
+  try {
+    await queryRun(
+      `INSERT INTO form_response (id, form_id, account_id, child_id, answers_json) VALUES (?, ?, ?, ?, ?)`,
+      id,
+      data.formId,
+      data.accountId ?? null,
+      data.childId ?? null,
+      data.answersJson
+    );
+  } catch (err) {
+    if (data.accountId && isUniqueViolation(err)) throw new DuplicateFormResponseError();
+    throw err;
+  }
   return (await queryGet("SELECT * FROM form_response WHERE id = ?", id))!;
 }
 
@@ -5000,6 +5192,7 @@ export const NOTIFICATION_ACTIVITIES = [
   "billing",
   "attendance",
   "incidents",
+  "consents",
   "messages",
   "daily_report",
   "events",
@@ -5074,6 +5267,7 @@ export const PARENT_NOTIFICATION_ACTIVITIES = [
   "events",
   "attendance",
   "incidents",
+  "consents",
   "billing",
 ] as const;
 
@@ -5301,6 +5495,36 @@ export function notificationViewCopy(
     return {
       title: copy.invoiceCreatedTitle(childName, description),
       body: dueDate ? copy.invoiceBody(amount, dueDate) : amount,
+    };
+  }
+  // KID-2555: consent/incident lifecycle notifications. The payload carries
+  // ids + names only; every human string comes from the account locale at
+  // render time (same convention as the other kinds above).
+  if (kind === "consent" || kind === "consent_request" || kind === "consent_created") {
+    return {
+      title: copy.consentCreatedTitle(String(payload.title ?? "")),
+      body: childName ? copy.consentCreatedBody(childName) : "",
+    };
+  }
+  if (kind === "consent_response") {
+    return {
+      title: copy.consentResponseTitle(childName),
+      body: copy.consentResponseBody(
+        String(payload.parentName ?? ""),
+        copy.consentStatus(String(payload.status ?? "pending"))
+      ),
+    };
+  }
+  if (kind === "incident" || kind === "incident_created") {
+    return {
+      title: copy.incidentTitle(childName),
+      body: copy.incidentCreatedBody(),
+    };
+  }
+  if (kind === "incident_acknowledged") {
+    return {
+      title: copy.incidentAcknowledgedTitle(childName),
+      body: copy.incidentAcknowledgedBody(String(payload.parentName ?? "")),
     };
   }
   // KID-746: platform-operator draft-ready notifications. The payload stays
