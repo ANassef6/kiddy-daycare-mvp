@@ -27,6 +27,7 @@ import {
   type WorkingWeek,
 } from "./working-hours";
 import { localDayBoundsUtc, normalizeTimeZone, zonedDateKey } from "./timezone";
+import { isIsoDate, shiftIsoDate } from "./report-dates";
 import { weekdayOf } from "./staff-schedule";
 import { feedCopyFor, type FeedCopy } from "./i18n";
 import { syncChatwootContactForAccount } from "./chatwoot-contacts";
@@ -1446,6 +1447,61 @@ export async function attendanceOn(
   );
 }
 
+// KID-2550: the per-child event log reads a center-local date range, capped at
+// 30 days so a crafted query cannot walk the whole ledger.
+export const ATTENDANCE_HISTORY_MAX_DAYS = 30;
+
+/** Normalizes a requested attendance-history window against the center-local
+ *  today: malformed values fall back to `today`, an inverted window collapses
+ *  to its end day, and the start is clamped to the last 30 days. */
+export function normalizeAttendanceHistoryRange(
+  from: unknown,
+  to: unknown,
+  today: string
+): { from: string; to: string } {
+  const end = isIsoDate(to) ? String(to) : today;
+  const requestedStart = isIsoDate(from) ? String(from) : end;
+  const earliest = shiftIsoDate(end, -(ATTENDANCE_HISTORY_MAX_DAYS - 1));
+  if (requestedStart > end) return { from: end, to: end };
+  return { from: requestedStart < earliest ? earliest : requestedStart, to: end };
+}
+
+/** KID-2550: the raw check_in events for one child over a center-local window,
+ *  newest first, with the writing account's name and the bus/manual/auto
+ *  source marker. Read-only; callers own the child-scope check. */
+export async function attendanceHistoryForChild(
+  childId: string,
+  opts: { from?: string; to?: string; limit?: number } = {}
+): Promise<Row[]> {
+  const child = await getChild(childId);
+  const instituteId = String(child?.institute_id ?? "");
+  if (!instituteId) return [];
+  const { timeZone } = await getCenterSchedule(instituteId);
+  const today = zonedDateKey(new Date(), timeZone);
+  const { from, to } = normalizeAttendanceHistoryRange(opts.from, opts.to, today);
+  const start = localDayBoundsUtc(from, timeZone).start.toISOString();
+  const end = localDayBoundsUtc(to, timeZone).end.toISOString();
+  const limit = Math.min(Math.max(opts.limit ?? 200, 1), 500);
+  const range = isPostgresMode()
+    ? { sql: "ci.recorded_at >= ? AND ci.recorded_at < ?", args: [start, end] }
+    : {
+        sql: "datetime(ci.recorded_at) >= datetime(?) AND datetime(ci.recorded_at) < datetime(?)",
+        args: [start, end],
+      };
+  return queryAll(
+    `SELECT ci.id, ci.type, ci.source, ci.is_edit, ci.recorded_at, ci.account_id,
+            a.full_name AS recorded_by_name
+     FROM check_in ci
+     LEFT JOIN account a ON a.id = ci.account_id
+     WHERE ci.child_id = ? AND ${range.sql}
+     ORDER BY ci.recorded_at DESC, ci.id DESC
+     LIMIT ?`,
+    childId,
+    ...range.args,
+    limit
+  );
+}
+
 // ---------- Working hours + auto check-out (KID-55 item 3 / KID-58) ----------
 export async function saveWorkingHours(instituteId: string, week: WorkingWeek): Promise<void> {
   await updateInstitute(instituteId, { opening_hours: encodeWorkingHours(week) });
@@ -2104,7 +2160,12 @@ const CHILD_STATUS_FELL_ASLEEP = ["fellAsleep", "Fell asleep", "خلد إلى ا
 const CHILD_STATUS_WOKE_UP = ["wokeUp", "Woke up", "استيقظ"];
 const CHILD_STATUS_DUPLICATE_WINDOW_MS = 60_000;
 
-export type ChildStatusGuardReason = "sleep-state" | "no-sleep" | "duplicate" | "not-checked-in";
+export type ChildStatusGuardReason =
+  | "sleep-state"
+  | "no-sleep"
+  | "duplicate"
+  | "not-checked-in"
+  | "checked-out";
 
 export class ChildStatusGuardError extends Error {
   readonly reason: ChildStatusGuardReason;
@@ -2127,10 +2188,12 @@ export async function logChildStatus(data: {
   const recordedAt = data.recordedAt ? new Date(data.recordedAt) : new Date();
   const recordedAtIso = recordedAt.toISOString();
 
-  // Guard 0 (KID-2454 scope addition): a status entry only makes sense for a
-  // child who attended today. Any check-in row for the center-local day
-  // satisfies it — including a child already checked out (late notes stay
-  // valid). Only a day with no check-in at all is refused.
+  // Guard 0 (KID-2454 scope addition, KID-2549 reversal): a status entry only
+  // makes sense for a child who is currently checked in. A day with no
+  // check-in at all is refused, and so is a day whose latest check_in event is
+  // 'out' — once the child is checked out the log closes until a fresh
+  // check-in. (KID-2454 previously allowed late notes after checkout; the
+  // founder reversed that rule in KID-215.)
   const child = await getChild(data.childId);
   const instituteId = String(child?.institute_id ?? "");
   const timeZone = instituteId ? (await getCenterSchedule(instituteId)).timeZone : undefined;
@@ -2139,11 +2202,14 @@ export async function logChildStatus(data: {
     ? centerDayRange("recorded_at", day, timeZone)
     : { sql: "date(recorded_at) = ?", args: [day] };
   const attendance = await queryGet(
-    `SELECT id FROM check_in WHERE child_id = ? AND ${dayRange.sql} LIMIT 1`,
+    `SELECT type FROM check_in
+      WHERE child_id = ? AND ${dayRange.sql}
+      ORDER BY recorded_at DESC, id DESC LIMIT 1`,
     data.childId,
     ...dayRange.args
   );
   if (!attendance) throw new ChildStatusGuardError("not-checked-in");
+  if (String(attendance.type) === "out") throw new ChildStatusGuardError("checked-out");
 
   // Guard 1 — sleep state: sleep entries must alternate. A second "fell
   // asleep" with no wake-up in between is a duplicate, and "woke up" needs a
@@ -2210,8 +2276,37 @@ export async function logChildStatus(data: {
   return (await queryGet("SELECT * FROM child_status WHERE id = ?", id))!;
 }
 
-export async function statusesForChild(childId: string, day?: string, limit = 30): Promise<Row[]> {
+export async function statusesForChild(
+  childId: string,
+  day?: string,
+  limit = 30,
+  timeZone?: string
+): Promise<Row[]> {
   if (day) {
+    // KID-2553: the selected day is a center-local calendar day, so translate
+    // it to the UTC half-open range the center's clock occupies before reading
+    // the ledger. The caller may pass the already-resolved zone; otherwise fall
+    // back to the child's own center. `date(recorded_at)` is the UTC day and
+    // would shift entries near midnight out of the selected day.
+    let zone = timeZone;
+    if (!zone) {
+      const child = await queryGet("SELECT institute_id FROM child WHERE id = ?", childId);
+      const instituteId = String(child?.institute_id ?? "");
+      if (instituteId) zone = (await getCenterSchedule(instituteId)).timeZone;
+    }
+    if (zone) {
+      const range = centerDayRange("cs.recorded_at", day, zone);
+      return queryAll(
+        `SELECT cs.*, a.full_name AS recorded_by_name
+         FROM child_status cs
+         LEFT JOIN account a ON a.id = cs.recorded_by_account_id
+         WHERE cs.child_id = ? AND ${range.sql}
+         ORDER BY cs.recorded_at DESC, cs.id DESC LIMIT ?`,
+        childId,
+        ...range.args,
+        limit
+      );
+    }
     return queryAll(
       `SELECT cs.*, a.full_name AS recorded_by_name
        FROM child_status cs

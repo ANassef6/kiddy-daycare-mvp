@@ -4,8 +4,14 @@
 
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
-const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
+// KID-2549 deploy note: NEXT_PUBLIC_* values are inlined by `next build`, so a
+// build shell that lacks the real anon key would freeze a placeholder into the
+// Worker bundle. The Worker also carries SUPABASE_URL / SUPABASE_ANON_KEY as
+// runtime secrets, so prefer those and keep NEXT_PUBLIC_* as the build-time
+// fallback. Both are server-only reads; this module never ships to the client.
+const SUPABASE_URL = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
+const SUPABASE_ANON_KEY =
+  process.env.SUPABASE_ANON_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
 
 export function supabaseConfigured(): boolean {
   return !!(SUPABASE_URL && SUPABASE_ANON_KEY);
