@@ -95,6 +95,7 @@ import {
   addEventMedia,
   createForm,
   saveFormResponse,
+  DuplicateFormResponseError,
   createTag,
   setChildTags,
   addDriveFile,
@@ -2309,7 +2310,12 @@ export async function acknowledgeIncidentAction(formData: FormData) {
     });
     redirect(sameTenant ? "/child/incidents?error=scope" : KID372_TENANT_REFUSAL);
   }
-  const wrote = await acknowledgeIncidentForAccount(incidentId, instituteId, childId);
+  const wrote = await acknowledgeIncidentForAccount(
+    incidentId,
+    instituteId,
+    childId,
+    me.accountId
+  );
   if (!wrote) {
     // The row changed/disappeared between the ownership check and the write.
     console.error("KID-2534 incident acknowledgement matched no owned row:", me.email);
@@ -4015,12 +4021,22 @@ export async function submitFormAction(formData: FormData) {
     const key = String(formData.get(`field_${i}_key`) ?? `field_${i}`);
     answers[key] = String(formData.get(`field_${i}`) ?? "").trim();
   }
-  const response = await saveFormResponse({
-    formId,
-    accountId: me.accountId,
-    childId: String(formData.get("childId") ?? "") || undefined,
-    answersJson: JSON.stringify(answers),
-  });
+  let response: Awaited<ReturnType<typeof saveFormResponse>>;
+  try {
+    response = await saveFormResponse({
+      formId,
+      accountId: me.accountId,
+      childId: String(formData.get("childId") ?? "") || undefined,
+      answersJson: JSON.stringify(answers),
+    });
+  } catch (err) {
+    if (err instanceof DuplicateFormResponseError) {
+      // KID-2555: one reply per parent per form. Keep the first answer and send
+      // the parent back to the form with friendly copy, not a server error.
+      redirect(`/child/forms?error=already-replied&open=${encodeURIComponent(formId)}`);
+    }
+    throw err;
+  }
   // KID-477: parents filling a form/survey is a record mutation — attributed
   // per parent (answer keys are in the record, never on the trail).
   const formMeta = await queryGet(

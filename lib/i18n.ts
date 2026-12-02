@@ -433,6 +433,8 @@ export const en = {
     title: "Forms & surveys",
     subtitle: "Answer questions from the daycare — surveys, permission lists, and more.",
     sent: "✅ Response sent. Thank you!",
+    alreadyReplied: "You already replied to this form. Your first response is saved — contact the daycare if you need to change it.",
+    oneReplyHint: "You can reply once per form for your family. Your answer covers all your children.",
     empty: "No forms to complete right now.",
     responsesSoFar: "{count} responses so far",
     fillIn: "Fill in",
@@ -1750,6 +1752,14 @@ export const en = {
     busDroppedOffBody: "Checked out automatically — home safe.",
     incidentTitle: "Incident: {name}",
     reportedBy: "Reported by {name}",
+    // KID-2555: consent/incident lifecycle notifications.
+    consentCreatedTitle: "Consent request: {title}",
+    consentCreatedBody: "Please review and respond for {child}.",
+    consentResponseTitle: "Consent response for {child}",
+    consentResponseBody: "{parent} responded: {status}.",
+    incidentCreatedBody: "A new incident report needs your acknowledgement.",
+    incidentAcknowledgedTitle: "Incident acknowledged: {child}",
+    incidentAcknowledgedBody: "Acknowledged by {parent}.",
     messageTitle: "Message from {name}",
     reportTitle: "Daily report: {name}",
     // KID-480: announcement (newsfeed post) push/notification title.
@@ -1814,6 +1824,7 @@ export const en = {
     prefEvents: "Events",
     prefAttendance: "Attendance",
     prefIncidents: "Incidents",
+    prefConsents: "Consents",
     prefBilling: "Billing",
     notificationsHoursAgo: "{count}h ago",
     notificationsDaysAgo: "{count}d ago",
@@ -3108,6 +3119,8 @@ export const ar = {
     title: "النماذج والاستبيانات",
     subtitle: "أجب عن أسئلة الحضانة — استبيانات وقوائم تصاريح وغيرها.",
     sent: "✅ تم إرسال الرد. شكرًا لكم!",
+    alreadyReplied: "لقد رددت على هذا النموذج بالفعل. تم حفظ ردك الأول — تواصل مع الحضانة إذا أردت تغييره.",
+    oneReplyHint: "يمكنك الرد مرة واحدة على كل نموذج لعائلتك. ردك يشمل جميع أطفالك.",
     empty: "لا توجد نماذج لإكمالها الآن.",
     responsesSoFar: "{count} رد حتى الآن",
     fillIn: "تعبئة",
@@ -4313,6 +4326,14 @@ export const ar = {
     busDroppedOffBody: "سُجّل الانصراف تلقائيًا — وصل الطفل إلى المنزل بأمان.",
     incidentTitle: "حادث: {name}",
     reportedBy: "المُبلِّغ: {name}",
+    // KID-2555: إشعارات الموافقات والحوادث.
+    consentCreatedTitle: "طلب موافقة: {title}",
+    consentCreatedBody: "يرجى المراجعة والرد بخصوص {child}.",
+    consentResponseTitle: "رد على طلب موافقة {child}",
+    consentResponseBody: "{parent}: {status}.",
+    incidentCreatedBody: "تقرير حادث جديد يحتاج إلى إقرارك.",
+    incidentAcknowledgedTitle: "تم الإقرار بحادث: {child}",
+    incidentAcknowledgedBody: "أقرّ به {parent}.",
     messageTitle: "رسالة من {name}",
     reportTitle: "تقرير يومي: {name}",
     announcementTitle: "منشور جديد من {name}",
@@ -4373,6 +4394,7 @@ export const ar = {
     prefEvents: "الفعاليات",
     prefAttendance: "الحضور",
     prefIncidents: "الحوادث",
+    prefConsents: "الموافقات",
     prefBilling: "الفواتير",
     notificationsHoursAgo: "قبل {count} ساعة",
     notificationsDaysAgo: "قبل {count} يوم",
@@ -5480,6 +5502,15 @@ export type FeedCopy = {
   busDroppedOffBody: () => string;
   incidentTitle: (name: string) => string;
   reportedBy: (name: string) => string;
+  // KID-2555: consent/incident lifecycle notifications.
+  consentCreatedTitle: (title: string) => string;
+  consentCreatedBody: (child: string) => string;
+  consentResponseTitle: (child: string) => string;
+  consentResponseBody: (parent: string, status: string) => string;
+  consentStatus: (status: string) => string;
+  incidentCreatedBody: () => string;
+  incidentAcknowledgedTitle: (child: string) => string;
+  incidentAcknowledgedBody: (parent: string) => string;
   // KID-474: message + daily report feed entries (staff derived feed and
   // the parent notification center render them with the account locale).
   messageTitle: (name: string) => string;
@@ -5546,6 +5577,21 @@ export function feedCopyFor(locale: Locale, timeZone: string = DEFAULT_CENTER_TI
     busDroppedOffBody: () => t("feed.busDroppedOffBody"),
     incidentTitle: (name) => t("feed.incidentTitle", { name }),
     reportedBy: (name) => t("feed.reportedBy", { name }),
+    consentCreatedTitle: (title) => t("feed.consentCreatedTitle", { title }),
+    consentCreatedBody: (child) => t("feed.consentCreatedBody", { child }),
+    consentResponseTitle: (child) => t("feed.consentResponseTitle", { child }),
+    consentResponseBody: (parent, status) => t("feed.consentResponseBody", { parent, status }),
+    consentStatus: (status) =>
+      t(
+        status === "approved"
+          ? "consents.statusApproved"
+          : status === "denied"
+            ? "consents.statusDenied"
+            : "consents.statusPending"
+      ),
+    incidentCreatedBody: () => t("feed.incidentCreatedBody"),
+    incidentAcknowledgedTitle: (child) => t("feed.incidentAcknowledgedTitle", { child }),
+    incidentAcknowledgedBody: (parent) => t("feed.incidentAcknowledgedBody", { parent }),
     messageTitle: (name) => t("feed.messageTitle", { name }),
     reportTitle: (name) => t("feed.reportTitle", { name }),
     announcementTitle: (name) => t("feed.announcementTitle", { name }),

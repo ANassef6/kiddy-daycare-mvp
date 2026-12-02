@@ -515,6 +515,16 @@ export default async function ChildDetailPage(
               <span className={i.acknowledged ? "badge badge-green" : "badge badge-red"}>
                 {i.acknowledged ? t("child.acknowledged") : t("child.needsAcknowledgement")}
               </span>
+              {!i.acknowledged && (
+                <div className="mt-2">
+                  <Link
+                    className="btn btn-ghost small"
+                    href={`/child/incidents#incident-${i.id}`}
+                  >
+                    {t("profile.acknowledge")}
+                  </Link>
+                </div>
+              )}
             </div>
           ))}
         </>

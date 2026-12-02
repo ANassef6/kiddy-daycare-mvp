@@ -23,7 +23,7 @@ function formKindLabel(kind: string, t: (key: string) => string): string {
   }
 }
 
-export default async function ParentFormsPage({ searchParams }: { searchParams: Promise<{ sent?: string; open?: string }> }) {
+export default async function ParentFormsPage({ searchParams }: { searchParams: Promise<{ sent?: string; open?: string; error?: string }> }) {
   const session = await requireFamilyPage("/child/forms");
   const { dict } = await i18nForAccount(session.accountId);
   const t = (key: string, vars?: Record<string, string | number>) => tr(dict, key, vars);
@@ -50,6 +50,11 @@ export default async function ParentFormsPage({ searchParams }: { searchParams: 
       <div className="subtitle">{t("forms.subtitle")}</div>
 
       {search.sent && <p className="badge badge-green mb-4" style={{ display: "inline-block" }}>{t("forms.sent")}</p>}
+      {search.error === "already-replied" && (
+        <p className="badge badge-red mb-4" role="alert" style={{ display: "inline-block" }}>
+          {t("forms.alreadyReplied")}
+        </p>
+      )}
 
       {forms.length === 0 && <p className="muted">{t("forms.empty")}</p>}
       {forms.map((f: any) => {
@@ -65,6 +70,9 @@ export default async function ParentFormsPage({ searchParams }: { searchParams: 
                 <a className="btn btn-primary" href={`/child/forms?open=${f.id}`}>{t("forms.fillIn")}</a>
               )}
             </div>
+            {String(f.kind ?? "form") === "survey" && (
+              <p className="small muted mt-2">{t("forms.oneReplyHint")}</p>
+            )}
             {fields.length > 0 && openId === f.id && (
               <form action={submitFormAction} className="mt-3">
                 <input type="hidden" name="formId" value={f.id} />

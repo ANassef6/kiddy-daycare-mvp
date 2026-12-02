@@ -52,6 +52,18 @@ function staffHrefFor(kind: string, parsed: NotificationPayload): string | null 
   }
   if (kind === "chatwoot_message") return "/portal/support-inbox";
   if (kind === "invoice_created") return "/portal/finance";
+  // KID-2555: a parent's consent response opens that send's recipient list.
+  if (kind === "consent_response") {
+    const batchId = parsed.batchId ? String(parsed.batchId) : "";
+    return batchId
+      ? `/portal/consents/${encodeURIComponent(batchId)}`
+      : "/portal/consents";
+  }
+  // KID-2555: an incident acknowledgement opens the incident on the list.
+  if (kind === "incident_acknowledged") {
+    const incidentId = parsed.incidentId ? String(parsed.incidentId) : "";
+    return incidentId ? `/portal/incidents#incident-${incidentId}` : "/portal/incidents";
+  }
   // KID-1385: a pickup-time notification opens the child's portal profile.
   if (kind === "pickup_time") {
     const childId = parsed.childId ? String(parsed.childId) : "";

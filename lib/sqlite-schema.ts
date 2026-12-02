@@ -408,6 +408,25 @@ export function sqliteSchema(db: any): void {
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
+  -- KID-2555: mirror of migration 0066 — one reply per parent per form. The
+  -- delete is a no-op once the index exists and keeps this safe on dev
+  -- databases that already hold duplicate rows.
+  DELETE FROM form_response AS dup
+  WHERE dup.account_id IS NOT NULL
+    AND EXISTS (
+      SELECT 1 FROM form_response AS keep
+      WHERE keep.form_id = dup.form_id
+        AND keep.account_id = dup.account_id
+        AND (
+          keep.created_at < dup.created_at
+          OR (keep.created_at = dup.created_at AND keep.id < dup.id)
+        )
+    );
+
+  CREATE UNIQUE INDEX IF NOT EXISTS uq_form_response_form_account
+    ON form_response (form_id, account_id)
+    WHERE account_id IS NOT NULL;
+
   CREATE TABLE IF NOT EXISTS tag (
     id TEXT PRIMARY KEY,
     institute_id TEXT NOT NULL REFERENCES institute(id) ON DELETE CASCADE,
