@@ -24,10 +24,12 @@ export default function CreateParentLoginForm({
   labels,
   kids,
   relationship,
+  defaultEmail,
 }: {
   labels: Record<string, string>;
   kids: Kid[];
   relationship: React.ReactNode;
+  defaultEmail?: string;
 }) {
   const [password, setPassword] = useState("");
 
@@ -45,7 +47,7 @@ export default function CreateParentLoginForm({
           </select>
         </div>
         <div className="col field"><label className="label">{labels.nameLabel}</label><input className="input" name="fullName" required /></div>
-        <div className="col field"><label className="label">{labels.emailLabel}</label><input className="input" name="email" type="email" required /></div>
+        <div className="col field"><label className="label">{labels.emailLabel}</label><input className="input" name="email" type="email" required defaultValue={defaultEmail ?? ""} /></div>
       </div>
       <div className="row">
         <div className="col field"><label className="label">{labels.relationshipLabel}</label>{relationship}</div>

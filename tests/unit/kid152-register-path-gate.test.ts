@@ -81,7 +81,7 @@ beforeEach(async () => {
 describe("KID-152 register path: the invite is the only evidence a new account has", () => {
   it("still links the parent's same-centre sibling when the invite is scoped to a child", async () => {
     // Arrange: the daycare invites the address against a specific child, exactly
-    // as inviteParentAction does when staff pick a child on the invite form.
+    // as the Family-tab invite does when staff invite against a child.
     // registerAction runs linkFamily for invite.child_id first, so by the time
     // the sibling link runs the account holds a link at this centre.
     const invitedChild = await store.createChild({
