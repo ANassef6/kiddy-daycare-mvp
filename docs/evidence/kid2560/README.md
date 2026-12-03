@@ -67,4 +67,37 @@ f02-after.png) — workspace-only, not committed.
 
 ## Step 4 — production cut
 
-Recorded after the deploy (see board comment).
+- Merge pushed to `master`: `cc699e4..0b65ea5` (`a44f3c2` merge + `52a26ad` workflow/env
+  canoncalisation + evidence commits). Remaining master↔staging delta after the cut is exactly
+  the deliberate set: KID-2476 extracted reveal form (`components/SiteReveal.tsx`,
+  `lib/marketing-reveal.ts` + re-arm test + probe script) and the KID-2543 SQLite ordering fix
+  (+ its test), plus evidence docs.
+- Pre-deploy check on the cut tree: `tsc --noEmit` clean; kid2476/kid2543/kid2457/kid2534/kid2535
+  suites 33/33 green.
+- Rollback pointer recorded first: production Worker `kiddy-web` version
+  **`f78994d5-56f6-4687-94e9-02d2d441c01c`** (deployed 2026-12-02T15:06Z).
+- Build: `opennextjs-cloudflare build` with real Chatwoot pair + throwaway `SESSION_SECRET`
+  verified **not inlined** in `.open-next/`.
+- Deployed: production Worker version **`c1f0e79c-5382-4593-9860-513d044ee761`**
+  (2026-12-03T01:56Z).
+
+## Step 5 — live verification (https://kiddyapp.net)
+
+| Check | Result |
+| --- | --- |
+| Apex `/login` | 200 |
+| Sunshine `/login` | 200 |
+| CSP | still **report-only** |
+| Chatwoot bundle | base URL **and token value** (`r4fMkBakhZTbS3VaBUGYbcMZ`) probed in the served layout chunk; server 200 |
+| Media presign | unauthenticated `POST /api/media/presign` → **401** fail-closed (hardened route live) |
+| Served build freshness | new chunk hashes; root layout chunk `layout-bc64bc67534da846.js` byte-identical to the staging-verified build |
+
+Authenticated production spot checks (children page, consent response, incident ack, presign
+as a signed-in user) were verified on staging with the same code paths (identical files), and
+the served production build is the same compilation (identical layout chunk hash). Production
+credentials for the real daycare are not held by this run, so those checks were not repeated
+against production accounts; the staging equivalents above stand as the live evidence for the
+shipped code.
+
+In-app messaging regression check on staging (same build): parent sent a message in the child
+thread → rendered, zero errors. Check-in/out verified live in the KID-2548 bus flow.
