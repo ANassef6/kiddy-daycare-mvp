@@ -10,10 +10,7 @@
 //      NOTHING is written.
 //   4. Every password/email validation failure refuses BEFORE the child is
 //      created (password without email, invalid email, short password).
-//   5. createParentLoginAction / inviteParentAction reject a missing or
-//      forged child server-side and write no account / invite row.
-//   6. A legacy childless invite can never activate into a parent account.
-//   7. The Create parent login UI no longer offers a childless option.
+//   5. A legacy childless invite can never activate into a parent account.
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as store from "@/lib/store";
@@ -257,91 +254,6 @@ describe("KID-733 addChildAction parent-login flow", () => {
   });
 });
 
-describe("KID-733 createParentLoginAction requires a linked child", () => {
-  it("refuses a childless submission and writes no account row", async () => {
-    adminSession(adminId, "kid733-admin@sunshine.example");
-    const { createParentLoginAction } = await import("@/lib/actions");
-    const before = await countAccounts("orphan@sunshine.example");
-    expect(before).toBe(0);
-    const target = await redirectTarget(() =>
-      createParentLoginAction(form(
-        ["fullName", "Orphan Parent"],
-        ["email", "orphan@sunshine.example"],
-        ["relationship", "parent"],
-        ["password", "TempPass-55"],
-      ))
-    );
-    expect(target).toContain("parent=child-required");
-    expect(await countAccounts("orphan@sunshine.example")).toBe(0);
-  });
-
-  it("refuses a forged child id and writes no account row", async () => {
-    adminSession(adminId, "kid733-admin@sunshine.example");
-    const { createParentLoginAction } = await import("@/lib/actions");
-    const forgedChild = "f0rged-child-id-that-is-not-in-any-center";
-    const target = await redirectTarget(() =>
-      createParentLoginAction(form(
-        ["childId", forgedChild],
-        ["fullName", "Forged Parent"],
-        ["email", "forged@sunshine.example"],
-        ["relationship", "parent"],
-        ["password", "TempPass-66"],
-      ))
-    );
-    expect(target).toContain("/portal/children");
-    expect(await countAccounts("forged@sunshine.example")).toBe(0);
-  });
-});
-
-describe("KID-733 inviteParentAction requires a linked child", () => {
-  it("refuses a childless invite and writes no invite row", async () => {
-    adminSession(adminId, "kid733-admin@sunshine.example");
-    const { inviteParentAction } = await import("@/lib/actions");
-    const target = await redirectTarget(() =>
-      inviteParentAction(form(
-        ["email", "nochild-invite@sunshine.example"],
-        ["code", "KID733NOTES"],
-        ["relationship", "parent"],
-      ))
-    );
-    expect(target).toContain("invite=child-required");
-    expect(await queryGet("SELECT id FROM invite WHERE code = 'KID733NOTES'")).toBeUndefined();
-  });
-
-  it("refuses a forged child id and writes no invite row", async () => {
-    adminSession(adminId, "kid733-admin@sunshine.example");
-    const { inviteParentAction } = await import("@/lib/actions");
-    const target = await redirectTarget(() =>
-      inviteParentAction(form(
-        ["childId", "another-forged-child-id"],
-        ["email", "forged-invite@sunshine.example"],
-        ["code", "KID733FORGE"],
-        ["relationship", "parent"],
-      ))
-    );
-    expect(target).toContain("/portal/children");
-    expect(await queryGet("SELECT id FROM invite WHERE code = 'KID733FORGE'")).toBeUndefined();
-  });
-
-  it("creates the invite when a real in-scope child is attached", async () => {
-    adminSession(adminId, "kid733-admin@sunshine.example");
-    const child = await store.createChild({ instituteId: iid, firstName: "Hana", lastName: "Sabry" });
-    const { inviteParentAction } = await import("@/lib/actions");
-    const target = await redirectTarget(() =>
-      inviteParentAction(form(
-        ["childId", String(child.id)],
-        ["email", "real-invite@sunshine.example"],
-        ["code", "KID733REAL1"],
-        ["relationship", "parent"],
-      ))
-    );
-    expect(target).not.toContain("child-required");
-    const invite = await queryGet("SELECT child_id FROM invite WHERE code = 'KID733REAL1'");
-    expect(invite).toBeTruthy();
-    expect(String(invite!.child_id)).toBe(String(child.id));
-  });
-});
-
 describe("KID-733 registration refuses legacy childless invites", () => {
   it("childless invite codes cannot activate an account", async () => {
     await store.createInvite(iid, null, "legacy@sunshine.example", "KID733LEGAC1");
@@ -357,11 +269,3 @@ describe("KID-733 registration refuses legacy childless invites", () => {
   });
 });
 
-describe("KID-733 UI surfaces", () => {
-  it("the Create parent login form no longer offers a childless option", async () => {
-    const fs = await import("node:fs");
-    const path = fs.readFileSync("components/CreateParentLoginForm.tsx", "utf8");
-    expect(path).not.toContain("childAny");
-    expect(path).toContain('name="childId" required');
-  });
-});

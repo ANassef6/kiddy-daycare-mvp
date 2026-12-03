@@ -2880,7 +2880,68 @@ export async function setNewsfeedPhotoTags(data: {
   };
 }
 
-export async function toggleLike(postId: string, accountId: string): Promise<{ liked: boolean }> {
+// KID-2535/F-03: the one visibility rule the like/comment WRITES use. It
+// mirrors the read surfaces: owners/admins see every post in the tenant,
+// scoped staff see a post only through a tag in an assigned classroom (the
+// same filter listNewsfeed applies), and a parent/family account sees a post
+// only when it tags a child they are linked to in this tenant. The post must
+// belong to the request tenant in every case.
+export async function newsfeedPostVisibleToAccount(
+  instituteId: string,
+  accountId: string,
+  role: string,
+  postId: string
+): Promise<boolean> {
+  if (!instituteId || !postId) return false;
+  const post = await queryGet("SELECT institute_id FROM newsfeed_post WHERE id = ? LIMIT 1", postId);
+  if (!post || String(post.institute_id ?? "") !== instituteId) return false;
+
+  if (role === "parent") {
+    const linked = await queryGet(
+      `SELECT 1 AS ok FROM newsfeed_tag t
+       JOIN family_member fm ON fm.child_id = t.child_id
+       JOIN child c ON c.id = t.child_id
+       WHERE t.post_id = ? AND fm.account_id = ? AND fm.role != 'no_access'
+         AND c.institute_id = ?
+       LIMIT 1`,
+      postId,
+      accountId,
+      instituteId
+    );
+    return !!linked;
+  }
+
+  const roomIds = await scopedRoomIds(instituteId, accountId);
+  if (roomIds === null) return true;
+  if (roomIds.length === 0) return false;
+  const row = await queryGet(
+    `SELECT 1 AS ok FROM newsfeed_tag t
+     JOIN child c ON c.id = t.child_id
+     WHERE t.post_id = ? AND c.institute_id = ?
+       AND c.room_id IN (${roomIds.map(() => "?").join(", ")})
+     LIMIT 1`,
+    postId,
+    instituteId,
+    ...roomIds
+  );
+  return !!row;
+}
+
+export async function toggleLike(
+  postId: string,
+  accountId: string,
+  instituteId?: string
+): Promise<{ liked: boolean }> {
+  // KID-2535/F-03: when a tenant is supplied, a like can never be written for
+  // a post outside it (defense in depth behind the action's visibility check).
+  if (instituteId) {
+    const post = await queryGet(
+      "SELECT id FROM newsfeed_post WHERE id = ? AND institute_id = ? LIMIT 1",
+      postId,
+      instituteId
+    );
+    if (!post) return { liked: false };
+  }
   const existing = await queryGet("SELECT * FROM newsfeed_like WHERE post_id = ? AND account_id = ?", postId, accountId);
   if (existing) {
     await queryRun("DELETE FROM newsfeed_like WHERE post_id = ? AND account_id = ?", postId, accountId);
@@ -2890,7 +2951,21 @@ export async function toggleLike(postId: string, accountId: string): Promise<{ l
   return { liked: true };
 }
 
-export async function addComment(postId: string, accountId: string, body: string): Promise<Row> {
+export async function addComment(
+  postId: string,
+  accountId: string,
+  body: string,
+  instituteId?: string
+): Promise<Row | null> {
+  // KID-2535/F-03: same tenant constraint on the comment write.
+  if (instituteId) {
+    const post = await queryGet(
+      "SELECT id FROM newsfeed_post WHERE id = ? AND institute_id = ? LIMIT 1",
+      postId,
+      instituteId
+    );
+    if (!post) return null;
+  }
   const id = uid();
   await queryRun("INSERT INTO newsfeed_comment (id, post_id, account_id, body) VALUES (?, ?, ?, ?)", id, postId, accountId, body);
   return (await queryGet("SELECT * FROM newsfeed_comment WHERE id = ?", id))!;
@@ -3514,6 +3589,30 @@ export async function respondConsent(
   );
 }
 
+// KID-2534 (F-01): the responder-scoped write. The raw consent id alone is
+// never authorization: the row must still belong to the request tenant AND to
+// the child the caller was authorized for. Returns false when nothing matched,
+// so the action can refuse a row that changed between the check and the write.
+export async function respondConsentForAccount(
+  id: string,
+  status: "approved" | "denied",
+  accountId: string,
+  instituteId: string,
+  childId: string
+): Promise<boolean> {
+  const result = await queryRun(
+    `UPDATE consent_request SET status = ?, responded_at = ?, responded_by_account_id = ?
+     WHERE id = ? AND institute_id = ? AND child_id = ?`,
+    status,
+    new Date().toISOString(),
+    accountId,
+    id,
+    instituteId,
+    childId
+  );
+  return result.rowCount > 0;
+}
+
 // KID-2494: one row per send for the portal list. Legacy rows have batch_id
 // backfilled to their own id, so they still resolve. Counts let the page show
 // answered/pending at a glance before the user opens the recipient list.
@@ -3631,6 +3730,23 @@ export async function createIncident(data: {
 
 export async function acknowledgeIncident(id: string): Promise<void> {
   await queryRun("UPDATE incident_report SET acknowledged = 1 WHERE id = ?", id);
+}
+
+// KID-2534 (F-02): acknowledge only an incident that still belongs to the
+// request tenant AND to the authorized child. Returns false when no owned row
+// matched so the caller can refuse instead of acknowledging nothing.
+export async function acknowledgeIncidentForAccount(
+  id: string,
+  instituteId: string,
+  childId: string
+): Promise<boolean> {
+  const result = await queryRun(
+    "UPDATE incident_report SET acknowledged = 1 WHERE id = ? AND institute_id = ? AND child_id = ?",
+    id,
+    instituteId,
+    childId
+  );
+  return result.rowCount > 0;
 }
 
 export async function listIncidents(instituteId: string): Promise<Row[]> {
@@ -5166,8 +5282,7 @@ export function notificationViewCopy(
     const staffName = String(payload.staffName ?? "");
     const at = String(payload.at ?? "");
     const note = String(payload.note ?? "");
-    const timeZone = String(payload.timeZone ?? "");
-    const time = at ? (timeZone ? copy.dateTimeIn(at, timeZone) : copy.dateTime(at)) : "";
+    const time = at ? copy.dateTime(at) : "";
     return {
       title:
         kind === "staff_checkin"
@@ -5613,7 +5728,6 @@ async function notifyStaffStatusChange(data: {
     const recipients = [...new Set(adminRows.map((r) => String(r.id)))].filter(
       (accountId) => accountId !== actor
     );
-    const { timeZone } = await getCenterSchedule(instituteId);
     await emitNotifications({
       instituteId,
       accountIds: recipients,
@@ -5625,7 +5739,6 @@ async function notifyStaffStatusChange(data: {
         status: data.kind,
         at: data.at,
         note: data.note ?? "",
-        timeZone,
       },
       ref: `staff-status-${data.statusLogId}`,
       createdAt: data.at,

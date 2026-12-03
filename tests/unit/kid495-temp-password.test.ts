@@ -4,7 +4,7 @@
 //   1. account.must_change_password exists (migration 0036 + SQLite mirror)
 //      and defaults to 0 for every existing account.
 //   2. Accounts born from a temp password carry the flag (createAccount +
-//      addStaffAction + admin parent-login creation).
+//      addStaffAction + the Add-a-child login flow).
 //   3. changePasswordAction rejects a wrong current password, enforces the
 //      8-character minimum and the confirm match, then updates the app-side
 //      hash (verify with the real scrypt verify) and clears the flag.
@@ -60,7 +60,6 @@ function form(...pairs: [string, string][]): FormData {
 }
 
 let iid: string;
-let childId: string;
 let adminId: string;
 
 beforeEach(async () => {
@@ -73,8 +72,6 @@ beforeEach(async () => {
     role: "admin",
   });
   adminId = String(admin.id);
-  const child = await store.createChild({ instituteId: iid, firstName: "Amira", lastName: "Hassan" });
-  childId = String(child.id);
 });
 
 describe("KID-495 migration + mirror", () => {
@@ -95,49 +92,6 @@ describe("KID-495 migration + mirror", () => {
     await (await import("@/lib/db")).queryRun("UPDATE account SET staff_id = ? WHERE id = ?", String(staff.id), String(account.id));
     expect(mustChangePasswordFor(await getAccount(String(account.id)))).toBe(true);
     expect(mustChangePasswordFor(await getAccount("missing-id"))).toBe(false);
-  });
-});
-
-describe("KID-495 createParentLoginAction", () => {
-  it("creates a flagged parent account, links the family, and the temp password verifies on login", async () => {
-    adminSession(adminId, "admin@sunshine.example");
-    const { createParentLoginAction } = await import("@/lib/actions");
-    const target = await redirectTarget(() =>
-      createParentLoginAction(form(
-        ["childId", childId],
-        ["fullName", "Mona Hassan"],
-        ["email", "mona@sunshine.example"],
-        ["relationship", "parent"],
-        ["password", "TempPass-99"],
-      ))
-    );
-    expect(target).toContain("parent=created");
-    expect(target).toContain("mona%40sunshine.example");
-
-    const account = await (await import("@/lib/auth")).findAccountByEmail("mona@sunshine.example");
-    expect(account).toBeTruthy();
-    expect(mustChangePasswordFor(account)).toBe(true);
-    // Login works with the shared temp password (app-side fallback path).
-    expect(verifyPassword("TempPass-99", String(account!.password_hash))).toBe(true);
-    // The family link went through the existing linkFamily logic.
-    expect((await store.familiesForAccount(String(account!.id))).map((c) => String(c.id))).toContain(childId);
-  });
-
-  it("refuses a short password and an email that already has an account", async () => {
-    adminSession(adminId, "admin@sunshine.example");
-    const { createParentLoginAction } = await import("@/lib/actions");
-    expect(
-      await redirectTarget(() =>
-        createParentLoginAction(form(["childId", childId], ["fullName", "Sara"], ["email", "sara@sunshine.example"], ["relationship", "parent"], ["password", "short7"]))
-      )
-    ).toContain("parent=short-password");
-
-    await createAccount({ email: "taken@sunshine.example", password: "whatever-99", fullName: "Taken", role: "parent" });
-    expect(
-      await redirectTarget(() =>
-        createParentLoginAction(form(["childId", childId], ["fullName", "Dup"], ["email", "taken@sunshine.example"], ["relationship", "parent"], ["password", "Pass-9999"]))
-      )
-    ).toContain("parent=exists");
   });
 });
 

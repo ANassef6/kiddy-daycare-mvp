@@ -52,6 +52,7 @@ import {
   isAccountAccessWithdrawn,
   runWithdrawalSweep,
   isChildInScope,
+  isChildVisibleToAccount,
   scopedRoomIds,
   messagingRoomIds,
   setBusStatus,
@@ -73,9 +74,9 @@ import {
   createNewsfeedPost,
   addComment,
   createConsents,
-  respondConsent,
+  respondConsentForAccount,
   createIncident,
-  acknowledgeIncident,
+  acknowledgeIncidentForAccount,
   createChild,
   createStaff,
   createRoom,
@@ -109,6 +110,7 @@ import {
   updateStaffPhoto,
   updateRoomPhoto,
   toggleLike,
+  newsfeedPostVisibleToAccount,
   setNewsfeedPhotoTags,
   saveWorkingHours,
   checkInAllowed,
@@ -133,7 +135,8 @@ import {
   uploadPrivateObject,
   uploadPublicObject,
 } from "@/lib/storage";
-import { isAllowedPurposeMime, maxUploadBytesFor, takeUploadedRef } from "@/lib/media-upload";
+import { isAllowedPurposeMime, maxUploadBytesFor } from "@/lib/media-upload";
+import { finalizeUploadedRef } from "@/lib/media-finalize";
 import { activationStepError } from "@/lib/activation";
 import { requestOrigin, publicOrigin, resetRedirectOrigin } from "@/lib/url";
 import { sendContactInvite, contactNameForInvite } from "@/lib/contact-invite";
@@ -2112,23 +2115,36 @@ export async function commentAction(formData: FormData) {
   const me = await authAccount();
   // KID-112: pickup accounts may only register pickup time — no commenting.
   await assertFamilyAction(me, "comment");
-  const comment = await addComment(String(formData.get("postId") ?? ""), me.accountId, String(formData.get("body") ?? ""));
-  // KID-477: comments join the audit trail with their post link only.
-  const parent = comment.post_id
-    ? await queryGet("SELECT institute_id FROM newsfeed_post WHERE id = ?", String(comment.post_id))
-    : undefined;
-  if (parent) {
-    await recordAuditEvent({
-      instituteId: String(parent.institute_id ?? ""),
-      actorAccountId: me.accountId,
-      action: "create",
-      entityType: "newsfeed_comment",
-      entityId: String(comment.id),
-      summary: "Commented on a newsfeed post",
-      metadata: { postId: String(comment.post_id) },
-    });
+  const postId = String(formData.get("postId") ?? "");
+  const back = formData.get("fromParent") === "1" ? "/child/newsfeed" : "/portal/newsfeed";
+  // KID-2535/F-03: resolve the post and enforce the newsfeed visibility rule
+  // BEFORE any write. A foreign-tenant post (or one this account cannot see in
+  // the request tenant) is refused with no comment row and no audit side effect.
+  const instituteId = await firstInstituteId();
+  if (!postId || !instituteId || !(await newsfeedPostVisibleToAccount(instituteId, me.accountId, me.role, postId))) {
+    console.error("KID-2535 refused a comment on an invisible or foreign post:", me.email);
+    redirect(withQueryParam(back, "commentError", "forbidden"));
   }
-  redirect(formData.get("fromParent") === "1" ? "/child/newsfeed" : "/portal/newsfeed");
+  const comment = await addComment(
+    postId,
+    me.accountId,
+    String(formData.get("body") ?? ""),
+    instituteId
+  );
+  // The tenant-constrained write can only refuse if the row moved between the
+  // visibility check and the insert — treat it as a refusal, never an audit.
+  if (!comment) redirect(withQueryParam(back, "commentError", "forbidden"));
+  // KID-477: comments join the audit trail with their post link only.
+  await recordAuditEvent({
+    instituteId: String(instituteId),
+    actorAccountId: me.accountId,
+    action: "create",
+    entityType: "newsfeed_comment",
+    entityId: String(comment.id),
+    summary: "Commented on a newsfeed post",
+    metadata: { postId: String(comment.post_id) },
+  });
+  redirect(back);
 }
 
 export async function createConsentAction(formData: FormData) {
@@ -2179,19 +2195,48 @@ export async function respondConsentAction(formData: FormData) {
   await assertFamilyAction(me, "respondConsent");
   const consentId = String(formData.get("id") ?? "");
   const status = String(formData.get("status") ?? "approved") as "approved" | "denied";
-  await respondConsent(consentId, status, me.accountId);
-  // KID-477: a parent decision is a record mutation — attributed per parent.
-  const row = await queryGet("SELECT institute_id FROM consent_request WHERE id = ?", consentId);
-  if (row) {
+  const instituteId = await firstInstituteId();
+  // KID-2534 (F-01): the raw consent id is not authorization. Load the row and
+  // require the request tenant plus a child this account may see BEFORE any
+  // write. A legacy general row has no child to prove ownership against, so it
+  // fails closed here (parents never see those in the portal anyway).
+  const consent = await queryGet(
+    "SELECT id, institute_id, child_id FROM consent_request WHERE id = ? LIMIT 1",
+    consentId
+  );
+  const childId = consent?.child_id ? String(consent.child_id) : "";
+  const sameTenant =
+    !!instituteId && !!consent && String(consent.institute_id ?? "") === instituteId;
+  const owned =
+    sameTenant && !!childId && (await isChildVisibleToAccount(instituteId, me.accountId, childId));
+  if (!owned) {
+    console.error("KID-2534 refused a consent response by raw id:", me.email);
     await recordAuditEvent({
-      instituteId: String(row.institute_id ?? ""),
+      instituteId: instituteId || null,
       actorAccountId: me.accountId,
-      action: "respond",
+      action: "refuse",
       entityType: "consent_request",
-      entityId: consentId,
-      summary: `Responded “${status}” to a consent request`,
+      entityId: consentId || null,
+      summary: "Refused a consent response attempt",
+      metadata: { reason: sameTenant ? "not-family" : "tenant-or-child" },
     });
+    redirect(sameTenant ? "/child/consents?error=scope" : KID372_TENANT_REFUSAL);
   }
+  const wrote = await respondConsentForAccount(consentId, status, me.accountId, instituteId, childId);
+  if (!wrote) {
+    // The row changed/disappeared between the ownership check and the write.
+    console.error("KID-2534 consent response matched no owned row:", me.email);
+    redirect("/child/consents?error=scope");
+  }
+  // KID-477: a parent decision is a record mutation — attributed per parent.
+  await recordAuditEvent({
+    instituteId,
+    actorAccountId: me.accountId,
+    action: "respond",
+    entityType: "consent_request",
+    entityId: consentId,
+    summary: `Responded “${status}” to a consent request`,
+  });
   redirect("/child/consents");
 }
 
@@ -2238,19 +2283,47 @@ export async function acknowledgeIncidentAction(formData: FormData) {
   // KID-112: incident acknowledgement is parent-only (family/pickup denied).
   await assertFamilyAction(me, "acknowledgeIncident");
   const incidentId = String(formData.get("id") ?? "");
-  await acknowledgeIncident(incidentId);
-  // KID-477: the acknowledgement flips the record — one attributed row per parent.
-  const row = await queryGet("SELECT institute_id FROM incident_report WHERE id = ?", incidentId);
-  if (row) {
+  const instituteId = await firstInstituteId();
+  // KID-2534 (F-02): the raw incident id is not authorization. Load the row and
+  // require the request tenant plus a child this account may see BEFORE any
+  // write; refuse with a security audit entry otherwise.
+  const incident = await queryGet(
+    "SELECT id, institute_id, child_id FROM incident_report WHERE id = ? LIMIT 1",
+    incidentId
+  );
+  const childId = incident?.child_id ? String(incident.child_id) : "";
+  const sameTenant =
+    !!instituteId && !!incident && String(incident.institute_id ?? "") === instituteId;
+  const owned =
+    sameTenant && !!childId && (await isChildVisibleToAccount(instituteId, me.accountId, childId));
+  if (!owned) {
+    console.error("KID-2534 refused an incident acknowledgement by raw id:", me.email);
     await recordAuditEvent({
-      instituteId: String(row.institute_id ?? ""),
+      instituteId: instituteId || null,
       actorAccountId: me.accountId,
-      action: "acknowledge",
+      action: "refuse",
       entityType: "incident_report",
-      entityId: incidentId,
-      summary: "Acknowledged an incident report",
+      entityId: incidentId || null,
+      summary: "Refused an incident acknowledgement attempt",
+      metadata: { reason: sameTenant ? "not-family" : "tenant-or-child" },
     });
+    redirect(sameTenant ? "/child/incidents?error=scope" : KID372_TENANT_REFUSAL);
   }
+  const wrote = await acknowledgeIncidentForAccount(incidentId, instituteId, childId);
+  if (!wrote) {
+    // The row changed/disappeared between the ownership check and the write.
+    console.error("KID-2534 incident acknowledgement matched no owned row:", me.email);
+    redirect("/child/incidents?error=scope");
+  }
+  // KID-477: the acknowledgement flips the record — one attributed row per parent.
+  await recordAuditEvent({
+    instituteId,
+    actorAccountId: me.accountId,
+    action: "acknowledge",
+    entityType: "incident_report",
+    entityId: incidentId,
+    summary: "Acknowledged an incident report",
+  });
   const fromPortal = String(formData.get("portal") ?? "") === "1";
   redirect(fromPortal ? "/portal/incidents" : "/child/incidents");
 }
@@ -2579,9 +2652,8 @@ function genTempPassword(): string {
 }
 
 // KID-733: shared GoTrue signUp tail of every temp-password parent creation
-// (createParentLoginAction and the Add-a-child login flow). A failure must
-// never roll back the app-side account (logged, not silent) — the app-side
-// hash already signs the parent in.
+// (the Add-a-child login flow). A failure must never roll back the app-side
+// account (logged, not silent) — the app-side hash already signs the parent in.
 async function bestEffortParentGoTrueSignUp(email: string, password: string): Promise<void> {
   if (!supabaseConfigured()) return;
   try {
@@ -2661,87 +2733,6 @@ export async function changePasswordAction(formData: FormData) {
 
   await updateAccountPassword(account.id, next);
   redirect(`${back}?pw=changed`);
-}
-
-// KID-495: admin-created parent login beside the invite flow. The daycare
-// enters (or generates) a temporary password, shares it in person, and the
-// parent is marked must_change_password. The account links through the same
-// family/sibling logic registration uses; tenant checks ride the existing
-// child-scope assert. Never puts the credential in a redirect URL.
-export async function createParentLoginAction(formData: FormData) {
-  await ensureSchema();
-  const me = await authAccount();
-  const instituteId = await firstInstituteId();
-  // KID-1178/F-06: creating a parent login mails a temp password — admin
-  // budget shares the invite mail ceiling.
-  if (!(await throttle("invite", RATE_LIMIT_RULES.inviteAccount, me.accountId)).ok) {
-    throttledRedirect();
-  }
-  // KID-733: a parent account can never exist without a child. The child is
-  // now REQUIRED, scope-checked against the caller, and verified to live in
-  // the request tenant BEFORE any account write — a missing, forged, or
-  // out-of-center child id refuses the whole action.
-  const childId = String(formData.get("childId") ?? "").trim();
-  if (!childId) redirect("/portal/children?parent=child-required");
-  await assertChildInScope(childId, me);
-  const childRow = instituteId
-    ? await queryGet("SELECT institute_id FROM child WHERE id = ?", childId)
-    : undefined;
-  if (!childRow || String(childRow.institute_id ?? "") !== String(instituteId)) {
-    redirect("/portal/children?parent=child-required");
-  }
-  const relationship = String(formData.get("relationship") ?? "parent").trim() || "parent";
-  const { isContactRelationship } = await import("@/lib/contact-relationship");
-  if (!isContactRelationship(relationship)) {
-    redirect("/portal/children?parent=relationship");
-  }
-  const email = String(formData.get("email") ?? "").trim().toLowerCase();
-  const passwordInput = String(formData.get("password") ?? "").trim();
-  const fullName = String(formData.get("fullName") ?? "").trim();
-  if (!isValidInviteEmail(email)) redirect("/portal/children?parent=invalid-email");
-  if (passwordInput.length < 8) redirect("/portal/children?parent=short-password");
-  if (!fullName) redirect("/portal/children?parent=missing-name");
-  if (await findAccountByEmail(email)) redirect(`/portal/children?parent=exists&email=${encodeURIComponent(email)}`);
-
-  const account = await createAccount({
-    email,
-    password: passwordInput,
-    fullName,
-    role: "parent",
-    // No invite code is consumed: the admin IS the authorization, so the
-    // account is born confirmed (no /welcome confirmation detour).
-    emailConfirmed: true,
-    mustChangePassword: true,
-  });
-
-  await linkFamily(account.id, childId, relationship);
-  if (instituteId) {
-    try {
-      await linkSiblingsByParentEmail(account.id, email, String(instituteId), childId);
-    } catch (err) {
-      console.error(
-        `KID-495 createParentLogin: sibling auto-link failed for ${email}:`,
-        err instanceof Error ? err.message : err
-      );
-    }
-    // KID-477: an admin-created login is an admin-authored change — one
-    // attributed audit row (name + email, never the password).
-    await recordAuditEvent({
-      instituteId,
-      actorAccountId: me.accountId,
-      action: "create",
-      entityType: "account",
-      entityId: String(account.id),
-      summary: `Created a parent login for ${fullName} (${email})`,
-      metadata: { childId, relationship },
-    });
-  }
-  await syncChatwootContactForAccount(String(account.id));
-
-  // Best-effort GoTrue identity so forgot-password/reset works later.
-  await bestEffortParentGoTrueSignUp(email, passwordInput);
-
-  redirect(`/portal/children?parent=created&email=${encodeURIComponent(email)}`);
 }
 
 // KID-495: after /reset-password updates the password in Supabase GoTrue, the
@@ -2849,10 +2840,13 @@ export async function uploadRoomPhotoAction(formData: FormData) {
 
   // KID-2453: presigned direct upload first (the REF is re-verified by
   // takeUploadedRef); the multipart file stays the fallback.
-  const presignedPhoto = await takeUploadedRef(formData, {
+  const presignedPhoto = await finalizeUploadedRef(formData, {
     purpose: "photo",
     instituteId,
     field: "fileRef",
+    actor: { accountId: me.accountId, role: me.role },
+    entityType: "room",
+    entityId: roomId,
   });
   let file: File | null = null;
   let photoPath = "";
@@ -3184,80 +3178,6 @@ export async function updateContactAction(formData: FormData) {
     isEmergency: formData.get("isEmergency") === "on",
   });
   redirect(`/portal/children/${String(existing.child_id)}`);
-}
-
-export async function inviteParentAction(formData: FormData) {
-  await ensureSchema();
-  const me = await authAccount();
-  const instituteId = await firstInstituteId();
-  // KID-1178/F-06: creating an invite sends an invite mail — admin budget.
-  if (!(await throttle("invite", RATE_LIMIT_RULES.inviteAccount, me.accountId)).ok) {
-    throttledRedirect();
-  }
-  // KID-733: an invite that activates into an account must always carry a
-  // valid child link — a childless invite can only ever produce an orphan
-  // parent account. The child is REQUIRED, scope-checked and verified to live
-  // in the request tenant BEFORE any invite row is created.
-  const childId = String(formData.get("childId") ?? "").trim();
-  if (!childId) redirect("/portal/children?invite=child-required");
-  await assertChildInScope(childId, me);
-  const childRow = instituteId
-    ? await queryGet("SELECT institute_id FROM child WHERE id = ?", childId)
-    : undefined;
-  if (!childRow || String(childRow.institute_id ?? "") !== String(instituteId)) {
-    redirect("/portal/children?invite=child-required");
-  }
-  // KID-112: the invite carries the contact relationship so the new
-  // account's family link gets the right access role on registration.
-  const relationship = String(formData.get("relationship") ?? "parent").trim() || "parent";
-  const { isContactRelationship } = await import("@/lib/contact-relationship");
-  if (!isContactRelationship(relationship)) {
-    redirect("/portal/children?error=relationship");
-  }
-  // KID-111: fail fast on bad input; codes are single-use tokens so reject a
-  // code that is already pending instead of creating a confusing duplicate.
-  const email = String(formData.get("email") ?? "").trim().toLowerCase();
-  const code = String(formData.get("code") ?? "").trim();
-  if (!isValidInviteEmail(email)) {
-    redirect("/portal/children?invite=invalid-email");
-  }
-  if (!isValidInviteCode(code)) {
-    redirect("/portal/children?invite=invalid-code");
-  }
-  const duplicate = await getInviteByCode(code);
-  if (duplicate && String(duplicate.status ?? "pending") === "pending") {
-    console.warn(`KID-111 invite: duplicate pending code ${code} rejected for ${email}`);
-    redirect(`/portal/children?invite=code-used&code=${encodeURIComponent(code)}`);
-  }
-  await createInvite(
-    String(instituteId),
-    childId,
-    email,
-    code,
-    relationship
-  );
-  // KID-119: parent devices fetch this link, so use the public host.
-  const origin = await publicOrigin(await requestOrigin());
-  // Log the canonical activation message so the invite is verifiable in logs
-  // even when no mail provider is wired.
-  let childName: string | undefined;
-  {
-    const child = await queryGet("SELECT first_name, last_name FROM child WHERE id = ?", childId);
-    if (child) childName = `${String(child.first_name ?? "")} ${String(child.last_name ?? "")}`.trim() || undefined;
-  }
-  // Prefill the activation form with the contact's name so invited parents
-  // don't retype details the daycare already has (KID-115).
-  const parentName = await contactNameForInvite(childId, email);
-  const preview = buildParentInviteEmail({ parentEmail: email, code, childName, parentName, origin: origin || "(unknown origin)" });
-  console.log(`KID-111 invite created for ${email} (code ${code}):\n${preview.text}`);
-  const created = await getInviteByCode(code);
-  // KID-111: attempt delivery and record the outcome (sent / pending / failed)
-  // so a missing activation email is visible instead of silently lost.
-  const result = created ? await sendParentInviteEmail(created, { origin, prefill: { email, name: parentName } }) : { status: "failed" as const, detail: "invite row not found after create" };
-  const params = new URLSearchParams({ invite: result.status, email });
-  if (result.activationUrl) params.set("activationUrl", result.activationUrl);
-  if (result.status !== "sent") params.set("inviteDetail", result.detail);
-  redirect(`/portal/children?${params.toString()}`);
 }
 
 // KID-111: resend a pending parent invite — the activation path for existing
@@ -3779,10 +3699,11 @@ export async function addEventMediaAction(formData: FormData) {
 
   // KID-2453/2466: a direct upload submits only `attachmentRef`; validate the
   // REF first (tenant prefix, HEAD size and MIME) before it can reach a row.
-  const presigned = await takeUploadedRef(formData, {
+  const presigned = await finalizeUploadedRef(formData, {
     purpose: "event",
     instituteId: String(instituteId),
     field: "attachmentRef",
+    actor: { accountId: me.accountId, role: me.role },
   });
   if (presigned.ok) {
     mediaRef = presigned.ref;
@@ -4031,10 +3952,11 @@ export async function addDriveFileAction(formData: FormData) {
     let sizeBytes: number | undefined;
     // KID-2453: the browser may have already streamed the file to R2 and
     // submitted only its verified private REF.
-    const presigned = await takeUploadedRef(formData, {
+    const presigned = await finalizeUploadedRef(formData, {
       purpose: "drive",
       instituteId,
       field: "fileRef",
+      actor: { accountId: me.accountId, role: me.role },
     });
     if (presigned.ok) {
       url = presigned.ref;
@@ -4252,13 +4174,15 @@ type ResolvedMessageAttachment =
  */
 async function resolveMessageAttachment(
   formData: FormData,
-  instituteId: string
+  instituteId: string,
+  me: SessionCookie
 ): Promise<ResolvedMessageAttachment> {
   const rawRef = String(formData.get("attachmentRef") ?? "").trim();
-  const presigned = await takeUploadedRef(formData, {
+  const presigned = await finalizeUploadedRef(formData, {
     purpose: "message",
     instituteId,
     field: "attachmentRef",
+    actor: { accountId: me.accountId, role: me.role },
   });
   if (presigned.ok) {
     const name =
@@ -4319,7 +4243,7 @@ export async function sendMessageAction(formData: FormData) {
   await ensureSchema();
   const instituteId = await firstInstituteId();
   if (recipient && body && instituteId) {
-    const attachment = await resolveMessageAttachment(formData, String(instituteId));
+    const attachment = await resolveMessageAttachment(formData, String(instituteId), me);
     if (!attachment.ok) redirect(`/portal/messages?with=${recipient}&error=attachment`);
     const { latestPairThread } = await import("@/lib/store");
     const threadId = await latestPairThread(me.accountId, recipient);
@@ -4382,7 +4306,7 @@ export async function sendComposerAction(formData: FormData) {
 
   // Attachment (KID-182, per-message since KID-2455): one optional file on
   // each message row. The thread row keeps a copy for legacy thread headers.
-  const resolvedAttachment = await resolveMessageAttachment(formData, String(instituteId));
+  const resolvedAttachment = await resolveMessageAttachment(formData, String(instituteId), me);
   if (!resolvedAttachment.ok) {
     redirect(`/portal/messages?error=attachment&preserve=${encodeURIComponent(String(formData.get("body") ?? ""))}`);
   }
@@ -4527,7 +4451,7 @@ export async function replyThreadAction(formData: FormData) {
   const thread = await threadForViewer(threadId, me.accountId);
   if (!thread) redirect("/portal/messages?error=thread");
   const backTo = returnTo.startsWith("/") ? returnTo : `/portal/messages?thread=${threadId}`;
-  const attachment = await resolveMessageAttachment(formData, String(instituteId));
+  const attachment = await resolveMessageAttachment(formData, String(instituteId), me);
   if (!attachment.ok) {
     const separator = backTo.includes("?") ? "&" : "?";
     redirect(`${backTo}${separator}error=attachment`);
@@ -4598,7 +4522,7 @@ export async function sendParentMessageAction(formData: FormData) {
 
   // KID-2455: one optional attachment per message, resolved before any write so
   // a bad file never leaves a body-only message behind.
-  const attachment = await resolveMessageAttachment(formData, String(instituteId));
+  const attachment = await resolveMessageAttachment(formData, String(instituteId), me);
   if (!attachment.ok) {
     redirect(
       threadId
@@ -4746,13 +4670,20 @@ export async function uploadPhotoAction(formData: FormData) {
   }
   const entityType = String(formData.get("entityType") ?? ""); // "child" | "staff"
   const entityId = String(formData.get("entityId") ?? "");
-  if (!entityType || !entityId) {
+  if (!entityId || (entityType !== "child" && entityType !== "staff")) {
     redirect(entityType === "child" ? "/portal/children" : "/portal/staff");
   }
   if (entityType === "child") {
     // KID-2481: changing a child's photo is a child edit, not a parent action.
     if (!canEditChildren(me.role)) redirect("/portal/children?error=scope");
     await assertChildInScope(entityId, me);
+  } else {
+    // KID-2535/F-04: the staff photo surface is self-or-admin, matching the
+    // presign/finalize guard. A plain staff account cannot edit a colleague.
+    if (!isAdminRole(me.role)) {
+      const myStaffId = await staffIdForAccount(me.accountId);
+      if (!myStaffId || myStaffId !== entityId) redirect("/portal/staff?error=scope");
+    }
   }
   const photoBack = entityType === "child" ? `/portal/children/${entityId}` : `/portal/staff/${entityId}`;
   const photoInstituteId = String(
@@ -4769,10 +4700,13 @@ export async function uploadPhotoAction(formData: FormData) {
   // KID-2453: prefer the presigned direct upload (the REF was HEAD-verified
   // against the same caps); the multipart file remains the fallback. The
   // direct path submits only `fileRef`, so the file check must come after.
-  const presignedPhoto = await takeUploadedRef(formData, {
+  const presignedPhoto = await finalizeUploadedRef(formData, {
     purpose: "photo",
     instituteId: photoInstituteId,
     field: "fileRef",
+    actor: { accountId: me.accountId, role: me.role },
+    entityType,
+    entityId,
   });
   let file: File | null = null;
   let photoPath = "";
@@ -4883,10 +4817,13 @@ export async function uploadAccountPhotoAction(formData: FormData) {
   const accountInstituteId = String(
     (await queryGet("SELECT institute_id FROM staff WHERE id = ?", staffId))?.institute_id ?? ""
   );
-  const presignedPhoto = await takeUploadedRef(formData, {
+  const presignedPhoto = await finalizeUploadedRef(formData, {
     purpose: "photo",
     instituteId: accountInstituteId,
     field: "fileRef",
+    actor: { accountId: me.accountId, role: me.role },
+    entityType: "staff",
+    entityId: staffId,
   });
   let file: File | null = null;
   let photoPath = "";
@@ -5088,10 +5025,13 @@ export async function uploadPaymentProofAction(formData: FormData) {
   }
   // KID-2453: a direct upload submits only `fileRef`, so check the REF first
   // and validate the multipart file only for the fallback path.
-  const presigned = await takeUploadedRef(formData, {
+  const presigned = await finalizeUploadedRef(formData, {
     purpose: "proof",
     instituteId: String(billing!.institute_id),
     field: "fileRef",
+    actor: { accountId: me.accountId, role: me.role },
+    entityType: "billing",
+    entityId: billingId,
   });
   let proofExt = "";
   // Boundary validation — before any storage or DB write.
@@ -5194,10 +5134,13 @@ export async function uploadDaycareInvoiceProofAction(formData: FormData) {
   }
   // KID-2453: a direct upload submits only `fileRef`, so check the REF first
   // and validate the multipart file only for the fallback path.
-  const presigned = await takeUploadedRef(formData, {
+  const presigned = await finalizeUploadedRef(formData, {
     purpose: "proof",
     instituteId: String(invoice!.institute_id),
     field: "fileRef",
+    actor: { accountId: me.accountId, role: me.role },
+    entityType: "invoice",
+    entityId: invoiceId,
   });
   let proofExt = "";
   // Boundary validation — before any storage or DB write.
@@ -5324,10 +5267,23 @@ export async function toggleLikeAction(formData: FormData) {
   // KID-112: pickup accounts may only register pickup time — no likes.
   await assertFamilyAction(me, "toggleLike");
   const postId = String(formData.get("postId") ?? "");
+  const referer = (await headers()).get("referer") || "/portal/newsfeed";
+  const back = pathAndQuery(referer);
   if (postId) {
-    const result = await toggleLike(postId, me.accountId);
+    // KID-2535/F-03: same visibility gate as commenting — resolve the post in
+    // the request tenant first and refuse before the like row moves.
+    const instituteId = await firstInstituteId();
+    if (!instituteId || !(await newsfeedPostVisibleToAccount(instituteId, me.accountId, me.role, postId))) {
+      console.error("KID-2535 refused a like on an invisible or foreign post:", me.email);
+      redirect(withQueryParam(back, "likeError", "forbidden"));
+    }
+    const result = await toggleLike(postId, me.accountId, instituteId);
     // KID-477: likes/unlikes are attributed one-row-per-toggle.
-    const post = await queryGet("SELECT institute_id FROM newsfeed_post WHERE id = ?", postId);
+    const post = await queryGet(
+      "SELECT institute_id FROM newsfeed_post WHERE id = ? AND institute_id = ?",
+      postId,
+      instituteId
+    );
     if (post) {
       await recordAuditEvent({
         instituteId: String(post.institute_id ?? ""),
@@ -5339,7 +5295,6 @@ export async function toggleLikeAction(formData: FormData) {
       });
     }
   }
-  const referer = (await headers()).get("referer") || "/portal/newsfeed";
   redirect(referer);
 }
 
@@ -5422,10 +5377,11 @@ export async function createNewsfeedWithAttachmentAction(formData: FormData) {
   const attachment = formData.get("attachment");
   const rawAttachmentRef = String(formData.get("attachmentRef") ?? "").trim();
   // KID-2453: direct-upload REF first; the multipart file is the fallback.
-  const presigned = await takeUploadedRef(formData, {
+  const presigned = await finalizeUploadedRef(formData, {
     purpose: "newsfeed",
     instituteId: String(instituteId ?? ""),
     field: "attachmentRef",
+    actor: { accountId: me.accountId, role: me.role },
   });
   if (presigned.ok) {
     mediaUrl = presigned.ref;

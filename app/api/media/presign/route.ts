@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAccount, readSessionFromCookie } from "@/lib/auth";
-import { tenantInstituteIdForCookie } from "@/lib/tenant";
+import { resolveTenantInstituteId } from "@/lib/tenant";
 import { RATE_LIMIT_RULES, throttle } from "@/lib/rate-limit";
 import {
   isUploadPurpose,
@@ -9,6 +9,10 @@ import {
   validateUploadIntent,
   type UploadIntent,
 } from "@/lib/media-upload";
+import {
+  authorizeUploadEntity,
+  uploadEntityRequirement,
+} from "@/lib/media-authz";
 import { storageProvider } from "@/lib/storage";
 
 export const dynamic = "force-dynamic";
@@ -16,6 +20,8 @@ export const dynamic = "force-dynamic";
 const ERROR_STATUS: Record<string, number> = {
   unauthorized: 401,
   forbidden: 403,
+  invalid: 400,
+  bad_request: 400,
   type: 422,
   size: 422,
   purpose: 422,
@@ -27,8 +33,11 @@ function error(code: string, message: string) {
 }
 
 /** KID-2453: issue a short-lived R2 PUT ticket for one prepared media file.
- *  The finalizing action re-checks ownership, size and MIME before the REF
- *  reaches a row, so this endpoint cannot become a storage cap bypass. */
+ *  KID-2535/F-04: an entity-scoped purpose (child/staff/room photo, payment
+ *  proof, daycare contract) must name an entity this account may write, and
+ *  that authorization happens BEFORE a ticket exists. The finalizing action
+ *  re-checks the entity encoded in the key (lib/media-finalize.ts), so this
+ *  endpoint cannot become a storage cap or cross-entity bypass. */
 export async function POST(req: NextRequest) {
   const cookie = req.headers.get("cookie");
   const session = readSessionFromCookie(cookie);
@@ -43,7 +52,9 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const instituteId = await tenantInstituteIdForCookie(cookie);
+  // KID-2535: use the request tenant (not the session's primary daycare), so a
+  // cross-tenant host/session pairing cannot mint a ticket for another centre.
+  const instituteId = await resolveTenantInstituteId();
   if (!instituteId) return error("forbidden", "No daycare is selected for this upload.");
   if (!storageProvider()) return error("unavailable", "Media storage is not configured.");
   if (storageProvider() !== "r2") {
@@ -59,10 +70,43 @@ export async function POST(req: NextRequest) {
 
   const purpose = body.purpose;
   if (!isUploadPurpose(purpose)) return error("purpose", "Unknown upload purpose.");
+
+  const rawEntityType = typeof body.entityType === "string" ? body.entityType : undefined;
+  const rawEntityId = typeof body.entityId === "string" ? body.entityId : undefined;
+  let entityType: string | undefined;
+  let entityId: string | undefined;
+  const requirement = uploadEntityRequirement(purpose);
+  if (requirement.entityTypes.length > 0) {
+    if (!rawEntityType || !rawEntityId) {
+      return error("invalid", "This upload needs its target entity.");
+    }
+    const authz = await authorizeUploadEntity({
+      purpose,
+      instituteId,
+      entityType: rawEntityType,
+      entityId: rawEntityId,
+      actor: { accountId: session.accountId, role: String(account.role ?? "") },
+    });
+    if (!authz.ok) {
+      return error(
+        authz.code === "purpose" ? "purpose" : authz.code === "forbidden" ? "forbidden" : "invalid",
+        authz.code === "forbidden"
+          ? "You do not have access to this upload target."
+          : "Unknown upload target."
+      );
+    }
+    entityType = authz.entityType;
+    entityId = authz.entityId;
+  } else if (rawEntityType || rawEntityId) {
+    // A tenant-only purpose has no entity segment in its key. Accepting one
+    // would imply a binding the finalize step cannot enforce.
+    return error("invalid", "This upload purpose does not take an entity.");
+  }
+
   const intent: UploadIntent = {
     purpose,
-    entityType: typeof body.entityType === "string" ? body.entityType : undefined,
-    entityId: typeof body.entityId === "string" ? body.entityId : undefined,
+    entityType,
+    entityId,
     fileName: typeof body.fileName === "string" ? body.fileName : undefined,
     contentType: String(body.contentType ?? ""),
     size: Number(body.size ?? 0),

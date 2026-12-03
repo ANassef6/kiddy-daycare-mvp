@@ -269,7 +269,12 @@ describe("actions.ts instrumentation (KID-477)", () => {
     for (const action of pinned) {
       const start = source.indexOf(`export async function ${action}`);
       expect(start, `action ${action} missing`).toBeGreaterThanOrEqual(0);
-      const body = source.slice(start, start + 4000);
+      // KID-2534: the old fixed 4000-char window silently truncated the longer
+      // checkInOutAction (KID-2503 geofence added code) and failed on staging
+      // even though its audit row was intact. Slice to the end of the function
+      // instead, so the pin checks the whole body regardless of its length.
+      const next = source.indexOf("\nexport ", start + 1);
+      const body = source.slice(start, next === -1 ? undefined : next);
       expect(body, `${action} lost its audit row`).toContain("entityType:");
     }
   });

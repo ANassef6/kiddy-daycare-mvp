@@ -1,7 +1,7 @@
 // KID-111: parent-invite email service.
 //
-// Root cause of "parent activation email not received": `inviteParentAction`
-// wrote an `invite` row but never sent (or logged) any email — the
+// Root cause of "parent activation email not received": the old manual invite
+// form wrote an `invite` row but never sent (or logged) any email — the
 // "Send invite" button only saved a code the parent had to receive
 // out-of-band. The only real email in the parent path was the GoTrue
 // confirmation sent by `registerAction` *after* the parent registered,

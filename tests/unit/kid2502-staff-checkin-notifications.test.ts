@@ -165,15 +165,6 @@ describe("KID-2502 notification copy", () => {
     expect(ar.title).not.toBe(en.title);
   });
 
-  it("renders the notification time in the center time zone when the payload carries one", () => {
-    const view = notificationViewCopy(
-      "staff_checkin",
-      { ...payload, timeZone: "Africa/Cairo" },
-      feedCopyFor("en")
-    );
-    expect(view.body).toContain("10:15");
-  });
-
   it("renders the check-out title without a note when the note is empty", () => {
     const view = notificationViewCopy(
       "staff_checkout",

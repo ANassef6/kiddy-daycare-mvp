@@ -98,7 +98,7 @@ export default async function StaffProfilePage({ params, searchParams }: { param
         error: search.error,
       }, dict, locale, timeZone, requireStaffLocation),
     },
-    { id: "calendar", label: tr(dict, "nav.calendar"), node: calendarTab(schedules, dict, locale, isAdminRole(session.role), timeZone) },
+    { id: "calendar", label: tr(dict, "nav.calendar"), node: calendarTab(schedules, dict, locale, timeZone, isAdminRole(session.role)) },
   ];
 
   return (
@@ -375,7 +375,7 @@ const CALENDAR_DAY_KEY = [
   "staff.daySat",
 ];
 
-function calendarTab(schedules: any[], dict: Dict, locale: Locale, admin: boolean, timeZone: string) {
+function calendarTab(schedules: any[], dict: Dict, locale: Locale, timeZone: string, admin: boolean) {
   return (
     <div className="card">
       <h3 className="subtitle">{tr(dict, "staff.weeklyScheduleTitle")}</h3>

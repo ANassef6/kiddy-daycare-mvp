@@ -812,24 +812,14 @@ export const en = {
     forcePasswordContinue: "Continue to Kiddy",
   },
   children: {
-    // KID-495: admin-created parent login beside the invite flow — a temporary
-    // password shared in person instead of an activation email.
-    createParentLoginTitle: "Create a parent login",
-    createParentLoginHint: "Create the login with a temporary password and share the email + password in person. The parent is asked to change it after the first sign-in.",
-    createParentLoginChild: "Child",
-    createParentLoginChildPlaceholder: "— select a child —",
-    createParentLoginName: "Parent full name",
-    createParentLoginEmail: "Parent email",
-    createParentLoginRelationship: "Relationship",
+    // KID-495: temporary password on the Add-a-child login flow — shared in
+    // person instead of an activation email.
     createParentLoginPassword: "Temporary password",
     changePasswordMinLengthHint: "At least 8 characters, or press Generate",
     createParentLoginGenerate: "Generate",
-    createParentLoginSubmit: "Create parent login",
     parentLoginCreated: "Parent login created.",
     parentLoginCreatedHint: "Share the email and temporary password in person; the parent changes it after signing in.",
     parentLoginLinked: "An account with this email already existed — it was linked to the new child; no duplicate account was created.",
-    parentLoginChildRequired: "Every parent login must be attached to a child. Select the child, then try again.",
-    parentLoginError: "Parent login not created. Check the email, the relationship, and that the password is at least 8 characters, then try again.",
     // KID-733: the Add a child form can create (or link) the parent login in
     // the same flow, using the guardian email.
     addChildLoginSection: "Create a parent login (optional)",
@@ -1699,6 +1689,10 @@ export const en = {
     forChild: "for {name}",
     forAll: "for all children",
     dueOn: "due {date}",
+    // KID-2535: parity repair — the Arabic key shipped in KID-2482 but the
+    // English copy was missed, so an out-of-scope homework pick rendered the
+    // MISSING marker instead of the explanation.
+    errorScope: "Pick a classroom or a child inside your classrooms. Nothing was assigned.",
     noInstitute: "No institute configured.",
   },
   // KID-221: the in-app notification feed strings. The feed itself is built
@@ -2128,6 +2122,7 @@ export const en = {
     busPlanLimit: "Bus tracking is not included in the Demo plan. Upgrade to a paid plan to enable it.",
     busPlanLimitBadge: "Bus off (Demo)",
     busSource: "Bus",
+    busCheckInAutoHint: "Arriving by bus checks the child in automatically",
     busErrorOffWithoutOn: "Register On bus before Off bus.",
     busErrorOnBeforeOff: "Register Off bus before the next On bus.",
     busErrorCycleComplete: "This child already completed both bus cycles today.",
@@ -3468,24 +3463,14 @@ export const ar = {
     forcePasswordContinue: "المتابعة إلى Kiddy",
   },
   children: {
-    // KID-495: admin-created parent login beside the invite flow — a temporary
-    // password shared in person instead of an activation email. (AR twin.)
-    createParentLoginTitle: "إنشاء حساب لولي أمر",
-    createParentLoginHint: "أنشئ الحساب بكلمة مرور مؤقتة وسلّم البريد وكلمة المرور مباشرةً. وعلى ولي الأمر تغيير كلمة المرور بعد أول تسجيل دخول.",
-    createParentLoginChild: "الطفل",
-    createParentLoginChildPlaceholder: "— اختر طفلًا —",
-    createParentLoginName: "اسم ولي الأمر الكامل",
-    createParentLoginEmail: "بريد ولي الأمر الإلكتروني",
-    createParentLoginRelationship: "صلة القرابة",
+    // KID-495: temporary password on the Add-a-child login flow — shared in
+    // person instead of an activation email. (AR twin.)
     createParentLoginPassword: "كلمة مرور مؤقتة",
     changePasswordMinLengthHint: "8 أحرف على الأقل، أو اضغط إنشاء تلقائي",
     createParentLoginGenerate: "إنشاء تلقائي",
-    createParentLoginSubmit: "إنشاء حساب ولي الأمر",
     parentLoginCreated: "تم إنشاء حساب ولي الأمر.",
     parentLoginCreatedHint: "سلّم البريد وكلمة المرور المؤقتة مباشرةً؛ يغيّرها ولي الأمر بعد تسجيل الدخول.",
     parentLoginLinked: "يوجد بالفعل حساب بهذا البريد — تم ربطه بالطفل الجديد ولم يُنشأ حساب مكرّر.",
-    parentLoginChildRequired: "يجب ربط كل حساب لولي أمر بطفل. اختر الطفل ثم أعد المحاولة.",
-    parentLoginError: "لم يتم إنشاء الحساب. تحقق من البريد وصلة القرابة ومن أن كلمة المرور 8 أحرف على الأقل، ثم أعد المحاولة.",
     // KID-733: the Add a child form can create (or link) the parent login in
     // the same flow, using the guardian email. (AR twin.)
     addChildLoginSection: "إنشاء حساب لولي الأمر (اختياري)",
@@ -4741,6 +4726,7 @@ export const ar = {
     busPlanLimit: "تتبع الباص غير متضمن في خطة الديمو. قوموا بالترقية إلى خطة مدفوعة لتفعيله.",
     busPlanLimitBadge: "الباص مغلق (ديمو)",
     busSource: "باص",
+    busCheckInAutoHint: "الوصول بالباص يسجّل حضور الطفل تلقائيًا",
     busErrorOffWithoutOn: "سجّل ركوب الباص قبل نزوله.",
     busErrorOnBeforeOff: "سجّل نزول الباص قبل الركوب التالي.",
     busErrorCycleComplete: "أكمل هذا الطفل دورتي الباص اليوم بالفعل.",
@@ -5433,10 +5419,6 @@ export type FeedCopy = {
   // KID-2413 (bug 5): locale-aware timestamp for feed metadata (the
   // attendance entry used to call toLocaleString() inside an Arabic shell).
   dateTime: (v: unknown) => string;
-  // KID-2502: the center-local clock for staff attendance notifications. The
-  // rest of the feed keeps dateTime; this is only used where the payload
-  // carries the center IANA zone.
-  dateTimeIn: (v: unknown, timeZone: string) => string;
   newsMeta: (comments: number, likes: number) => string;
   newsfeedFallback: () => string;
   due: (date: string) => string;
@@ -5509,7 +5491,6 @@ export function feedCopyFor(locale: Locale, timeZone: string = DEFAULT_CENTER_TI
   const t = (key: string, vars?: Record<string, string | number>) => tr(dict, key, vars);
   return {
     dateTime: (v) => fmtDateTimeFor(locale, v, timeZone),
-    dateTimeIn: (v, timeZone) => fmtDateTimeFor(locale, v, timeZone),
     newsMeta: (comments, likes) => t("feed.newsMeta", { comments, likes }),
     newsfeedFallback: () => t("feed.newsfeedFallback"),
     due: (date) => t("feed.due", { date }),

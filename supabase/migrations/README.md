@@ -12,15 +12,11 @@ Parallel branches landed with duplicate numeric prefixes. They were renumbered
 order-preserving into the next free versions; contents are unchanged and every
 statement is idempotent, so the app re-applying a renamed file is a no-op.
 
-This production cut carries the one rename that affects the production chain:
-
 | Old file | New file |
 | --- | --- |
+| `0055_kid2481_room_photo.sql` | `0061_kid2481_room_photo.sql` |
 | `0056_kid2483_staff_schedule_date_rooms.sql` | `0062_kid2483_staff_schedule_date_rooms.sql` |
-
-The staging branch also renamed `0055_kid2481_room_photo.sql` to `0061` and
-`0056_kid2484_staff_schedule_index.sql` to `0063`; those features are not part
-of this cut, so those files are not present here.
+| `0056_kid2484_staff_schedule_index.sql` | `0063_kid2484_staff_schedule_index.sql` |
 
 `0055_kid2478_bulk_upload.sql` stays `0055` and `0056_kid2480_event_classroom.sql`
 stays `0056` — those are the versions the live Supabase ledgers already record.
