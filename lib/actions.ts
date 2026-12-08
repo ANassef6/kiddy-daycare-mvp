@@ -140,7 +140,6 @@ import { finalizeUploadedRef } from "@/lib/media-finalize";
 import { activationStepError } from "@/lib/activation";
 import { requestOrigin, publicOrigin, resetRedirectOrigin } from "@/lib/url";
 import { sendContactInvite, contactNameForInvite } from "@/lib/contact-invite";
-import { notifyPlatformInbox } from "@/lib/contact-notify";
 import { PLATFORM_CONTACT_EMAIL } from "@/lib/site";
 import { accountRoleForStaffRole, isAdminRole, isOwnerRole } from "@/lib/role";
 import { requireSession } from "@/lib/require";
@@ -3480,12 +3479,13 @@ export async function submitContactAction(formData: FormData) {
     console.error("submitContactAction failed:", err);
     redirect("/contact?error=server");
   }
-  // KID-238 / KID-2407: best-effort notification of the new inquiry to the
-  // platform team through the existing shared mail path (the hidden
-  // delivery address, never the displayed public contact address).
-  // Record + continue: the visitor's submission must never block or fail on
-  // delivery, and the outcome lands on the row (email_sent_at / email_error)
-  // either way. The inner guard is belt-and-braces so a contract regression in
+  // KID-238 / KID-2407 / KID-2564: the email notification channel to the
+  // platform team is disabled — no mail goes out for public contact/demo
+  // submissions (they are all recorded in the portal inbox above). The
+  // notifier only logs the forwardable content; recording its skipped
+  // outcome on the row (email_sent_at / email_error) keeps that observable.
+  // Record + continue: the visitor's submission must never block or fail
+  // here. The inner guard is belt-and-braces so a contract regression in
   // the notifier can never turn a saved request into a fake server error.
   try {
     const { notifyPlatformInbox } = await import("@/lib/contact-notify");
