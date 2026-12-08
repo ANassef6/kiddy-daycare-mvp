@@ -63,3 +63,25 @@ GoTrue admin API key is not available to this run, so "absence of invite
 mail" is evidenced by the code path (deployed + unit-pinned) rather than by
 reading the mailbox or the GoTrue user list. The founder can confirm
 silence in that mailbox after this deploy.
+
+## Production cut (2026-12-08, founder-approved)
+
+Founder approved the production cut (confirmation interaction
+`21f8a598-fbd3-4ca8-b1b5-83c06c166bf5`, accepted 2026-12-08T09:52Z).
+
+- Merge: `master` fast-forwarded `6bb6251` → `5e27e02` (the staging head; no
+  divergence after the KID-2560 reconciliation). Master push = the cut.
+- Deploy: `npx opennextjs-cloudflare build` (Chatwoot values exported; CI
+  SESSION_SECRET build placeholder — runtime uses the Worker secret), then
+  `npx wrangler deploy --env="" --message KID-2564-production-cut-master-5e27e02`.
+  Production Worker `kiddy-web` version `fd1c7ff1-e776-4c4d-ab17-bbda8a071a44`.
+  `wrangler deploy --dry-run`: 286 assets, production bindings intact
+  (HYPERDRIVE `731fb486…`, self-reference `kiddy-web`).
+- Live verification (2026-12-08T10:04Z): `https://kiddyapp.net/login` 200,
+  `https://www.kiddyapp.net/login` 200; Chatwoot bundle smoke OK (exit 0);
+  unauthenticated `POST /api/attendance/sweep` → 401 `{"ok":false}`;
+  CSP (report-only), `X-Frame-Options: SAMEORIGIN` and HSTS present.
+- Deployed-bundle check: the contact-notify chunks contain the
+  "channel disabled" skip path, no `inviteUserByEmail` call and no
+  `@supabase/supabase-js` import; the invite call survives only in the
+  invoice-notify chunks (invoice owner invites — intentionally untouched).
