@@ -133,8 +133,10 @@ export default async function PortalEnhancementsPage(
       {requests.length === 0 ? (
         <div className="card">{tr(dict, "enhancements.noRequests")}</div>
       ) : (
-        <div style={{ overflowX: "auto" }}>
-          <table className="card" style={{ width: "100%", borderCollapse: "collapse" }}>
+        <div>
+          {/* KID-2565: overflowX wrapper removed — wide tables stack into
+              labeled cards (table.table-wide) at narrow widths. */}
+          <table className="card table-wide" style={{ width: "100%", borderCollapse: "collapse" }}>
             <thead>
               <tr>
                 {/* KID-489/7: header cells carry a table-specific class, NOT
@@ -171,30 +173,30 @@ function requestRow(
 ) {
   return (
     <tr key={req.id} style={{ borderTop: "1px solid #e5e7eb" }}>
-      <td className="small" style={{ padding: 8, textAlign: dir === "rtl" ? "right" : "left" }}>
+      <td className="small" data-label={tr(dict, "enhancements.colTitle")} style={{ padding: 8, textAlign: dir === "rtl" ? "right" : "left" }}>
         <strong>{req.title}</strong>
         <div className="small muted">{req.description}</div>
         {req.status === "sync_error" && req.syncErrorDetail && (
           <div className="small muted" style={{ color: "#b91c1c" }}>{req.syncErrorDetail}</div>
         )}
       </td>
-      <td style={{ padding: 8 }}>
+      <td data-label={tr(dict, "enhancements.colStatus")} style={{ padding: 8 }}>
         <span className={`badge ${STATUS_TONE[req.status]}`}>
           {tr(dict, `enhancements.${STATUS_LABEL[req.status]}`)}
         </span>
       </td>
-      <td className="small" style={{ padding: 8 }}>
+      <td className="small" data-label={tr(dict, "enhancements.colPriority")} style={{ padding: 8 }}>
         {req.priority
           ? tr(dict, `enhancements.${PRIORITY_LABEL[req.priority] ?? req.priority}`)
           : "—"}
       </td>
-      <td className="small" style={{ padding: 8 }}>{req.estimate ?? "—"}</td>
-      <td className="small" style={{ padding: 8 }}>{req.dueDate || "—"}</td>
-      <td className="small" style={{ padding: 8 }}>{req.expectedDelivery || "—"}</td>
+      <td className="small" data-label={tr(dict, "enhancements.colEstimate")} style={{ padding: 8 }}>{req.estimate ?? "—"}</td>
+      <td className="small" data-label={tr(dict, "enhancements.colDue")} style={{ padding: 8 }}>{req.dueDate || "—"}</td>
+      <td className="small" data-label={tr(dict, "enhancements.colDelivery")} style={{ padding: 8 }}>{req.expectedDelivery || "—"}</td>
       {/* KID-489/7: superadmin-only. Not even an empty placeholder cell — the
           center owner's DOM carries no trace of the link surface at all. */}
       {superadminView && (
-        <td className="small" style={{ padding: 8 }}>
+        <td className="small" data-label={tr(dict, "enhancements.colLinear")} style={{ padding: 8 }}>
           {req.linearIssueUrl ? (
             <a href={req.linearIssueUrl} target="_blank" rel="noreferrer" title={req.linearIssueId}>
               {tr(dict, "enhancements.linearLink")}

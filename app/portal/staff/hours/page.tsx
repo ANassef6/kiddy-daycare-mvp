@@ -239,7 +239,8 @@ export default async function PortalStaffHoursPage(
         })}
       </div>
 
-      <table className="data">
+      {/* KID-2565: 7-column table gets the wide-table card treatment. */}
+      <table className="data table-wide">
         <thead>
           <tr>
             <th>{tr(dict, "common.staff")}</th>
@@ -254,15 +255,15 @@ export default async function PortalStaffHoursPage(
         <tbody>
           {rows.map(({ staff: s, expected, actual, delta }) => (
             <tr key={s.id}>
-              <td style={{ fontWeight: 600 }}>{s.full_name}</td>
-              <td>{roleLabel(dict, s.role)}</td>
-              <td>{expected > 0 ? duration(dict, expected) : <span className="muted">—</span>}</td>
-              <td>
+              <td data-label={tr(dict, "common.staff")} style={{ fontWeight: 600 }}>{s.full_name}</td>
+              <td data-label={tr(dict, "staff.roleLabel")}>{roleLabel(dict, s.role)}</td>
+              <td data-label={tr(dict, "staff.expectedHours")}>{expected > 0 ? duration(dict, expected) : <span className="muted">—</span>}</td>
+              <td data-label={tr(dict, "staff.actualHours")}>
                 {duration(dict, actual.minutes)}
                 {actual.open && <span className="muted small"> •</span>}
                 {actual.missingCheckout && <span className="muted small"> •</span>}
               </td>
-              <td>
+              <td data-label={tr(dict, "staff.difference")}>
                 {delta.status === "no_schedule" ? (
                   <span className="muted">—</span>
                 ) : (
@@ -271,12 +272,12 @@ export default async function PortalStaffHoursPage(
                   </span>
                 )}
               </td>
-              <td>
+              <td data-label={tr(dict, "common.status")}>
                 <span className={s.active ? "badge badge-green" : "badge badge-red"}>
                   {s.active ? tr(dict, "profile.active") : tr(dict, "staff.inactive")}
                 </span>
               </td>
-              <td className="small">
+              <td className="small" data-label={tr(dict, "nav.rooms")}>
                 {(roomByStaff[s.id] ?? []).map((r: any) => String(r.name)).join(", ") || "—"}
               </td>
             </tr>
@@ -284,9 +285,9 @@ export default async function PortalStaffHoursPage(
           {rows.length > 0 && (
             <tr style={{ fontWeight: 700 }}>
               <td colSpan={2}>{tr(dict, "staff.totalRow")}</td>
-              <td>{duration(dict, totalExpected)}</td>
-              <td>{duration(dict, totalActual)}</td>
-              <td>
+              <td data-label={tr(dict, "staff.expectedHours")}>{duration(dict, totalExpected)}</td>
+              <td data-label={tr(dict, "staff.actualHours")}>{duration(dict, totalActual)}</td>
+              <td data-label={tr(dict, "staff.difference")}>
                 {totalDelta.status === "no_schedule" ? (
                   <span className="muted">—</span>
                 ) : (

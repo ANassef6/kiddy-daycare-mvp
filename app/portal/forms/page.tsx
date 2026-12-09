@@ -293,7 +293,7 @@ export default async function PortalFormsPage(
       </div>
 
       <div className="card">
-        <table className="data">
+        <table className="data table-wide">
           <thead>
             <tr><th>{tr(dict, "common.title")}</th><th>{tr(dict, "formsAdmin.colPayment")}</th><th>{tr(dict, "formsAdmin.colFormType")}</th><th>{tr(dict, "formsAdmin.colSubmissions")}</th><th>{tr(dict, "formsAdmin.colCreatedBy")}</th><th>{tr(dict, "formsAdmin.colPublish")}</th><th>{tr(dict, "common.status")}</th><th>{tr(dict, "common.actions")}</th></tr>
           </thead>
@@ -303,18 +303,18 @@ export default async function PortalFormsPage(
               const published = !!f.share_token;
               return (
                 <tr key={f.id}>
-                  <td><strong>{f.title}</strong>{f.description ? <div className="muted small">{f.description}</div> : null}</td>
-                  <td className="small muted">—</td>
-                  <td className="small">{kindLabel(dict, f.kind)}</td>
-                  <td className="small"><Link href={`/portal/forms?view=${f.id}`} className="badge" style={{ textDecoration: "none" }}>{f.response_count}</Link></td>
-                  <td className="small">{f.created_by_name ?? "—"}</td>
-                  <td className="small">
+                  <td data-label={tr(dict, "common.title")}><strong>{f.title}</strong>{f.description ? <div className="muted small">{f.description}</div> : null}</td>
+                  <td className="small muted" data-label={tr(dict, "formsAdmin.colPayment")}>—</td>
+                  <td className="small" data-label={tr(dict, "formsAdmin.colFormType")}>{kindLabel(dict, f.kind)}</td>
+                  <td className="small" data-label={tr(dict, "formsAdmin.colSubmissions")}><Link href={`/portal/forms?view=${f.id}`} className="badge" style={{ textDecoration: "none" }}>{f.response_count}</Link></td>
+                  <td className="small" data-label={tr(dict, "formsAdmin.colCreatedBy")}>{f.created_by_name ?? "—"}</td>
+                  <td className="small" data-label={tr(dict, "formsAdmin.colPublish")}>
                     <span className={published ? "badge badge-green" : "badge badge-gray"}>{published ? tr(dict, "formsAdmin.stateLive") : tr(dict, "formsAdmin.stateDraft")}</span>
                   </td>
-                  <td className="small">
+                  <td className="small" data-label={tr(dict, "common.status")}>
                     {f.share_token ? <a className="small muted" href={`/forms/f/${f.share_token}`} target="_blank">/forms/f/{String(f.share_token).slice(0, 10)}…</a> : tr(dict, "formsAdmin.notPublished")}
                   </td>
-                  <td>
+                  <td data-label={tr(dict, "common.actions")}>
                     <div className="row" style={{ gap: 6 }}>
                       <Link className="btn btn-ghost small" href={`/portal/forms?view=${f.id}`}>{tr(dict, "formsAdmin.viewSubmissionsBtn")}</Link>
                       <form action={generateFormShareLinkAction}>

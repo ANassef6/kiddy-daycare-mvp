@@ -162,7 +162,8 @@ export default async function PortalStaffPage(
       </div>
 
       <div className="card">
-        <table className="data">
+        {/* KID-2565: 5-column table gets the wide-table card treatment. */}
+        <table className="data table-wide">
           <thead>
             <tr><th>{tr(dict, "common.name")}</th><th>{tr(dict, "staff.colAccess")}</th><th>{tr(dict, "staff.colClassrooms")}</th><th>{tr(dict, "common.status")}</th><th>{tr(dict, "common.actions")}</th></tr>
           </thead>
@@ -172,28 +173,28 @@ export default async function PortalStaffPage(
             ) : null}
             {rows.map((s: any) => (
               <tr key={s.id}>
-                <td className="row" style={{ alignItems: "center", gap: 10 }}>
+                <td className="row" data-label={tr(dict, "common.name")} style={{ alignItems: "center", gap: 10 }}>
                   <Avatar src={staffAvatarSrcs.get(String(s.photo_url ?? "")) ?? s.photo_url} name={s.full_name} size={32} color={branding.primaryColor} />
                   <div>
                     <Link href={`/portal/staff/${s.id}`} style={{ fontWeight: 700, color: "inherit" }}>{s.full_name}</Link>
                     <div className="muted small">{s.email ? s.email : (emailByStaff[s.id] ?? "") || tr(dict, "staff.noLoginYet")}</div>
                   </div>
                 </td>
-                <td>
+                <td data-label={tr(dict, "staff.colAccess")}>
                   <div>{roleLabel(dict, s.role)}</div>
                   {unactivatedByStaff.has(String(s.id)) && emailByStaff[s.id] ? (
                     <ResendActivationButton email={emailByStaff[s.id]} />
                   ) : null}
                 </td>
-                <td className="small">{(roomByName[s.id] ?? []).map((r: any) => String(r.name)).join(", ") || "—"}</td>
-                <td>
+                <td className="small" data-label={tr(dict, "staff.colClassrooms")}>{(roomByName[s.id] ?? []).map((r: any) => String(r.name)).join(", ") || "—"}</td>
+                <td data-label={tr(dict, "common.status")}>
                   {s.status && STATUS_KIND_KEY[s.status] ? (
                     <span className={`badge ${s.status === "checkin" ? "badge-green" : s.status === "sick" || s.status === "child_sick" ? "badge-red" : "badge-gray"}`}>{tr(dict, STATUS_KIND_KEY[s.status])}</span>
                   ) : (
                     <span className={s.active ? "badge badge-green" : "badge badge-red"}>{s.active ? tr(dict, "profile.active") : tr(dict, "staff.inactive")}</span>
                   )}
                 </td>
-                <td>
+                <td data-label={tr(dict, "common.actions")}>
                   <div className="row" style={{ gap: 6 }}>
                     <Link className="btn btn-ghost small" href={`/portal/staff/${s.id}`}>{tr(dict, "staff.profileBtn")}</Link>
                     <Link className="btn btn-ghost small" href={`/portal/staff/${s.id}?edit=status`}>{tr(dict, "staff.setStatusBtn")}</Link>

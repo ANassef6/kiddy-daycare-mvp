@@ -401,13 +401,12 @@ table.data th {
 }
 
 /* KID-227: wide data tables (the platform daycare table carries embedded
-   forms) scroll horizontally on narrow screens instead of squeezing. */
-.table-scroll {
-  overflow-x: auto;
-}
-
+   forms). KID-2565: the forced 720px min-width and the horizontal scroll box
+   are gone — tables wider than their viewport become stacked cards below
+   1024px (see the KID-2565 media blocks at the end of the shared-layout
+   section) instead of demanding a sideways swipe. */
 .table-scroll > table {
-  min-width: 720px;
+  width: 100%;
 }
 
 /* KID-227: header cells must keep the table-cell layout — the old markup
@@ -840,15 +839,50 @@ table.data th {
      the auto minimum and lets one table widen the whole page). */
   .shell { grid-template-columns: minmax(0, 1fr); }
 
-  /* KID-2459: data tables keep their columns and scroll inside the card
-     instead of scrolling the page. display:block is the supported way to let
-     a table element own an overflow box; the inner rows keep table layout. */
-  table {
+  /* KID-2565: data tables stop being swipe boxes. Each row becomes a stacked
+     card; every td that carries a data-label attribute renders its column
+     name above the value, so nothing depends on hidden headers and nothing
+     scrolls sideways. */
+  table.data {
     display: block;
     width: 100%;
     max-width: 100%;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
+  }
+
+  table.data thead {
+    display: none;
+  }
+
+  table.data tr {
+    display: block;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    padding: var(--space-2) var(--space-3);
+    margin-bottom: var(--space-3);
+  }
+
+  table.data td {
+    display: block;
+    width: 100%;
+    padding: var(--space-1) 0;
+    border-bottom: none;
+  }
+
+  table.data td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--color-muted);
+    margin-bottom: 2px;
+  }
+
+  /* In-row action groups (check-in/out, bus buttons, forms) wrap full-width
+     instead of being clipped off the card edge. */
+  table.data td .row,
+  table.data td form {
+    flex-wrap: wrap;
   }
 
   /* KID-2459: upload forms sit in a flexible row next to an avatar or text.
@@ -874,6 +908,90 @@ table.data th {
 
   .list-item > * {
     min-width: 0;
+  }
+}
+
+/* ==========================================================================
+   KID-2565 — zero horizontal scrolling at every width
+   ==========================================================================
+
+   Two gaps remain once the phone rules above are in place:
+
+   1. 721–1023px: the 220px sidebar leaves the main pane only ~500–780px wide,
+      so the widest tables (finance, platform lists, invoices, child billing,
+      forms) overflow their pane and force a page-level sideways scroll. Those
+      tables are marked `table.table-wide` (or sit in a `.table-scroll`
+      wrapper) and become stacked cards in that range too.
+   2. Narrow data tables that keep their table layout in that range (e.g.
+      attendance) must wrap instead of clipping: smaller padding, no
+      white-space clamping, and wrapping action rows.
+*/
+@media (max-width: 1023px) {
+  .table-scroll > table,
+  table.table-wide {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .table-scroll > table thead,
+  table.table-wide thead {
+    display: none;
+  }
+
+  .table-scroll > table tr,
+  table.table-wide tr {
+    display: block;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    padding: var(--space-2) var(--space-3);
+    margin-bottom: var(--space-3);
+  }
+
+  .table-scroll > table td,
+  table.table-wide td {
+    display: block;
+    width: 100%;
+    padding: var(--space-1) 0;
+    border-bottom: none;
+  }
+
+  .table-scroll > table td[data-label]::before,
+  table.table-wide td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--color-muted);
+    margin-bottom: 2px;
+  }
+
+  .table-scroll > table td .row,
+  .table-scroll > table td form,
+  table.table-wide td .row,
+  table.table-wide td form {
+    flex-wrap: wrap;
+  }
+}
+
+@media (min-width: 721px) and (max-width: 1023px) {
+  /* Tables that stay tabular in the sidebar gap (attendance, staff, audit…)
+     get room to wrap instead of clipping their last column. */
+  table.data {
+    font-size: 13px;
+  }
+
+  table.data th,
+  table.data td {
+    padding: var(--space-2);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  table.data td .row,
+  table.data td form {
+    flex-wrap: wrap;
   }
 }
 

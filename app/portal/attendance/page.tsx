@@ -125,7 +125,8 @@ export default async function PortalAttendancePage(
         </div>
       </form>
 
-      <table className="data">
+      {/* KID-2565: 7-column table gets the wide-table card treatment. */}
+      <table className="data table-wide">
         <thead>
           <tr>
             <th>{tr(dict, "common.child")}</th>
@@ -156,9 +157,9 @@ export default async function PortalAttendancePage(
               : null;
             return (
               <tr key={r.id}>
-                <td><strong>{r.first_name} {r.last_name}</strong></td>
-                <td>{r.room_name ?? "—"}</td>
-                <td>
+                <td data-label={tr(dict, "common.child")}><strong>{r.first_name} {r.last_name}</strong></td>
+                <td data-label={tr(dict, "common.room")}>{r.room_name ?? "—"}</td>
+                <td data-label={tr(dict, "common.status")}>
                   {r.last_event === "in" ? <span className="badge badge-green">{tr(dict, "attendees.checkedIn")}</span>
                   : r.last_event === "out" ? <span className="badge badge-gray">{tr(dict, "attendees.checkedOut")}</span>
                   : <span className="badge">{tr(dict, "attendance.absent")}</span>}
@@ -170,7 +171,7 @@ export default async function PortalAttendancePage(
                     </span>
                   )}
                 </td>
-                <td>
+                <td data-label={tr(dict, "attendance.colBus")}>
                   {busLabel ? (
                     <span className={`badge ${phase === "morning_on" || phase === "afternoon_on" ? "badge-green" : "badge-gray"}`}>
                       {busLabel}
@@ -179,13 +180,13 @@ export default async function PortalAttendancePage(
                     <span className="badge">—</span>
                   )}
                 </td>
-                <td className="small">
+                <td className="small" data-label={tr(dict, "attendees.checkedIn")}>
                   {fmtTimeFor(locale, r.checked_in_at, timeZone)}
                   {r.checked_in_source === "bus" && (
                     <> <span className="badge badge-gray">{tr(dict, "attendance.busSource")}</span></>
                   )}
                 </td>
-                <td className="small">
+                <td className="small" data-label={tr(dict, "attendees.checkedOut")}>
                   {fmtTimeFor(locale, r.checked_out_at, timeZone)}
                   {r.checked_out_source === "bus" && (
                     <> <span className="badge badge-gray">{tr(dict, "attendance.busSource")}</span></>
@@ -196,7 +197,7 @@ export default async function PortalAttendancePage(
                     </span>
                   )}
                 </td>
-                <td>
+                <td data-label={tr(dict, "common.actions")}>
                   <div className="row" style={{ gap: 8 }}>
                     {showParentAction && (
                       <AttendanceCheckIn

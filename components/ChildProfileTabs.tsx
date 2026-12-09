@@ -23,7 +23,7 @@ export default function ChildProfileTabs({ tabs, initialTab }: { tabs: Tab[]; in
           display: "flex",
           gap: 4,
           borderBottom: "2px solid var(--color-border)",
-          overflowX: "auto",
+          flexWrap: "wrap",
           marginBottom: 18,
         }}
       >
