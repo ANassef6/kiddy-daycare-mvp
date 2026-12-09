@@ -107,9 +107,9 @@ export default async function PortalAccountPage({ searchParams }: { searchParams
             <tbody>
               {(NOTIFICATION_ACTIVITIES as readonly string[]).map((a) => (
                 <tr key={a}>
-                  <td style={{ fontWeight: 600 }}>{NOTIFICATION_LABEL_KEYS[a] ? tr(dict, NOTIFICATION_LABEL_KEYS[a]) : a}</td>
-                  <td><input type="checkbox" name={`${a}_email`} defaultChecked={on(a, "email")} /></td>
-                  <td><input type="checkbox" name={`${a}_inapp`} defaultChecked={on(a, "inapp")} /></td>
+                  <td data-label={tr(dict, "account.activity")} style={{ fontWeight: 600 }}>{NOTIFICATION_LABEL_KEYS[a] ? tr(dict, NOTIFICATION_LABEL_KEYS[a]) : a}</td>
+                  <td data-label={tr(dict, "account.email")}><input type="checkbox" name={`${a}_email`} defaultChecked={on(a, "email")} /></td>
+                  <td data-label={tr(dict, "account.inApp")}><input type="checkbox" name={`${a}_inapp`} defaultChecked={on(a, "inapp")} /></td>
                 </tr>
               ))}
             </tbody>

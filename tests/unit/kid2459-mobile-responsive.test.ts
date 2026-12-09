@@ -5,7 +5,7 @@
 // markup/classes, and the EN/AR copy for the back link. This suite pins those
 // contracts; the viewport geometry itself is exercised by the Playwright audit
 // recorded in docs/evidence/kid2459/.
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { getDictionary } from "@/lib/i18n";
@@ -45,11 +45,18 @@ describe("KID-2459 mobile responsiveness", () => {
     expect(block).toContain("grid-template-columns: minmax(0, 1fr)");
   });
 
-  it("lets data tables scroll inside their card instead of the page", () => {
-    const block = phoneBlock("table {");
-    expect(block).toMatch(/display:\s*block/);
-    expect(block).toMatch(/max-width:\s*100%/);
-    expect(block).toMatch(/overflow-x:\s*auto/);
+  // KID-2565: data tables stop being swipe boxes — every row stacks into a
+  // card and cells carry a data-label naming their column.
+  it("stacks data tables into labeled cards instead of scroll boxes", () => {
+    const block = phoneBlock("table.data {");
+    expect(block).toMatch(/table\.data\s*\{[^}]*display:\s*block/);
+    expect(block).toMatch(/table\.data\s*\{[^}]*max-width:\s*100%/);
+    expect(block).toMatch(/table\.data thead\s*\{[^}]*display:\s*none/);
+    expect(block).toMatch(/table\.data td\[data-label\]::before\s*\{[^}]*content:\s*attr\(data-label\)/);
+    // The whole point: no per-table horizontal scroll box survives.
+    expect(block).not.toMatch(/overflow-x/);
+    expect(block).toMatch(/table\.data td\s*\{[^}]*display:\s*block/);
+    expect(block).toMatch(/table\.data tr\s*\{[^}]*display:\s*block/);
   });
 
   it("lets in-row upload forms and file inputs shrink and wrap", () => {
@@ -66,8 +73,48 @@ describe("KID-2459 mobile responsiveness", () => {
     expect(block).toMatch(/\.list-item > \*\s*\{[^}]*min-width:\s*0/);
   });
 
-  it("keeps the wide finance transactions table in its own scroll box", () => {
+  // KID-2565: the forced 720px table min-width and its scroll box are retired;
+  // wide tables opt into the labeled-card pattern with `table-wide` instead.
+  it("retires the table-scroll swipe box and marks wide tables for cards", () => {
+    expect(css).not.toMatch(/\.table-scroll\s*\{[^}]*overflow-x:\s*auto/);
+    expect(css).not.toMatch(/\.table-scroll > table\s*\{[^}]*min-width:\s*720px/);
     expect(read("app/portal/finance/page.tsx")).toContain('<div className="table-scroll mt-3">');
+    expect(read("app/portal/finance/page.tsx")).toMatch(/className="data table-wide"/);
+    const midBlock = blockAt("1023", "table.table-wide");
+    expect(midBlock).toMatch(/table\.table-wide\s*\{[^}]*display:\s*block/);
+    expect(midBlock).toMatch(/table\.table-wide td\[data-label\]::before\s*\{[^}]*content:\s*attr\(data-label\)/);
+    expect(midBlock).not.toMatch(/overflow-x/);
+  });
+
+  // KID-2565: attendance is the view the founder reported (Actions column
+  // clipped at ~460px). Pin its card conversion: every cell is labeled and the
+  // table opts into cards for anything narrower than the desktop layout.
+  it("stacks the attendance roster into labeled cards with reachable actions", () => {
+    const attendance = read("app/portal/attendance/page.tsx");
+    expect(attendance).toMatch(/className="data table-wide"/);
+    for (const key of ["common.child", "common.room", "common.status", "attendance.colBus", "attendees.checkedIn", "attendees.checkedOut", "common.actions"]) {
+      expect(attendance).toContain(`data-label={tr(dict, "${key}")}`);
+    }
+  });
+
+  it("keeps no horizontal scroll affordance anywhere in the app tree", () => {
+    const offenders: string[] = [];
+    for (const dir of ["app", "components"]) {
+      const stack = [path.join(root, dir)];
+      while (stack.length) {
+        const dirPath = stack.pop()!;
+        for (const entry of readdirSync(dirPath, { withFileTypes: true })) {
+          const full = path.join(dirPath, entry.name);
+          if (entry.isDirectory()) stack.push(full);
+          else if (entry.name.endsWith(".tsx")) {
+            if (readFileSync(full, "utf8").includes("overflowX:")) {
+              offenders.push(path.relative(root, full));
+            }
+          }
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
   });
 
   it("collapses the Messages two-pane layout to one pane below 1024px", () => {

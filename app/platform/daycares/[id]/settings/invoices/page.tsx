@@ -92,8 +92,8 @@ export default async function DaycareInvoicesPage(
       {invoices.length === 0 ? (
         <div className="card">{tr(dict, "platform.invoiceNone")}</div>
       ) : (
-        <div style={{ overflowX: "auto" }}>
-          <table className="card" style={{ width: "100%", borderCollapse: "collapse" }}>
+        <div>
+          <table className="card table-wide" style={{ width: "100%", borderCollapse: "collapse" }}>
             <thead>
               <tr>
                 <th className="label" style={{ textAlign: dir === "rtl" ? "right" : "left", padding: 8 }}>
@@ -114,7 +114,7 @@ export default async function DaycareInvoicesPage(
             <tbody>
               {invoices.map((inv) => (
                 <tr key={inv.id} style={{ borderTop: "1px solid #e5e7eb" }}>
-                  <td className="small" style={{ padding: 8 }}>
+                  <td className="small" style={{ padding: 8 }} data-label={tr(dict, "platform.invoiceCycle")}>
                     <strong>{inv.cycleMonth}</strong>
                     <div className="small muted">
                       {tr(dict, "platform.invoicePlan")}: {inv.plan}
@@ -132,26 +132,26 @@ export default async function DaycareInvoicesPage(
                       </div>
                     ) : null}
                   </td>
-                  <td className="small" style={{ padding: 8 }}>
+                  <td className="small" style={{ padding: 8 }} data-label={tr(dict, "platform.invoiceBranch")}>
                     {inv.branchName || "—"}
                   </td>
-                  <td className="small" style={{ padding: 8 }}>
+                  <td className="small" style={{ padding: 8 }} data-label={tr(dict, "platform.invoicePeak")}>
                     {inv.maxActiveChildren}
                     <div className="small muted" title={tr(dict, "platform.invoicePeakHint")}>
                       {inv.billableChildren} {tr(dict, "platform.invoiceBillable")}
                     </div>
                   </td>
-                  <td className="small" style={{ padding: 8 }}>{inv.billableChildren}</td>
-                  <td className="small" style={{ padding: 8 }}>{inv.flatRateAmount}</td>
-                  <td className="small" style={{ padding: 8 }}>{inv.incrementalAmount}</td>
-                  <td className="small" style={{ padding: 8 }}>
+                  <td className="small" style={{ padding: 8 }} data-label={tr(dict, "platform.invoiceBillable")}>{inv.billableChildren}</td>
+                  <td className="small" style={{ padding: 8 }} data-label={tr(dict, "platform.invoiceFlat")}>{inv.flatRateAmount}</td>
+                  <td className="small" style={{ padding: 8 }} data-label={tr(dict, "platform.invoiceIncremental")}>{inv.incrementalAmount}</td>
+                  <td className="small" style={{ padding: 8 }} data-label={tr(dict, "platform.invoiceTotal")}>
                     <strong>{inv.totalAmount}</strong> {inv.currency}
                     {inv.manualAdjustment && (
                       <div className="small muted">{inv.manualAdjustment}</div>
                     )}
                   </td>
-                  <td className="small" style={{ padding: 8 }}>{fmtDateFor(locale, inv.dueDate, centerTimeZone)}</td>
-                  <td className="small" style={{ padding: 8 }}>
+                  <td className="small" style={{ padding: 8 }} data-label={tr(dict, "platform.invoiceDue")}>{fmtDateFor(locale, inv.dueDate, centerTimeZone)}</td>
+                  <td className="small" style={{ padding: 8 }} data-label={tr(dict, "platform.invoiceStatus")}>
                     {tr(dict, `platform.${STATUS_LABEL[inv.status]}`)}
                     {inv.status === "paid" && inv.paidAt && (
                       <div className="small muted">
@@ -163,7 +163,7 @@ export default async function DaycareInvoicesPage(
                       payment. An upload never changes the status — this is
                       review-only, and the proof stays visible after the
                       invoice is paid for history. */}
-                  <td className="small" style={{ padding: 8 }}>
+                  <td className="small" style={{ padding: 8 }} data-label={tr(dict, "platform.invoiceProof")}>
                     {inv.paymentProofUrl && proofHrefs.get(String(inv.paymentProofUrl)) ? (
                       <div>
                         <a href={proofHrefs.get(String(inv.paymentProofUrl))!} target="_blank" rel="noreferrer">
