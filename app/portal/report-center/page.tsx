@@ -146,7 +146,7 @@ export default async function PortalReportCenterPage(
               const enrolled = children.filter((c: any) => c.room_id === r.id).length;
               return (
                 <tr key={r.id}>
-                  <td>{r.name}</td><td>{r.capacity ?? "—"}</td><td>{enrolled}</td><td>{enrolled ? Math.round((stats.reportsCount * enrolled) / Math.max(stats.childrenCount, 1)) : 0}</td>
+                  <td data-label={t("reportCenter.thRoom")}>{r.name}</td><td data-label={t("reportCenter.thCapacity")}>{r.capacity ?? "—"}</td><td data-label={t("reportCenter.thEnrolled")}>{enrolled}</td><td data-label={t("reportCenter.thPerChild")}>{enrolled ? Math.round((stats.reportsCount * enrolled) / Math.max(stats.childrenCount, 1)) : 0}</td>
                 </tr>
               );
             })}
@@ -156,7 +156,8 @@ export default async function PortalReportCenterPage(
 
       <div className="card">
         <h3 className="subtitle">{t("reportCenter.perfTitle")}</h3>
-        <table className="data">
+        {/* KID-2565: 6-column table gets the wide-table card treatment. */}
+        <table className="data table-wide">
           <thead>
             <tr>
               <th>{t("reportCenter.thStaff")}</th><th>{t("reportCenter.thRole")}</th><th>{t("reportCenter.thReportsAuthored")}</th><th>{t("reportCenter.thCheckIns")}</th><th>{t("reportCenter.thIncidents")}</th><th>{t("reportCenter.thObservations")}</th>
@@ -165,11 +166,11 @@ export default async function PortalReportCenterPage(
           <tbody>
             {performance.map((p: any) => (
               <tr key={p.account_id}>
-                <td>{p.name}</td><td>{roleLabel(String(p.role))}</td>
-                <td><strong>{p.reports_authored}</strong></td>
-                <td>{p.check_ins}</td>
-                <td>{p.incidents_logged}</td>
-                <td>{p.observations}</td>
+                <td data-label={t("reportCenter.thStaff")}>{p.name}</td><td data-label={t("reportCenter.thRole")}>{roleLabel(String(p.role))}</td>
+                <td data-label={t("reportCenter.thReportsAuthored")}><strong>{p.reports_authored}</strong></td>
+                <td data-label={t("reportCenter.thCheckIns")}>{p.check_ins}</td>
+                <td data-label={t("reportCenter.thIncidents")}>{p.incidents_logged}</td>
+                <td data-label={t("reportCenter.thObservations")}>{p.observations}</td>
               </tr>
             ))}
             {performance.length === 0 && <tr><td colSpan={6} className="muted">{t("reportCenter.noStaff")}</td></tr>}
@@ -202,15 +203,16 @@ export default async function PortalReportCenterPage(
 
       <div className="card mt-4">
         <h3 className="subtitle">{t("reportCenter.dailyTitle")}</h3>
-        <table className="data">
+        {/* KID-2565: 5-column table gets the wide-table card treatment. */}
+        <table className="data table-wide">
           <thead><tr><th>{t("reportCenter.thDate")}</th><th>{t("reportCenter.thChild")}</th><th>{t("reportCenter.thMood")}</th><th>{t("reportCenter.thSummary")}</th><th>{t("reportCenter.thSick")}</th></tr></thead>
           <tbody>
             {filtered.map((r: any) => (
               <tr key={r.id}>
-                <td className="small">{fmtDateFor(locale, r.report_date, timeZone)}</td>
-                <td><strong>{r.first_name} {r.last_name}</strong></td>
-                <td>{moodLabel(String(r.mood ?? ""))}</td>                <td className="small" style={{ maxWidth: 340 }}>{r.summary || "—"}</td>
-                <td>{r.sick ? <span className="badge badge-red">{t("reportCenter.sickBadge")}</span> : "—"}</td>
+                <td className="small" data-label={t("reportCenter.thDate")}>{fmtDateFor(locale, r.report_date, timeZone)}</td>
+                <td data-label={t("reportCenter.thChild")}><strong>{r.first_name} {r.last_name}</strong></td>
+                <td data-label={t("reportCenter.thMood")}>{moodLabel(String(r.mood ?? ""))}</td>                <td className="small" data-label={t("reportCenter.thSummary")} style={{ maxWidth: 340 }}>{r.summary || "—"}</td>
+                <td data-label={t("reportCenter.thSick")}>{r.sick ? <span className="badge badge-red">{t("reportCenter.sickBadge")}</span> : "—"}</td>
               </tr>
             ))}
           </tbody>

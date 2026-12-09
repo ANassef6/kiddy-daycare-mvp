@@ -244,8 +244,10 @@ export default async function PortalAccountBillingPage(props: {
             : tr(dict, "accountBilling.noInvoices")}
         </div>
       ) : (
-        <div style={{ overflowX: "auto" }}>
-          <table className="card" style={{ width: "100%", borderCollapse: "collapse" }}>
+        <div>
+          {/* KID-2565: overflowX wrapper removed — wide tables stack into
+              labeled cards (table.table-wide) at narrow widths. */}
+          <table className="card table-wide" style={{ width: "100%", borderCollapse: "collapse" }}>
             <thead>
               <tr>
                 <th className="label" style={{ textAlign: dir === "rtl" ? "right" : "left", padding: 8 }}>
@@ -263,7 +265,7 @@ export default async function PortalAccountBillingPage(props: {
             <tbody>
               {invoices.map((inv) => (
                 <tr key={inv.id} style={{ borderTop: "1px solid #e5e7eb" }}>
-                  <td className="small" style={{ padding: 8 }}>
+                  <td className="small" data-label={tr(dict, "accountBilling.colCycle")} style={{ padding: 8 }}>
                     <strong>{inv.cycleMonth}</strong>
                     <div className="small muted">
                       {tr(dict, "accountBilling.breakdownMeta", {
@@ -279,23 +281,23 @@ export default async function PortalAccountBillingPage(props: {
                       </div>
                     )}
                   </td>
-                  <td className="small" style={{ padding: 8 }}>
+                  <td className="small" data-label={tr(dict, "accountBilling.colAmount")} style={{ padding: 8 }}>
                     <strong>{inv.totalAmount}</strong> {inv.currency}
                   </td>
-                  <td className="small" style={{ padding: 8 }}>{fmtDateFor(locale, inv.dueDate, timeZone)}</td>
-                  <td className="small" style={{ padding: 8 }}>
+                  <td className="small" data-label={tr(dict, "accountBilling.colDue")} style={{ padding: 8 }}>{fmtDateFor(locale, inv.dueDate, timeZone)}</td>
+                  <td className="small" data-label={tr(dict, "accountBilling.colStatus")} style={{ padding: 8 }}>
                     <span className={`badge ${STATUS_TONE[inv.status]}`}>
                       {tr(dict, `accountBilling.${STATUS_LABEL[inv.status]}`)}
                     </span>
                   </td>
-                  <td className="small" style={{ padding: 8 }}>
+                  <td className="small" data-label={tr(dict, "accountBilling.colPaid")} style={{ padding: 8 }}>
                     {inv.status === "paid" ? fmtDateFor(locale, inv.paidAt, timeZone) : "—"}
                   </td>
                   {/* KID-737: "Pay with Instapay" — the platform-wide link,
                       only for an unpaid cycle, opened in a new tab. Nothing
                       renders when the operator has not set a link yet —
                       never a dead link. */}
-                  <td style={{ padding: 8 }}>
+                  <td data-label={tr(dict, "accountBilling.colPay")} style={{ padding: 8 }}>
                     {inv.status !== "paid" && platformInstapay ? (
                       <a
                         className="btn btn-accent"
@@ -316,7 +318,7 @@ export default async function PortalAccountBillingPage(props: {
                       before payment replaces the current proof; the status
                       column never moves from an upload. The current proof
                       (and the operator's review outcome) stays visible. */}
-                  <td style={{ padding: 8 }}>
+                  <td data-label={tr(dict, "accountBilling.colProof")} style={{ padding: 8 }}>
                     {inv.status !== "paid" ? (
                       <div style={{ minWidth: 220 }}>
                         {inv.paymentProofUrl && proofHrefs.get(String(inv.paymentProofUrl)) && (

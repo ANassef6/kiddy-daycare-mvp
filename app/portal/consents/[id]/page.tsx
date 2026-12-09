@@ -83,7 +83,9 @@ export default async function PortalConsentDetailPage({
                   {t("consents.roomSummary", { room: roomLabel, answered: roomAnswered, pending: roomPending })}
                 </span>
               </div>
-              <div style={{ overflowX: "auto", marginTop: 12 }}>
+              {/* KID-2565: overflowX wrapper style removed — tables stack
+                  into labeled cards on phones. */}
+              <div style={{ marginTop: 12 }}>
                 <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
                   <thead>
                     <tr className="muted small" style={{ textAlign: "left" }}>
@@ -101,15 +103,15 @@ export default async function PortalConsentDetailPage({
                         : t("consents.generalAudience");
                       return (
                         <tr key={String(row.id)} style={{ borderTop: "1px solid var(--color-border)" }}>
-                          <td style={{ padding: "8px", fontWeight: 600 }}>{childName}</td>
-                          <td style={{ padding: "8px" }} dir="auto">{row.parent_names ?? t("consents.awaitingResponse")}</td>
-                          <td style={{ padding: "8px" }}>
+                          <td data-label={t("consents.childColumn")} style={{ padding: "8px", fontWeight: 600 }}>{childName}</td>
+                          <td data-label={t("consents.parentColumn")} style={{ padding: "8px" }} dir="auto">{row.parent_names ?? t("consents.awaitingResponse")}</td>
+                          <td data-label={t("consents.responseColumn")} style={{ padding: "8px" }}>
                             <span className={badge.css}>{badge.label}</span>
                             {row.responded_at ? (
                               <div className="muted small">{fmtDateTimeFor(locale, row.responded_at, timeZone)}</div>
                             ) : null}
                           </td>
-                          <td style={{ padding: "8px" }} dir="auto">
+                          <td data-label={t("consents.respondedByColumn")} style={{ padding: "8px" }} dir="auto">
                             {row.responded_by_name ?? t("consents.awaitingResponse")}
                           </td>
                         </tr>

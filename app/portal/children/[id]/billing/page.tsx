@@ -154,7 +154,7 @@ export default async function ChildBillingPage(
       {bills.length === 0 ? (
         <p className="muted small">{tr(dict, "childBilling.noBillingRecords")}</p>
       ) : (
-        <table className="data">
+        <table className="data table-wide">
           <thead>
             <tr>
               <th>{tr(dict, "common.description")}</th>
@@ -171,11 +171,11 @@ export default async function ChildBillingPage(
           <tbody>
             {bills.map((b: any) => (
               <tr key={b.id}>
-                <td><strong>{b.description}</strong></td>
-                <td><strong>{money(Number(b.amount_cents) || 0, b.currency)}</strong></td>
-                <td className="small">{b.period ?? "—"}</td>
-                <td className="small">{b.due_date ?? "—"}</td>
-                <td>
+                <td data-label={tr(dict, "common.description")}><strong>{b.description}</strong></td>
+                <td data-label={tr(dict, "childBilling.colAmount")}><strong>{money(Number(b.amount_cents) || 0, b.currency)}</strong></td>
+                <td className="small" data-label={tr(dict, "childBilling.colPeriod")}>{b.period ?? "—"}</td>
+                <td className="small" data-label={tr(dict, "accountBilling.colDue")}>{b.due_date ?? "—"}</td>
+                <td data-label={tr(dict, "common.status")}>
                   <form action={updateBillingStatusAction} className="row" style={{ gap: 6, alignItems: "center" }}>
                     <input type="hidden" name="billingId" value={b.id} />
                     <input type="hidden" name="childId" value={child.id} />
@@ -185,12 +185,12 @@ export default async function ChildBillingPage(
                     <button className="btn btn-ghost" type="submit" style={{ fontSize: 12, padding: "4px 10px" }}>{tr(dict, "childBilling.updateBtn")}</button>
                   </form>
                 </td>
-                <td className="small">
+                <td className="small" data-label={tr(dict, "childBilling.colPay")}>
                   {b.payment_link ? (
                     <a href={String(b.payment_link)} target="_blank" rel="noreferrer">{tr(dict, "child.payWithInstapay")}</a>
                   ) : "—"}
                 </td>
-                <td className="small">
+                <td className="small" data-label={tr(dict, "childBilling.colProof")}>
                   {/* KID-489 item 3 (KID-492): the parent's uploaded proof,
                       visible to the center admin — open the file, then keep
                       updating the invoice status through the control above.
@@ -205,8 +205,8 @@ export default async function ChildBillingPage(
                     </div>
                   ) : "—"}
                 </td>
-                <td className="small">{fmtDateFor(billingLocale, b.created_at, timeZone)}</td>
-                <td>
+                <td className="small" data-label={tr(dict, "childBilling.colCreated")}>{fmtDateFor(billingLocale, b.created_at, timeZone)}</td>
+                <td data-label={tr(dict, "childBilling.colBy")}>
                   <Attribution
                     locale={billingLocale}
                     timeZone={timeZone}

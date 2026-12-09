@@ -2,8 +2,7 @@
 // table (this repo has no client data-fetching libs) — every daycare with its
 // brand color, created date, owner/staff counts and an enable/disable toggle,
 // plus the create-daycare form underneath.
-// KID-227: the table scrolls horizontally on narrow screens instead of
-// squeezing; success/error banners ride the brand CSS variables; the inline
+// KID-2565: the table stacks into cards on narrow screens; success/error banners ride the brand CSS variables; the inline
 // subdomain edit is labeled ("Edit prefix"), shows the full public URL with a
 // copy button, and a failed save keeps the typed prefix and reports at the
 // row; the create form gains native color pickers beside the hex fields.
@@ -265,7 +264,7 @@ export default async function PlatformDaycaresPage(
       </div>
 
       <div className="table-scroll">
-        <table className="card" style={{ width: "100%", borderCollapse: "collapse", marginBottom: 16 }}>
+        <table className="card table-wide" style={{ width: "100%", borderCollapse: "collapse", marginBottom: 16 }}>
           <thead>
             <tr style={{ textAlign: "left" }}>
               <th>{tr(dict, "platform.daycare")}</th>
@@ -299,7 +298,7 @@ export default async function PlatformDaycaresPage(
                       linkable URL renders the link — with no apex, no prefix,
                       or a reserved prefix, the cell shows a hint instead,
                       never a link to a host that cannot resolve. */}
-                  <td style={{ padding: 8 }}>
+                  <td style={{ padding: 8 }} data-label={tr(dict, "platform.daycare")}>
                     <span style={{ fontWeight: 700 }}>{String(inst.name)}</span>
                     {/* KID-2486: institute.name is the single source of truth
                         for every branding surface, and only the platform
@@ -366,7 +365,7 @@ export default async function PlatformDaycaresPage(
                       editable inline. KID-227: labeled "Edit prefix", with the
                       resulting URL + copy button when the apex is configured,
                       a visible hint when it is not, and row-level errors. */}
-                  <td style={{ padding: 8 }}>
+                  <td style={{ padding: 8 }} data-label={tr(dict, "platform.subdomain")}>
                     <form action={updateDaycareSubdomainAction}>
                       <input type="hidden" name="instituteId" value={instId} />
                       <label className="label" htmlFor={`subdomain-${instId}`} style={{ marginBottom: 2 }}>
@@ -422,7 +421,7 @@ export default async function PlatformDaycaresPage(
                       </span>
                     ) : null}
                   </td>
-                  <td style={{ padding: 8 }}>
+                  <td style={{ padding: 8 }} data-label={tr(dict, "platform.brand")}>
                     <span
                       aria-label={String(inst.primary_color ?? "")}
                       title={String(inst.primary_color ?? "")}
@@ -432,10 +431,10 @@ export default async function PlatformDaycaresPage(
                       <span style={{ width: 14, height: 14, borderRadius: 4, background: String(inst.accent_color ?? "#10B981"), display: "inline-block" }} />
                     </span>
                   </td>
-                  <td className="small" style={{ padding: 8 }}>{fmtDateFor(locale, inst.created_at, timeZone)}</td>
-                  <td style={{ padding: 8 }}>{Number(inst.owner_count ?? 0)}</td>
-                  <td style={{ padding: 8 }}>{Number(inst.staff_count ?? 0)}</td>
-                  <td style={{ padding: 8 }}>
+                  <td className="small" style={{ padding: 8 }} data-label={tr(dict, "platform.created")}>{fmtDateFor(locale, inst.created_at, timeZone)}</td>
+                  <td style={{ padding: 8 }} data-label={tr(dict, "platform.owners")}>{Number(inst.owner_count ?? 0)}</td>
+                  <td style={{ padding: 8 }} data-label={tr(dict, "platform.staff")}>{Number(inst.staff_count ?? 0)}</td>
+                  <td style={{ padding: 8 }} data-label={tr(dict, "platform.status")}>
                     <span className="small" style={{ marginRight: 8 }}>
                       {active ? tr(dict, "platform.active") : tr(dict, "platform.disabled")}
                     </span>

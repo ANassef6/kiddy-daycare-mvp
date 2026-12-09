@@ -107,9 +107,9 @@ export default async function PortalTagsPage(
             {tags.length === 0 && <tr><td colSpan={3} className="muted small">{tr(dict, "smartList.emptySavedLists")}</td></tr>}
             {tags.map((t: any) => (
               <tr key={t.id}>
-                <td><span className="badge" style={{ background: t.color, color: "#fff" }}>{t.name}</span> <span className="muted small">{tr(dict, "smartList.childrenCountSuffix", { count: t.child_count ?? 0 })}</span></td>
-                <td className="small">{t.created_at ? fmtDateFor(locale, t.created_at, timeZone) : "—"}</td>
-                <td><Link className="btn btn-ghost small" href={`/portal/tags?list=${encodeURIComponent(t.name)}`}>{tr(dict, "smartList.openBuilderBtn")}</Link></td>
+                <td data-label={tr(dict, "smartList.colListName")}><span className="badge" style={{ background: t.color, color: "#fff" }}>{t.name}</span> <span className="muted small">{tr(dict, "smartList.childrenCountSuffix", { count: t.child_count ?? 0 })}</span></td>
+                <td className="small" data-label={tr(dict, "smartList.colDateCreated")}>{t.created_at ? fmtDateFor(locale, t.created_at, timeZone) : "—"}</td>
+                <td data-label={tr(dict, "smartList.colOpen")}><Link className="btn btn-ghost small" href={`/portal/tags?list=${encodeURIComponent(t.name)}`}>{tr(dict, "smartList.openBuilderBtn")}</Link></td>
               </tr>
             ))}
           </tbody>
@@ -175,7 +175,8 @@ export default async function PortalTagsPage(
             {showing && <p className="muted small mt-2">{tr(dict, "smartList.savedConfirm", { name: builderName })}</p>}
           </div>
           <div>
-            <table className="data">
+            {/* KID-2565: 5-column table gets the wide-table card treatment. */}
+            <table className="data table-wide">
               <thead>
                 <tr>
                   <th>{tr(dict, "common.name")}</th>
@@ -189,14 +190,14 @@ export default async function PortalTagsPage(
                 {filtered.length === 0 && <tr><td colSpan={5} className="muted small">{tr(dict, "smartList.emptyFiltered")}</td></tr>}
                 {filtered.map((c: any) => (
                   <tr key={c.id}>
-                    <td>
+                    <td data-label={tr(dict, "common.name")}>
                       <Link href={`/portal/children/${c.id}`} style={{ fontWeight: 700, color: "inherit" }}>{c.first_name} {c.last_name}</Link>
                       <div className="muted small">{ (c.tags ?? []).length ? c.tags.map((t: any) => t.name).join(", ") : "" }</div>
                     </td>
-                    <td className="small">{c.dob ? fmtDateFor(locale, c.dob, timeZone) : "—"}{c.dob ? ` · ${tr(dict, "smartList.ageYears", { years: Math.floor((Date.now() - new Date(c.dob).getTime()) / (365.25 * 24 * 3600 * 1000)) })}` : ""}</td>
-                    <td className="small">{String(c.gender ?? "").toLowerCase() === "male" ? tr(dict, "profile.male") : String(c.gender ?? "").toLowerCase() === "female" ? tr(dict, "profile.female") : c.gender ? String(c.gender) : "—"}</td>
-                    <td className="small">{c.room_name ?? "—"}</td>
-                    <td className="small">{c.allergies ?? "—"}</td>
+                    <td className="small" data-label={tr(dict, "smartList.colDobAge")}>{c.dob ? fmtDateFor(locale, c.dob, timeZone) : "—"}{c.dob ? ` · ${tr(dict, "smartList.ageYears", { years: Math.floor((Date.now() - new Date(c.dob).getTime()) / (365.25 * 24 * 3600 * 1000)) })}` : ""}</td>
+                    <td className="small" data-label={tr(dict, "profile.gender")}>{String(c.gender ?? "").toLowerCase() === "male" ? tr(dict, "profile.male") : String(c.gender ?? "").toLowerCase() === "female" ? tr(dict, "profile.female") : c.gender ? String(c.gender) : "—"}</td>
+                    <td className="small" data-label={tr(dict, "common.room")}>{c.room_name ?? "—"}</td>
+                    <td className="small" data-label={tr(dict, "smartList.colAllergies")}>{c.allergies ?? "—"}</td>
                   </tr>
                 ))}
               </tbody>

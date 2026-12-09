@@ -56,8 +56,8 @@ function ReportTable({ report, dict }: { report: StoredBulkUploadReport; dict: D
           {tr(dict, "platform.bulkUploadReportDownload")}
         </a>
       </div>
-      <div style={{ overflowX: "auto", marginTop: 12 }}>
-        <table className="table" style={{ width: "100%", minWidth: 620 }}>
+      <div style={{ marginTop: 12 }}>
+        <table className="table" style={{ width: "100%" }}>
           <thead>
             <tr>
               <th>{tr(dict, "platform.bulkUploadRowLabel")}</th>
@@ -69,16 +69,16 @@ function ReportTable({ report, dict }: { report: StoredBulkUploadReport; dict: D
           <tbody>
             {report.rows.map((row) => (
               <tr key={`${row.row}-${row.kind}`}>
-                <td>{row.row}</td>
-                <td>{row.name || "—"}</td>
-                <td>
+                <td data-label={tr(dict, "platform.bulkUploadRowLabel")}>{row.row}</td>
+                <td data-label={tr(dict, "platform.passwordResetName")}>{row.name || "—"}</td>
+                <td data-label={tr(dict, "platform.status")}>
                   {row.status === "created"
                     ? tr(dict, "platform.bulkUploadStatusCreated")
                     : row.status === "skipped"
                       ? tr(dict, "platform.bulkUploadStatusSkipped")
                       : tr(dict, "platform.bulkUploadStatusError")}
                 </td>
-                <td>{rowMessage(dict, row)}</td>
+                <td data-label={tr(dict, "platform.bulkUploadMessageLabel")}>{rowMessage(dict, row)}</td>
               </tr>
             ))}
           </tbody>

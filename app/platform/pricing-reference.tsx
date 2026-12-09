@@ -18,7 +18,7 @@ export function PricingReference({
     <div className="card mb-4">
       <strong className="small">{title ?? tr(dict, "platform.pricingReferenceTitle")}</strong>
       <div className="table-scroll" style={{ marginTop: 8 }}>
-        <table className="data" style={{ width: "100%" }}>
+        <table className="data table-wide" style={{ width: "100%" }}>
           <thead>
             <tr>
               <th>{tr(dict, "platform.pricingReferenceBand")}</th>
@@ -30,11 +30,11 @@ export function PricingReference({
           <tbody>
             {bands.map((band) => (
               <tr key={band.key}>
-                <td>{band.name}</td>
-                <td>
+                <td data-label={tr(dict, "platform.pricingReferenceBand")}>{band.name}</td>
+                <td data-label={tr(dict, "platform.pricingReferenceChildren")}>
                   {band.minChildren}–{band.maxChildren ?? "∞"}
                 </td>
-                <td>
+                <td data-label={tr(dict, "platform.pricingReferenceMonthly")}>
                   {band.monthlyEgp} EGP
                   {band.maxChildren === null && band.perChildOverageEgp > 0
                     ? ` + ${band.perChildOverageEgp} ${tr(dict, "platform.pricingReferencePerChildAbove", {
@@ -42,7 +42,7 @@ export function PricingReference({
                       })}`
                     : ""}
                 </td>
-                <td>
+                <td data-label={tr(dict, "platform.pricingReferenceFounding")}>
                   {band.foundingMonthlyEgp === null
                     ? tr(dict, "platform.pricingBandQuote")
                     : `${band.foundingMonthlyEgp} EGP`}
