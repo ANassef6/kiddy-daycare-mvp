@@ -1,6 +1,6 @@
 // KID-2568: the closing-day registry's pure gate + payload helpers.
 //
-// A `closing_day` row (supabase/migrations/0067) closes the whole daycare
+// A `closing_day` row (supabase/migrations/0068) closes the whole daycare
 // (`scope = 'daycare'`, room_id NULL) or one classroom (`scope =
 // 'classroom'`, room_id set) for an inclusive date range (`start_date` ..
 // `end_date`; a single day is start == end). Dates are center-local

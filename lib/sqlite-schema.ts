@@ -85,7 +85,7 @@ export function sqliteSchema(db: any): void {
     full_name TEXT NOT NULL,
     role TEXT NOT NULL DEFAULT 'parent',
     staff_id TEXT,
-    -- KID-2571: mirror of supabase/migrations/0067 — the custom role assigned
+    -- KID-2571: mirror of supabase/migrations/0068 — the custom role assigned
     -- to this staff-side account. NULL = the built-in account role (owner /
     -- admin / staff) behaves exactly as before; nothing gains access it
     -- didn't have. The owner is never assigned a role (implicitly all-access).
@@ -103,7 +103,7 @@ export function sqliteSchema(db: any): void {
   -- sidebar's main label in the role builder. is_system marks immutable
   -- built-in rows (seeded only if ever needed — the built-in admin/staff
   -- levels are constants today, not rows). Mirror of
-  -- supabase/migrations/0067.
+  -- supabase/migrations/0068.
   CREATE TABLE IF NOT EXISTS role (
     id TEXT PRIMARY KEY,
     institute_id TEXT NOT NULL REFERENCES institute(id) ON DELETE CASCADE,
@@ -249,7 +249,7 @@ export function sqliteSchema(db: any): void {
   CREATE INDEX IF NOT EXISTS idx_bus_event_child ON bus_event (child_id, recorded_at DESC);
 
   -- KID-2568: planned closing-day registry (mirror of
-  -- supabase/migrations/0067_kid2568_closing_days.sql). daycare- or
+  -- supabase/migrations/0068_kid2568_closing_days.sql). daycare- or
   -- classroom-scoped single dates / inclusive date ranges; the legacy
   -- institute.closing_days seed column is absorbed into these rows in code.
   CREATE TABLE IF NOT EXISTS closing_day (
@@ -1233,7 +1233,7 @@ export function sqliteSchema(db: any): void {
   if (!accountCols.some((c) => c.name === "must_change_password")) {
     db.exec("ALTER TABLE account ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0");
   }
-  // KID-2571: mirror of supabase/migrations/0067 — the custom-role link on
+  // KID-2571: mirror of supabase/migrations/0068 — the custom-role link on
   // legacy account tables. NULL stays "built-in role, unchanged behavior".
   if (!accountCols.some((c) => c.name === "role_id")) {
     db.exec("ALTER TABLE account ADD COLUMN role_id TEXT REFERENCES role(id) ON DELETE SET NULL");
