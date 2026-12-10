@@ -1248,7 +1248,7 @@ export async function registerCheckInOut(data: {
 // pipeline (so the account's existing notification/push prefs gate every
 // channel; no separate push call is added). Recipient scoping:
 //
-//   - classroom-assigned staff accounts only (account.role staff|carer with a
+//   - classroom-assigned staff accounts only (account.role staff with a
 //     linked active staff row whose staff_room assignment contains the child's
 //     room) — owners/admins are unscoped managers, not classroom teachers, and
 //     NEVER notified,
@@ -1275,7 +1275,7 @@ async function notifyTeachersPickupTime(childId: string, at: Date): Promise<void
        JOIN staff s ON s.id = a.staff_id
        JOIN staff_room sr ON sr.staff_id = s.id
        WHERE s.institute_id = ? AND sr.room_id = ? AND s.active = 1
-         AND a.role IN ('staff', 'carer')`,
+         AND a.role = 'staff'`,
       String(child.institute_id ?? ""),
       roomId
     );
@@ -1571,7 +1571,7 @@ async function notifyAutoCheckout(
          JOIN staff_room sr ON sr.staff_id = s.id
          JOIN child c ON c.room_id = sr.room_id
          WHERE s.institute_id = ? AND s.active = 1
-           AND a.role IN ('staff', 'carer')
+           AND a.role = 'staff'
            AND c.id IN (${placeholders})`,
         instituteId,
         ...childIds
@@ -3079,7 +3079,7 @@ export async function setThreadAttachment(threadId: string, url: string, name: s
   );
 }
 
-// KID-182: accounts of role staff/carer/admin/owner attached to the given room
+// KID-182: accounts of role staff/admin/owner attached to the given room
 // via staff_room. Unlinked admins resolve to nothing here by design — a channel
 // only reaches staff records actually assigned to the classroom.
 export async function roomStaffIds(instituteId: string, roomId: string): Promise<string[]> {
@@ -3088,7 +3088,7 @@ export async function roomStaffIds(instituteId: string, roomId: string): Promise
      FROM account a
      JOIN staff s ON s.id = a.staff_id
      JOIN staff_room sr ON sr.staff_id = s.id
-     WHERE s.institute_id = ? AND sr.room_id = ? AND a.role IN ('staff','carer','admin','owner')`,
+     WHERE s.institute_id = ? AND sr.room_id = ? AND a.role IN ('staff','admin','owner')`,
     instituteId,
     roomId
   );
@@ -3680,7 +3680,7 @@ export async function eventAudienceRoomIds(
 ): Promise<string[] | null> {
   const { isAdminRole } = await import("./role");
   if (isAdminRole(role)) return null;
-  if (role === "staff" || role === "carer") {
+  if (role === "staff") {
     return (await scopedRoomIds(instituteId, accountId)) ?? [];
   }
   const rooms = await queryAll(
@@ -4206,7 +4206,7 @@ export async function classroomStaffForParent(accountId: string): Promise<Row[]>
      JOIN staff_room sr ON sr.staff_id = s.id
      JOIN child c ON c.room_id = sr.room_id
      JOIN family_member fm ON fm.child_id = c.id
-     WHERE fm.account_id = ? AND a.role IN ('staff','carer','admin','owner')
+     WHERE fm.account_id = ? AND a.role IN ('staff','admin','owner')
      ORDER BY a.full_name`,
     accountId
   );
@@ -4296,7 +4296,7 @@ export async function staffPerformance(instituteId: string): Promise<Row[]> {
        (SELECT COUNT(*) FROM incident_report ir WHERE ir.account_id = a.id) AS incidents_logged,
        (SELECT COUNT(*) FROM learning_observation o WHERE o.account_id = a.id) AS observations
      FROM account a
-     WHERE a.role IN ('owner','staff','carer','admin')
+     WHERE a.role IN ('owner','staff','admin')
       ORDER BY reports_authored DESC, a.full_name`
   );
 }

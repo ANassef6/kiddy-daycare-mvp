@@ -97,7 +97,7 @@ describe("the Enhancements requests tab under Tools (owner-only)", () => {
       const ownerHrefs = toolsGroup(dict, "owner")!.items.map((i) => i.href);
       expect(ownerHrefs).toContain("/portal/account-billing");
 
-      for (const role of ["staff", "carer", "parent"] as const) {
+      for (const role of ["staff", "parent"] as const) {
         expect(toolsGroup(dict, role)).toBeUndefined();
       }
     }
