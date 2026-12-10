@@ -36,9 +36,10 @@ beforeEach(async () => {
 });
 
 describe("superadmin is not a role", () => {
-  it("the role union stops at the five real daycare roles", () => {
-    expect([...ROLES]).toEqual(["owner", "admin", "staff", "carer", "parent"]);
+  it("the role union stops at the real daycare roles (KID-2566: no carer)", () => {
+    expect([...ROLES]).toEqual(["owner", "admin", "staff", "parent"]);
     expect(JSON.stringify(ROLES)).not.toContain("superadmin");
+    expect(JSON.stringify(ROLES)).not.toContain('"carer"');
   });
 
   it("the operator sentinel is internal and never passes center-admin gates", () => {

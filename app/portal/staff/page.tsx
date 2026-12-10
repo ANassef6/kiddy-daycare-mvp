@@ -21,6 +21,7 @@ const ROLES = ["Owner", "Admin", "Teacher", "Carer", "Caregiver"];
 const ROLE_LABEL_KEY: Record<string, string> = {
   owner: "roles.owner",
   admin: "roles.admin",
+  staff: "roles.staff",
   teacher: "staff.roleTeacher",
   carer: "roles.carer",
   caregiver: "staff.roleCaregiver",
@@ -95,7 +96,7 @@ export default async function PortalStaffPage(
     hint: tr(dict, "staff.addFormHint"),
     fullNameLabel: tr(dict, "profile.fullName"),
     roleLabel: tr(dict, "staff.roleLabel"),
-    carer: tr(dict, "roles.carer"),
+    staff: tr(dict, "roles.staff"),
     admin: tr(dict, "roles.admin"),
     emailLabel: tr(dict, "staff.emailLabel"),
     emailPlaceholder: tr(dict, "staff.emailPlaceholder"),

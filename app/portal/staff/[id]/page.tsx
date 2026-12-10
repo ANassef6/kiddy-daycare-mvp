@@ -24,6 +24,7 @@ export const dynamic = "force-dynamic";
 const ROLE_LABEL_KEY: Record<string, string> = {
   owner: "roles.owner",
   admin: "roles.admin",
+  staff: "roles.staff",
   teacher: "staff.roleTeacher",
   carer: "roles.carer",
   caregiver: "staff.roleCaregiver",
@@ -260,7 +261,11 @@ function profileTab(
               <div className="row">
                 <div className="col field"><label className="label">{tr(dict, "profile.fullName")}</label><input className="input" name="fullName" defaultValue={staff.full_name} /></div>
                 <div className="col field"><label className="label">{tr(dict, "staff.roleLabel")}</label>
-                  <select className="select" name="role" defaultValue={staff.role ?? "carer"}>
+                  {/* KID-2566: "staff" is the default job-title label for new
+                      rows; "carer" stays selectable so legacy rows keep their
+                      job title instead of silently relabeling. */}
+                  <select className="select" name="role" defaultValue={staff.role ?? "staff"}>
+                    <option value="staff">{tr(dict, "roles.staff")}</option>
                     <option value="carer">{tr(dict, "roles.carer")}</option>
                     <option value="admin">{tr(dict, "roles.admin")}</option>
                     <option value="owner">{tr(dict, "roles.owner")}</option>

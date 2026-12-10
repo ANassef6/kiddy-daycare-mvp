@@ -139,7 +139,7 @@ describe("KID-2502 sidebar visibility", () => {
     portalNav(dictionaries.en, role).find((group) => group.href === "/portal/staff")!;
 
   it("shows only the profile item to non-admin staff", () => {
-    for (const role of ["staff", "carer"]) {
+    for (const role of ["staff"]) {
       const hrefs = staffGroup(role).items.map((item) => item.href);
       expect(hrefs).toEqual(["/portal/staff"]);
     }

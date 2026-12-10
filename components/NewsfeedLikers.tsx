@@ -3,7 +3,9 @@ import { tr, type Dict } from "@/lib/i18n";
 
 export type NewsfeedLiker = { id: string; full_name: string; role: string };
 
-const ROLE_KEYS = new Set(["owner", "admin", "staff", "carer", "teacher", "caregiver", "parent"]);
+// KID-2566: no `carer` account role any more; the remaining job-title keys
+// (teacher/caregiver) keep rendering legacy staff-side labels defensively.
+const ROLE_KEYS = new Set(["owner", "admin", "staff", "teacher", "caregiver", "parent"]);
 
 // KID-2487: the like count is a tappable disclosure. Clicking it (no JS
 // required) opens the list of accounts that liked the post, with their avatar

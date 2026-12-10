@@ -45,7 +45,7 @@ export default async function PortalConsentsPage({
     roomNamesByBatch.set(key, names);
   }
   let assignedRoomIds: string[] = [];
-  if (session.role === "staff" || session.role === "carer") {
+  if (session.role === "staff") {
     const me = await queryGet("SELECT staff_id FROM account WHERE id = ?", session.accountId);
     if (me?.staff_id) {
       assignedRoomIds = (await staffRooms(String(me.staff_id))).map((r) => String(r.id));

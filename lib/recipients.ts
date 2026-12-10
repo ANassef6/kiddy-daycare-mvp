@@ -32,7 +32,7 @@ export async function recipientPickerData(
   ]);
 
   let assignedRoomIds: string[] = [];
-  if (role === "staff" || role === "carer") {
+  if (role === "staff") {
     const me = await queryGet("SELECT staff_id FROM account WHERE id = ?", accountId);
     if (me?.staff_id) {
       const roomsForStaff = await staffRooms(String(me.staff_id));
