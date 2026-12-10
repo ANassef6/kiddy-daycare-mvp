@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
 import { tr, type Dict, type Locale } from "@/lib/i18n";
 import { isAdminRole } from "@/lib/role";
+import { PAGE_CATALOG, type PageKey } from "@/lib/permissions";
 
 export type NavItem = { label: string; href: string };
 // KID-2568: a group can carry one section caption above its items (the
@@ -22,10 +23,10 @@ export type NavGroup = { label: string; href: string; items: NavItem[]; sectionL
 // KID-478 item 8: Supplies and Rooms left the Tools group and sit inside the
 // Children group for admin roles (child-linked center operations); the
 // admin-only gating is unchanged.
-export function portalNav(dict: Dict, role?: string): NavGroup[] {
+export function portalNav(dict: Dict, role?: string, customPages?: string[] | null): NavGroup[] {
   const t = (key: string) => tr(dict, key);
   const adminNav = isAdminRole(role ?? "");
-  const groups: NavGroup[] = [
+  let groups: NavGroup[] = [
     {
       label: t("nav.home"),
       href: "/portal/dashboard",
@@ -78,10 +79,14 @@ export function portalNav(dict: Dict, role?: string): NavGroup[] {
         { label: t("nav.staffProfile"), href: "/portal/staff" },
         // KID-2502: Schedule + Working Hours are admin surfaces; non-admin
         // staff see only their own profile (with their schedule tab).
+        // KID-2571: Roles (the dynamic-roles builder) rides the same admin
+        // surface set — a custom role is never grantable the role builder
+        // itself, so the item disappears under the custom-role filter below.
         ...(adminNav
           ? [
               { label: t("nav.staffSchedule"), href: "/portal/staff/schedule" },
               { label: t("nav.workingHours"), href: "/portal/staff/hours" },
+              { label: t("nav.roles"), href: "/portal/staff/roles" },
             ]
           : []),
       ],
@@ -138,6 +143,30 @@ export function portalNav(dict: Dict, role?: string): NavGroup[] {
         { label: t("nav.settingsClosings"), href: "/portal/settings/closings" },
       ],
     });
+  }
+
+  // KID-2571: a custom-role account sees exactly the pages its role granted —
+  // sidebar and server guard read the same granted set, so a hidden link is
+  // also a denied URL and vice versa. Built-in roles (customPages === null)
+  // keep the legacy nav byte-for-byte; owner-exclusive surfaces are never in
+  // a custom set, and the roles builder itself is not grantable.
+  if (customPages) {
+    const granted = new Set<PageKey>(customPages);
+    const keyByHref = new Map<string, PageKey>(
+      PAGE_CATALOG.flatMap((g) => g.pages).map((p) => [p.href, p.key])
+    );
+    groups = groups
+      .map((g) => {
+        const items = g.items.filter((item) => {
+          const key = keyByHref.get(item.href);
+          return !!key && granted.has(key);
+        });
+        // The group header links to its first page; point it at a page the
+        // role can actually open instead of the legacy default.
+        const href = items.some((i) => i.href === g.href) ? g.href : items[0]?.href ?? g.href;
+        return { ...g, href, items };
+      })
+      .filter((g) => g.items.length > 0);
   }
 
   return groups;
@@ -235,14 +264,18 @@ export default function PortalSidebar({
   locale,
   dict,
   role,
+  customPages,
 }: {
   brandName: string;
   logoUrl?: string | null;
   locale: Locale;
   dict: Dict;
   role?: string;
+  // KID-2571: granted page keys for a custom-role account; null for every
+  // built-in role (legacy nav unchanged).
+  customPages?: string[] | null;
 }) {
-  const groups = useMemo(() => portalNav(dict, role), [dict, role]);
+  const groups = useMemo(() => portalNav(dict, role, customPages), [dict, role, customPages]);
   return (
     <aside className="shell-side">
       <Link href="/portal/dashboard" className="site-brand" style={{ textDecoration: "none" }}>

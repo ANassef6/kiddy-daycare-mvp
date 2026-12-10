@@ -3,6 +3,7 @@ import { resolveTenantInstituteId } from "@/lib/tenant";
 import { requireSession } from "@/lib/require";
 import { staffIdForAccount } from "@/lib/auth";
 import { isAdminRole } from "@/lib/role";
+import { customPageGranted } from "@/lib/roles-store";
 import { listRooms, listChildren, staffRooms } from "@/lib/store";
 import { resolveDemoState } from "@/lib/plan-limits";
 import { PLATFORM_CONTACT_EMAIL } from "@/lib/site";
@@ -36,8 +37,11 @@ export default async function PortalRoomsPage({
   const children = iid ? await listChildren(iid) : [];
 
   // KID-105 #16: staff only see classrooms they are assigned to.
+  // KID-2571: a custom role that granted the Rooms page manages rooms like a
+  // built-in admin — full list, no assigned-rooms narrowing.
+  const manageRooms = isAdminRole(session.role) || (await customPageGranted(session.accountId, "rooms"));
   let rooms = allRooms;
-  if (!isAdminRole(session.role)) {
+  if (!manageRooms) {
     const myStaffId = await staffIdForAccount(session.accountId);
     if (myStaffId) {
       const assigned = await staffRooms(myStaffId);
@@ -62,7 +66,7 @@ export default async function PortalRoomsPage({
           </p>
         </div>
       )}
-      {isAdminRole(session.role) && (
+      {manageRooms && (
         <form className="card mb-4" action={addRoomAction}>
           <div className="row">
             <div className="col field"><label className="label">{t("rooms.roomName")}</label><input className="input" name="name" required placeholder={t("rooms.roomNamePlaceholder")} /></div>

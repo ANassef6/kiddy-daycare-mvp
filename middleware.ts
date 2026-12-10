@@ -50,6 +50,14 @@ export const PUBLIC_PAGE_HEADER = "x-kiddy-public-page";
 export const LANG_OVERRIDE_HEADER = "x-kiddy-lang-override";
 export const PUBLIC_PATH_HEADER = "x-kiddy-public-path";
 
+// KID-2571: every /portal request carries its pathname on a request header so
+// the portal layout (a server component that cannot read the URL itself) can
+// run the ONE central dynamic-roles page guard for every portal route —
+// sidebar pages, detail sub-pages and direct URL entries alike. Middleware
+// stays DB-free: it only forwards the path; the permission decision happens
+// in the layout (lib/require.ts requirePortalPathname).
+export const PORTAL_PATH_HEADER = "x-kiddy-portal-path";
+
 // KID-2406: short edge TTL, long stale-while-revalidate. Marketing copy rarely
 // changes; a deploy purges the CDN cache automatically, and the 5-minute
 // window bounds any other staleness. Browsers are asked to revalidate
@@ -76,6 +84,12 @@ function cookieLocale(request: NextRequest): "en" | "ar" | null {
 
 export function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname.replace(/\/+$/, "") || "/";
+  // KID-2571: forward the portal pathname for the central page guard.
+  if (path === "/portal" || path.startsWith("/portal/")) {
+    const headers = new Headers(request.headers);
+    headers.set(PORTAL_PATH_HEADER, request.nextUrl.pathname);
+    return NextResponse.next({ request: { headers } });
+  }
   if (!PUBLIC_MARKETING_PATHS.includes(path)) {
     return NextResponse.next();
   }
@@ -121,5 +135,5 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/", "/features", "/for-parents", "/for-centers", "/contact"],
+  matcher: ["/", "/features", "/for-parents", "/for-centers", "/contact", "/portal/:path*"],
 };
