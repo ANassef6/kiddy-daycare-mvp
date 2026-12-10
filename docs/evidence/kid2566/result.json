@@ -1,0 +1,57 @@
+{
+  "base": "https://staging.kiddyapp.net",
+  "startedAt": "2026-12-10T11:30:43.817Z",
+  "steps": [
+    {
+      "step": "carer_login",
+      "at": "2026-12-10T11:30:49.736Z",
+      "ok": true,
+      "landed": "https://staging.kiddyapp.net/portal/dashboard",
+      "sidebarHasTools": false,
+      "sidebar": "Blue Horizon Kids\nHome\nDashboard\nNews feed\nCalendar\nEvents\nParent drive\nChildren\nLearning\nStaff"
+    },
+    {
+      "step": "carer_children",
+      "at": "2026-12-10T11:30:52.003Z",
+      "status": 200,
+      "hasImani": true,
+      "hasNova": false,
+      "url": "https://staging.kiddyapp.net/portal/children"
+    },
+    {
+      "step": "carer_messages",
+      "at": "2026-12-10T11:30:54.080Z",
+      "status": 200,
+      "hasDrift": false,
+      "hasLagoon": false,
+      "url": "https://staging.kiddyapp.net/portal/messages",
+      "heading": [
+        "Skip to content",
+        "Blue Horizon Kids",
+        "Home",
+        "Children",
+        "Learning",
+        "Staff"
+      ]
+    },
+    {
+      "step": "carer_newsfeed_picker",
+      "at": "2026-12-10T11:30:57.095Z",
+      "status": 200,
+      "hasEveryone": false,
+      "hasDrift": true,
+      "hasLagoon": false,
+      "picker": "Pre-defined channels\nMy classrooms\nClassrooms\nPick the classrooms you teach to target.\nDrift\nImani Horizon\n(Drift)"
+    },
+    {
+      "step": "carer_surveys_picker",
+      "at": "2026-12-10T11:31:00.111Z",
+      "status": 200,
+      "hasEveryone": false,
+      "hasDrift": true,
+      "hasLagoon": false,
+      "picker": "Pre-defined channels\nMy classrooms\nClassrooms\nPick the classrooms you teach to target.\nDrift\nImani Horizon\n(Drift)"
+    }
+  ],
+  "fatal": "TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator('button').filter({ hasText: '▼' }).first()\n    - locator resolved to <button type=\"button\">…</button>\n  - attempting click action\n    2 × waiting for element to be visible, enabled and stable\n      - element is not visible\n    - retrying click action\n    - waiting 20ms\n    2 × waiting for element to be visible, enabled and stable\n      - element is not visible\n    - retrying click action\n      - waiting 100ms\n    58 × waiting for element to be visible, enabled and stable\n       - element is not visible\n     - retrying click action\n       - waiting 500ms\n"
+}
