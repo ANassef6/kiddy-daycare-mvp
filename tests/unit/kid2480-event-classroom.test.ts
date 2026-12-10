@@ -192,7 +192,7 @@ describe("KID-2480: event classroom target", () => {
     await seedThreeEvents();
     const teacher = await staffAccount([]);
 
-    const visible = await listEvents(iid, false, { viewerAccountId: teacher, viewerRole: "carer" });
+    const visible = await listEvents(iid, false, { viewerAccountId: teacher, viewerRole: "staff" });
     expect(ours(visible)).toEqual(["Centre"]);
   });
 
@@ -223,7 +223,6 @@ describe("KID-2480: who may pick/change a classroom", () => {
     expect(canTargetWholeCenter("owner")).toBe(true);
     expect(canTargetWholeCenter("admin")).toBe(true);
     expect(canTargetWholeCenter("staff")).toBe(false);
-    expect(canTargetWholeCenter("carer")).toBe(false);
     expect(canTargetWholeCenter("parent")).toBe(false);
   });
 
@@ -231,7 +230,7 @@ describe("KID-2480: who may pick/change a classroom", () => {
     expect(canTargetClassroom("staff", [toddlers], toddlers)).toBe(true);
     expect(canTargetClassroom("staff", [toddlers], preschool)).toBe(false);
     expect(canTargetClassroom("staff", [toddlers], null)).toBe(false);
-    expect(canTargetClassroom("carer", [], null)).toBe(false);
+    expect(canTargetClassroom("parent", [], null)).toBe(false);
     expect(canTargetClassroom("admin", null, preschool)).toBe(true);
   });
 

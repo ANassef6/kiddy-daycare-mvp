@@ -16,7 +16,8 @@
 // This module is pure so the /child/messages page (what it offers) and
 // `sendParentMessageAction` (what it accepts) share one rule and cannot drift.
 
-const STAFF_SIDE_ROLES = new Set(["staff", "carer", "admin", "owner"]);
+// KID-2566: `carer` merged into `staff` — one account role for classroom staff.
+const STAFF_SIDE_ROLES = new Set(["staff", "admin", "owner"]);
 
 /** True when `role` is an account that may open a conversation with a parent. */
 export function isStaffSideRole(role: unknown): boolean {

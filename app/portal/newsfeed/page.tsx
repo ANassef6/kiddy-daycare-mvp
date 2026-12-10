@@ -67,7 +67,7 @@ export default async function PortalNewsfeedPage(props: {
   const photoTagOptions = Array.from(tagOptionsById.values());
   // KID-53 #1: staff recipients are limited to their assigned classrooms.
   let assignedRoomIds: string[] = [];
-  if (session.role === "staff" || session.role === "carer") {
+  if (session.role === "staff") {
     const me = await queryGet("SELECT staff_id FROM account WHERE id = ?", session.accountId);
     if (me?.staff_id) {
       const roomsForStaff = await staffRooms(String(me.staff_id));

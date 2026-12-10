@@ -799,8 +799,9 @@ async function authAccount(opts: { allowReadOnly?: boolean } = {}): Promise<Sess
 
 // KID-2481: only roles that may edit a child profile may change or remove its
 // photo. Parent-role accounts read the child surface but never edit it.
+// KID-2566: `carer` merged into `staff` — one account role for classroom staff.
 function canEditChildren(role: string): boolean {
-  return isAdminRole(role) || role === "staff" || role === "carer";
+  return isAdminRole(role) || role === "staff";
 }
 
 async function requireAdmin(): Promise<SessionCookie> {
@@ -1734,7 +1735,7 @@ async function assertFamilyAction(me: SessionCookie, action: string): Promise<vo
 }
 
 // KID-104: resolve recipient form fields into the list of child IDs a post is
-// allowed to tag. Admin/owner may use the "center" channel; staff and carers
+// allowed to tag. Admin/owner may use the "center" channel; classroom staff
 // are restricted to their assigned classrooms. Forged or out-of-scope values
 // are dropped rather than silently expanded.
 //
@@ -1762,7 +1763,7 @@ async function resolveRecipientAudience(
 
   let allowedRoomIds: string[] = [];
   if (!isAdmin) {
-    if (me.role === "staff" || me.role === "carer") {
+    if (me.role === "staff") {
       const account = await queryGet("SELECT staff_id FROM account WHERE id = ?", me.accountId);
       if (account?.staff_id) {
         const roomsForStaff = await staffRooms(String(account.staff_id));
@@ -1824,7 +1825,7 @@ async function resolveNewsfeedRecipients(
 // founder removed the per-child picker from the composer. A classroom resolves
 // against the roster at submit time, so a child enrolled after the composer
 // rendered is included automatically. All / general resolves through the same
-// classroom scope at submit time (admin/owner: every child; staff/carer: their
+// classroom scope at submit time (admin/owner: every child; staff: their
 // rooms). Forged or out-of-scope room ids are dropped; a pick that resolves to
 // nothing must not silently become a general request, so `hadPicks` lets the
 // caller refuse it.
@@ -2497,7 +2498,10 @@ export async function addStaffAction(formData: FormData) {
   const instituteId = await firstInstituteId();
   const me = await authAccount();
   const fullName = String(formData.get("fullName") ?? "").trim();
-  const role = String(formData.get("role") ?? "carer");
+  // KID-2566: the Add-Staff form no longer offers "Carer"; the staff-row job
+  // title defaults to the plain "staff" label (the linked ACCOUNT role is
+  // always derived through accountRoleForStaffRole, so it is staff or admin).
+  const role = String(formData.get("role") ?? "staff");
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const passwordInput = String(formData.get("password") ?? "").trim();
   const password = passwordInput || genTempPassword();
@@ -3516,7 +3520,7 @@ export async function createEventAction(formData: FormData) {
   if (instituteId) {
     // KID-2480 (founder rule): owners/admins may post center-wide or to any
     // class; teachers/caregivers may post only to their own classrooms.
-    if (!canTargetWholeCenter(me.role) && me.role !== "staff" && me.role !== "carer") {
+    if (!canTargetWholeCenter(me.role) && me.role !== "staff") {
       redirect("/portal/events");
     }
     const isAdmin = canTargetWholeCenter(me.role);
@@ -3631,7 +3635,7 @@ export async function updateEventAction(formData: FormData) {
   const instituteId = await requireInstitute();
   const eventId = String(formData.get("eventId") ?? "").trim();
   if (!instituteId || !eventId) redirect("/portal/events");
-  if (!canTargetWholeCenter(me.role) && me.role !== "staff" && me.role !== "carer") {
+  if (!canTargetWholeCenter(me.role) && me.role !== "staff") {
     redirect("/portal/events");
   }
   await assertInstituteOwned(me, "event", eventId, "institute_id");
@@ -5307,7 +5311,7 @@ export async function setNewsfeedPhotoTagsAction(formData: FormData) {
   const instituteId = await firstInstituteId();
   const referer = (await headers()).get("referer") || "/portal/newsfeed";
   const back = pathAndQuery(referer);
-  const canTag = me.role === "owner" || me.role === "admin" || me.role === "staff" || me.role === "carer";
+  const canTag = me.role === "owner" || me.role === "admin" || me.role === "staff";
   if (!canTag || !postId || !instituteId) {
     redirect(withQueryParam(back, "tagError", "forbidden"));
   }
