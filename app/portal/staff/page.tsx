@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { requireSession } from "@/lib/require";
 import { staffIdForAccount } from "@/lib/auth";
 import { isAdminRole } from "@/lib/role";
+import { customPageGranted } from "@/lib/roles-store";
 import { listStaff, listRooms,staffRooms } from "@/lib/store";
 import { queryAll } from "@/lib/db";
 import Avatar from "@/components/Avatar";
@@ -55,7 +56,10 @@ export default async function PortalStaffPage(
   ]);
 
   // KID-105 #13: staff can only see their own profile, not the team list.
-  if (!isAdminRole(session.role)) {
+  // KID-2571: a custom role that granted the Staff page sees and manages the
+  // team list like a built-in admin.
+  const manageStaff = isAdminRole(session.role) || (await customPageGranted(session.accountId, "staff"));
+  if (!manageStaff) {
     const myStaffId = await staffIdForAccount(session.accountId);
     if (myStaffId) {
       redirect(`/portal/staff/${myStaffId}`);

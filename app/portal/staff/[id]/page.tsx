@@ -5,6 +5,8 @@ import { notFound, redirect } from "next/navigation";
 import { requireSession } from "@/lib/require";
 import { staffIdForAccount } from "@/lib/auth";
 import { isAdminRole } from "@/lib/role";
+import { assignedRoleIdForStaff, customPageGranted, listRoles } from "@/lib/roles-store";
+import { assignStaffRoleAction } from "@/lib/actions";
 import { listStaff, staffRooms, listStaffSchedules, staffStatusLog, staffActivity, listRooms, getInstitute } from "@/lib/store";
 import { geofenceFromInstitute } from "@/lib/geofence";
 import { queryAll } from "@/lib/db";
@@ -22,11 +24,11 @@ import { tr, fmtDateFor, fmtDateTimeFor, type Dict, type Locale } from "@/lib/i1
 export const dynamic = "force-dynamic";
 
 const ROLE_LABEL_KEY: Record<string, string> = {
-  owner: "roles.owner",
-  admin: "roles.admin",
-  staff: "roles.staff",
+  owner: "rolesMgmt.owner",
+  admin: "rolesMgmt.admin",
+  staff: "rolesMgmt.staff",
   teacher: "staff.roleTeacher",
-  carer: "roles.carer",
+  carer: "rolesMgmt.carer",
   caregiver: "staff.roleCaregiver",
 };
 const STATUS_KIND_KEY: Record<string, string> = {
@@ -53,7 +55,11 @@ export default async function StaffProfilePage({ params, searchParams }: { param
   const photoError = search.error === "photoType" || search.error === "photoSize";
 
   // KID-105 #13: staff can only view their own profile.
-  if (!isAdminRole(session.role)) {
+  // KID-2571: a custom role that granted the Staff page views the team like a
+  // built-in admin.
+  const manageStaff =
+    isAdminRole(session.role) || (await customPageGranted(session.accountId, "staff"));
+  if (!manageStaff) {
     const myStaffId = await staffIdForAccount(session.accountId);
     if (myStaffId && myStaffId !== staffIdParam) {
       redirect(`/portal/staff/${myStaffId}`);
@@ -65,12 +71,15 @@ export default async function StaffProfilePage({ params, searchParams }: { param
 
   const staff = iid ? (await listStaff(iid)).find((s: any) => String(s.id) === staffIdParam) : undefined;
   if (!staff) notFound();
-  const [rooms, schedules, logins, statusLog, activity] = await Promise.all([
+  const [rooms, schedules, logins, statusLog, activity, customRoles, assignedRoleId] = await Promise.all([
     staffRooms(staff.id),
     listStaffSchedules(staff.id),
     queryAll("SELECT email, email_confirmed FROM account WHERE staff_id = ?", staff.id),
     staffStatusLog(staff.id),
     staffActivity(staff.id),
+    // KID-2571: the role-assignment picker is a built-in admin surface.
+    isAdminRole(session.role) && iid ? listRoles(String(iid)) : Promise.resolve([]),
+    isAdminRole(session.role) ? assignedRoleIdForStaff(String(staff.id)) : Promise.resolve(null),
   ]);
   const email = staff.email ?? (logins[0] as any)?.email as string | undefined;
   // KID-171 (D2): `logins` is the account→staff link. No entry means this staff
@@ -86,7 +95,7 @@ export default async function StaffProfilePage({ params, searchParams }: { param
   // An admin's own check-in/out stays fenced.
   const myStaffId = await staffIdForAccount(session.accountId);
   const geofenceOn = iid ? geofenceFromInstitute(await getInstitute(iid)) !== null : false;
-  const adminOverride = isAdminRole(session.role) && (!myStaffId || myStaffId !== staffIdParam);
+  const adminOverride = manageStaff && (!myStaffId || myStaffId !== staffIdParam);
   const requireStaffLocation = geofenceOn && !adminOverride;
 
   const tabs = [
@@ -131,6 +140,31 @@ export default async function StaffProfilePage({ params, searchParams }: { param
           <button className="btn btn-ghost small" type="submit">{tr(dict, "account.uploadPhoto")}</button>
         </MediaUploadForm>
       </div>
+
+      {/* KID-2571: the staff-record role assignment (built-in admins only —
+          assigning roles is privilege management, never grantable through a
+          custom role). A staff record without a linked login has nothing to
+          assign to. */}
+      {isAdminRole(session.role) && (
+        <form action={assignStaffRoleAction} className="card mt-3" style={{ padding: "10px 14px" }}>
+          <input type="hidden" name="staffId" value={String(staff.id)} />
+          <div className="row" style={{ gap: 8, alignItems: "flex-end" }}>
+            <div className="col field" style={{ flex: 1 }}>
+              <label className="label" htmlFor="role-assignment">{tr(dict, "rolesMgmt.assignLabel")}</label>
+              <select id="role-assignment" name="roleId" defaultValue={assignedRoleId ?? ""} className="input">
+                <option value="">{tr(dict, "rolesMgmt.assignNone")}</option>
+                {customRoles.filter((role) => role.is_system === 0).map((role) => (
+                  <option key={role.id} value={role.id}>{role.name}</option>
+                ))}
+              </select>
+            </div>
+            <button className="btn btn-primary small" type="submit">{tr(dict, "rolesMgmt.assignSave")}</button>
+          </div>
+          <p className="small muted" style={{ margin: "6px 0 0" }}>
+            {logins.length === 0 ? tr(dict, "rolesMgmt.assignNoLogin") : tr(dict, "rolesMgmt.assignHint")}
+          </p>
+        </form>
+      )}
 
       <div className="mt-3">
         <ChildProfileTabs tabs={tabs} />
@@ -265,10 +299,10 @@ function profileTab(
                       rows; "carer" stays selectable so legacy rows keep their
                       job title instead of silently relabeling. */}
                   <select className="select" name="role" defaultValue={staff.role ?? "staff"}>
-                    <option value="staff">{tr(dict, "roles.staff")}</option>
-                    <option value="carer">{tr(dict, "roles.carer")}</option>
-                    <option value="admin">{tr(dict, "roles.admin")}</option>
-                    <option value="owner">{tr(dict, "roles.owner")}</option>
+                    <option value="staff">{tr(dict, "rolesMgmt.staff")}</option>
+                    <option value="carer">{tr(dict, "rolesMgmt.carer")}</option>
+                    <option value="admin">{tr(dict, "rolesMgmt.admin")}</option>
+                    <option value="owner">{tr(dict, "rolesMgmt.owner")}</option>
                   </select>
                 </div>
               </div>

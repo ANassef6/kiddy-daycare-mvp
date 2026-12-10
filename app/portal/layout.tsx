@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import PortalSidebar from "@/components/PortalSidebar";
 import PortalAccountMenu from "@/components/PortalAccountMenu";
@@ -6,7 +7,7 @@ import LocaleGuard from "@/components/LocaleGuard";
 import OperatorViewBanner from "@/components/OperatorViewBanner";
 import NotificationBell from "@/components/NotificationBell";
 import NotificationSoundWatcher from "@/components/NotificationSoundWatcher";
-import { requireSessionWithWithdrawalCheck } from "@/lib/require";
+import { requireSessionWithWithdrawalCheck, requirePortalPage } from "@/lib/require";
 import { requireTenantForPage, resolveTenantInstituteId } from "@/lib/tenant";
 import { isInstituteReadOnly } from "@/lib/billing";
 import { ensureSchema } from "@/lib/db";
@@ -18,6 +19,8 @@ import { accountProfile, getAccount, mustChangePasswordFor } from "@/lib/auth";
 import { unreadNotificationCount } from "@/lib/store";
 import { instituteNameForOperatorView } from "@/lib/operator-view";
 import { storageSrcFor } from "@/lib/storage";
+import { effectivePermissionsForAccount } from "@/lib/roles-store";
+import { PORTAL_PATH_HEADER } from "@/middleware";
 
 export const dynamic = "force-dynamic";
 
@@ -39,6 +42,21 @@ export default async function PortalLayout({ children }: { children: React.React
   } catch (err) {
     console.error("ensureSchema failed on the portal layout:", err);
   }
+  // KID-2571: the ONE central dynamic-roles page guard. Middleware (PORTAL_PATH_HEADER)
+  // forwards every /portal pathname here, so a custom-role account is denied
+  // server-side on any route its role did not grant — sidebar page, detail
+  // sub-page or direct URL — with no per-page plumbing. Built-in owner/admin/
+  // staff pass through untouched (their existing gates stay authoritative), a
+  // failed read degrades to pass-through exactly like the other post-session
+  // reads above, and utility pages (messages, notifications, account,
+  // support…) stay open for everyone, as before.
+  try {
+    const portalPath = (await headers()).get(PORTAL_PATH_HEADER);
+    if (portalPath) await requirePortalPage(portalPath);
+  } catch (err) {
+    if (err && typeof err === "object" && "digest" in err && String((err as { digest: string }).digest).startsWith("NEXT_REDIRECT")) throw err;
+    console.error("KID-2571 portal page-guard read failed:", err);
+  }
   // KID-236: the persistent "viewing as platform operator" banner rides every
   // portal page during an operator-view session. requireTenantForPage above
   // has already refused any host other than the session's bound institute.
@@ -47,7 +65,7 @@ export default async function PortalLayout({ children }: { children: React.React
   // KID-474: the bell's unread badge counts the durable notification rows
   // (message recipients get a row from the send path; reads bridge back via
   // markRead/markThreadRead).
-  const [{ locale, dict }, profile, branding, operatorViewName, staffUnread, tempPasswordFlagged] = await Promise.all([
+  const [{ locale, dict }, profile, branding, operatorViewName, staffUnread, tempPasswordFlagged, pagePerms] = await Promise.all([
     i18nForAccount(session.accountId),
     accountProfile(session.accountId),
     getBranding().catch(() => ({ logoUrl: null as string | null, name: "Kiddy" })),
@@ -70,6 +88,13 @@ export default async function PortalLayout({ children }: { children: React.React
         console.error("KID-495 portal must_change_password read failed:", err);
         return false;
       }),
+    // KID-2571: the granted page set drives the sidebar for a custom-role
+    // account. The cache() resolver already ran in the page guard above, so
+    // this is a same-request re-read, not a second query.
+    effectivePermissionsForAccount(session.accountId).catch((err) => {
+      console.error("KID-2571 sidebar permission read failed:", err);
+      return { builtInRole: session.role, custom: null, customRoleName: null };
+    }),
   ]);
   // KID-2439: a temporary password is a hard gate — no app page renders until
   // the account replaces it (the flag clears in updateAccountPassword).
@@ -89,7 +114,14 @@ export default async function PortalLayout({ children }: { children: React.React
   const brandName: string = branding.name;
   return (
     <div className="shell">
-      <PortalSidebar brandName={brandName} logoUrl={logoUrl} locale={locale} dict={dict} role={session.role} />
+      <PortalSidebar
+        brandName={brandName}
+        logoUrl={logoUrl}
+        locale={locale}
+        dict={dict}
+        role={session.role}
+        customPages={pagePerms.custom ? Array.from(pagePerms.custom) : null}
+      />
       <LocaleGuard locale={locale} />
       <main className="shell-main">
         {/* KID-52 #12: messages, notifications and account settings live in the

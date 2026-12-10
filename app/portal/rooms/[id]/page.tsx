@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { requireSession } from "@/lib/require";
 import { staffIdForAccount } from "@/lib/auth";
 import { isAdminRole } from "@/lib/role";
+import { customPageGranted } from "@/lib/roles-store";
 import { getRoom, roomChildren, staffRooms } from "@/lib/store";
 import { firstInstituteId } from "@/lib/helpers";
 import { updateRoomAction, uploadRoomPhotoAction, removeRoomPhotoAction } from "@/lib/actions";
@@ -34,15 +35,18 @@ export default async function PortalRoomDetailPage({
   if (!requestIid || String(room.institute_id ?? "") !== requestIid) notFound();
 
   // KID-105 #16: staff can only open rooms they are assigned to.
-  if (!isAdminRole(session.role)) {
+  // KID-2571: a custom role that granted the Rooms page manages rooms like a
+  // built-in admin — any room in the center, edit affordances included.
+  const manageRooms = isAdminRole(session.role) || (await customPageGranted(session.accountId, "rooms"));
+  if (!manageRooms) {
     const myStaffId = await staffIdForAccount(session.accountId);
     const assigned = myStaffId ? await staffRooms(myStaffId) : [];
-    const allowed = new Set(assigned.map((r) => String(r.id)));
+    const allowed = new Set(assigned.map((r: any) => String(r.id)));
     if (!allowed.has(String(room.id))) notFound();
   }
 
   const children = await roomChildren(room.id);
-  const canEdit = isAdminRole(session.role);
+  const canEdit = manageRooms;
   const photoSrc = await storageSrcFor(room.photo_url);
   const photoError = (await searchParams)?.error;
 

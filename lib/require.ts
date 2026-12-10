@@ -7,6 +7,8 @@ import {
   FAMILY_DENIED_PATHS,
   isPathAllowedForPickup,
 } from "@/lib/contact-relationship";
+import { customRoleAllowsPathname, type PageKey } from "@/lib/permissions";
+import { customPageGranted, effectivePermissionsForAccount } from "@/lib/roles-store";
 
 // Next 15: headers() is async, so the session guard is async too — every
 // caller awaits it.
@@ -67,4 +69,46 @@ export async function requireSessionWithWithdrawalCheck() {
     }
   }
   return session;
+}
+
+// KID-2571: the central page-level permission check for /portal surfaces.
+//
+// - A custom-role account (account.role_id set) may open exactly the granted
+//   catalog pages — sidebar and direct URL stay in sync; everything else is
+//   denied with a redirect to the dashboard.
+// - Built-in owner/admin/staff accounts pass straight through: their
+//   pre-KID-2571 gates (the admin-only page redirects, the owner-only
+//   account-billing/enhancements re-checks) remain the authoritative layer,
+//   so existing accounts behave byte-for-byte as before.
+// - Utility pages (messages, notifications, account, support, incidents,
+//   reports, inquiries) stay open to every staff-side session, exactly as
+//   before.
+//
+// Every portal page calls this once with its own pathname, even the pages
+// that need no built-in gate — that is what gives custom roles a server-side
+// denial on direct URL access, not just a hidden sidebar link.
+export async function requirePortalPage(pathname: string) {
+  const session = await requireSession();
+  if (session.role === "owner") return session;
+  const effective = await effectivePermissionsForAccount(session.accountId);
+  if (effective.custom && !customRoleAllowsPathname(effective.custom, pathname)) {
+    // The denial landing page is the dashboard (every role keeps it — the
+    // store forces the key onto every role row). If a legacy or forged row
+    // lost it anyway, fall back to /login instead of redirect-looping.
+    if (pathname === "/portal/dashboard") redirect("/login?error=role-denied");
+    redirect("/portal/dashboard");
+  }
+  return session;
+}
+
+// KID-2571: the action-level twin of requirePortalPage. A built-in admin (or
+// owner) passes; a custom-role account passes only when its role granted the
+// given page; built-in staff and everyone else is refused. Used by the
+// admin-surface writes the matrix covers (rooms, staff, schedules, working
+// hours) so a granted page is actually usable, not just visible.
+export async function requirePageCapability(pageKey: PageKey): Promise<void> {
+  const session = await requireSession();
+  if (session.role === "owner" || session.role === "admin") return;
+  const granted = await customPageGranted(session.accountId, pageKey);
+  if (!granted) redirect("/portal/dashboard");
 }
