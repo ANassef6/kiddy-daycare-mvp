@@ -19,6 +19,7 @@ import {
   createClosingDay,
   closingDayGateForChild,
   closingDayGateForDaycare,
+  closingBannerFor,
   listClosingDays,
   notifyClosingDay,
   deleteClosingDay,
@@ -153,6 +154,42 @@ describe("store closing-day gate (every check-in path uses this one helper)", ()
     expect((await closingDayGateForChild(iid, null, MONDAY_NOON)).closed).toBe(true);
     await deleteClosingDay(iid, String(row.id));
     expect((await closingDayGateForChild(iid, null, MONDAY_NOON)).closed).toBe(false);
+  });
+});
+
+describe("closingBannerFor (shared home-surface banner data)", () => {
+  it("shows a daycare-scope closing to every viewer and only on the covered day", async () => {
+    await createClosingDay({
+      instituteId: iid,
+      scope: "daycare",
+      startDate: "2026-01-05",
+      endDate: "2026-01-05",
+      title: "Holiday",
+    });
+    const on = await closingBannerFor(iid, [roomA, roomB], MONDAY_NOON);
+    expect(on.closings).toHaveLength(1);
+    expect(on.closings[0].scope).toBe("daycare");
+    expect(on.instituteName).toBeTruthy();
+    expect(on.today).toBe("2026-01-05");
+    const nextDay = await closingBannerFor(iid, [roomA], new Date(2026, 0, 6, 12));
+    expect(nextDay.closings).toHaveLength(0);
+  });
+
+  it("shows a classroom closing only to viewers with a child in that room", async () => {
+    await createClosingDay({
+      instituteId: iid,
+      scope: "classroom",
+      roomId: roomA,
+      startDate: "2026-01-05",
+      endDate: "2026-01-06",
+    });
+    const inRoom = await closingBannerFor(iid, [roomA], MONDAY_NOON);
+    expect(inRoom.closings).toHaveLength(1);
+    expect(inRoom.closings[0].roomName).toBeTruthy();
+    const otherRoom = await closingBannerFor(iid, [roomB], MONDAY_NOON);
+    expect(otherRoom.closings).toHaveLength(0);
+    const noRoom = await closingBannerFor(iid, [null], MONDAY_NOON);
+    expect(noRoom.closings).toHaveLength(0);
   });
 });
 

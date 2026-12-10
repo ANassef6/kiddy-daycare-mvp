@@ -19,9 +19,11 @@ import {
   parentCheckInOutAllowed,
   listMedia,
   getInstitute,
+  closingBannerFor,
 } from "@/lib/store";
 import { geofenceFromInstitute } from "@/lib/geofence";
 import { CheckInButton } from "@/components/CheckInButton";
+import ClosingDayBanner from "@/components/ClosingDayBanner";
 import Avatar from "@/components/Avatar";
 import NewsfeedLikers from "@/components/NewsfeedLikers";
 import ContactBadges from "@/components/ContactBadges";
@@ -82,6 +84,12 @@ export default async function ChildDetailPage(
   // with the room colour dot as the fallback.
   const roomPhotoSrc = await storageSrcFor(child.room_photo_url);
   await recordToolUsage({ instituteId: String(child.institute_id ?? "") || null, accountId: session.accountId, toolKey: "children", source: "child", metadata: null });
+  // KID-2568: the check-in screen shows today's closure banner for the child's
+  // scope — daycare-wide closings always, classroom closings for this child's room.
+  const closingBanner = await closingBannerFor(
+    String(child.institute_id ?? ""),
+    [child.room_id]
+  );
 
   // KID-112: the family link decides what a parent-role account may read here.
   // KID-1329: pickup links render a dedicated minimal branch — the spec allows
@@ -100,6 +108,8 @@ export default async function ChildDetailPage(
     return (
       <div>
         <Link className="small muted" href="/child">← {t("child.backToChildren")}</Link>
+
+        <ClosingDayBanner data={closingBanner} dict={dict} />
 
         <div className="card mt-3">
           <div className="status-card">
@@ -198,6 +208,8 @@ export default async function ChildDetailPage(
   return (
     <div>
       <Link className="small muted" href="/child">← {t("child.backToChildren")}</Link>
+
+      <ClosingDayBanner data={closingBanner} dict={dict} />
 
       <div className="card mt-3" id="attendance">
         <div className="status-card">

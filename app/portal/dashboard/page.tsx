@@ -12,7 +12,6 @@ import {
   runAutoCheckoutSweep,
   centerToday,
   listStaffSchedulesForDate,
-  listClosingDays,
 } from "@/lib/store";
 import { i18nForAccount } from "@/lib/i18n-session";
 import { isAdminRole } from "@/lib/role";
@@ -20,7 +19,8 @@ import { fmtDateFor, fmtTimeFor, tr } from "@/lib/i18n";
 import { recordToolUsage } from "@/lib/tool-usage";
 // KID-2568: the home-surface closure banner reads the same closing-day
 // registry the check-in gate enforces.
-import { closingCoversDate, closingDatesLabel, type ClosingDayLike } from "@/lib/closing-days";
+import ClosingDayBanner from "@/components/ClosingDayBanner";
+import { closingBannerFor } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
@@ -58,47 +58,14 @@ export default async function PortalDashboard() {
   const today = await centerToday(instituteId);
   const staffToday = await listStaffSchedulesForDate(instituteId, today);
 
-  // KID-2568: the closure banner for the affected scope — a daycare-wide
-  // closing affects everyone; a classroom closing affects the viewer when a
-  // visible child (their own, or one in an assigned classroom) sits in that
-  // room. Children already carry room_id from listChildren.
-  const allClosings = (await listClosingDays(instituteId)) as unknown as Record<string, unknown>[];
-  const daycareName = String((await queryGet("SELECT name FROM institute WHERE id = ?", instituteId))?.name ?? "");
-  const todayClosings = allClosings
-    .map((c) => ({
-      scope: String(c.scope ?? ""),
-      roomId: c.room_id ? String(c.room_id) : null,
-      roomName: c.room_name ? String(c.room_name) : null,
-      startDate: String(c.start_date ?? ""),
-      endDate: String(c.end_date ?? ""),
-      title: c.title ? String(c.title) : null,
-    }))
-    .filter((c) => closingCoversDate(c as ClosingDayLike, today));
-  const viewerRoomIds = new Set(children.map((c: any) => String(c.room_id ?? "")));
-  const bannerClosings = todayClosings.filter(
-    (c) =>
-      c.scope === "daycare" ||
-      (c.scope === "classroom" && viewerRoomIds.has(String(c.roomId ?? "")))
+  const closingBanner = await closingBannerFor(
+    String(instituteId),
+    children.map((c: any) => c.room_id)
   );
-
   return (
     <div>
       <h1 className="title">{tr(dict, "dashboard.title")}</h1>
-      {bannerClosings.length > 0 && (
-        <div role="status" className="card" style={{ padding: "10px 12px", marginBottom: 16, borderLeft: "4px solid #b45309" }} dir="auto">
-          {bannerClosings.map((c, i) => {
-            const name =
-              c.scope === "classroom"
-                ? tr(dict, "feed.closingClassName", { room: c.roomName ?? "" })
-                : daycareName;
-            return (
-              <p key={i} className="small" style={{ margin: 0, fontWeight: 600 }}>
-                <bdi>{tr(dict, "feed.closingBody", { name, dates: closingDatesLabel(c.startDate, c.endDate) })}</bdi>
-              </p>
-            );
-          })}
-        </div>
-      )}
+      <ClosingDayBanner data={closingBanner} dict={dict} />
       <div className="grid mb-4">
         <Link href="/portal/children" className="card" style={{ textDecoration: "none", color: "inherit" }}><div style={{ fontSize: 28, fontWeight: 800 }}>{children.length}</div><div className="muted">{tr(dict, "dashboard.children")}</div></Link>
         <Link href="/portal/attendance" className="card" style={{ textDecoration: "none", color: "inherit" }}><div style={{ fontSize: 28, fontWeight: 800 }}>{checkedIn.length}</div><div className="muted">{tr(dict, "dashboard.checkedInNow")}</div></Link>

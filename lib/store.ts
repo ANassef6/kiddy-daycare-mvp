@@ -28,7 +28,7 @@ import {
 } from "./working-hours";
 import { localDayBoundsUtc, normalizeTimeZone, zonedDateKey } from "./timezone";
 import { isIsoDate, shiftIsoDate } from "./report-dates";
-import { closingDatesLabel, closingGateFor, type ClosingGate } from "./closing-days";
+import { closingCoversDate, closingDatesLabel, closingGateFor, type ClosingGate } from "./closing-days";
 import { weekdayOf } from "./staff-schedule";
 import { feedCopyFor, type FeedCopy } from "./i18n";
 import { syncChatwootContactForAccount } from "./chatwoot-contacts";
@@ -1699,6 +1699,50 @@ export async function closingDayGateForChild(
     daycareName: String(inst?.name ?? "") || null,
     roomName: gate.roomId ? String((await getRoom(gate.roomId))?.name ?? "") || null : null,
   };
+}
+
+// KID-2568: data for the shared home-surface closure banner — today's closings
+// visible to a viewer whose visible rooms are `roomIds` (an empty/missing room
+// never matches a classroom closing), plus the center name for daycare scope.
+// Pages await this helper; the banner component itself stays synchronous so
+// static render (kid1329) never suspends.
+export async function closingBannerFor(
+  instituteId: string,
+  roomIds: (string | null | undefined)[],
+  now = new Date()
+): Promise<{
+  instituteName: string;
+  today: string;
+  closings: { scope: string; roomName: string | null; startDate: string; endDate: string }[];
+}> {
+  if (!instituteId) return { instituteName: "", today: "", closings: [] };
+  const inst = await getInstitute(instituteId);
+  await absorbLegacyClosingDays(instituteId, inst);
+  const rows = await queryAll(
+    `SELECT cd.scope, cd.start_date, cd.end_date, cd.room_id, r.name AS room_name
+     FROM closing_day cd
+     LEFT JOIN room r ON r.id = cd.room_id
+     WHERE cd.institute_id = ?`,
+    instituteId
+  );
+  const today = zonedDateKey(now, normalizeTimeZone(inst?.timezone));
+  const viewerRooms = new Set(roomIds.map((r) => (r == null ? "" : String(r))));
+  const closings = rows
+    .map((r) => ({
+      scope: String(r.scope),
+      roomId: r.room_id ? String(r.room_id) : null,
+      roomName: r.room_name ? String(r.room_name) : null,
+      startDate: String(r.start_date),
+      endDate: String(r.end_date),
+    }))
+    .filter(
+      (c) =>
+        closingCoversDate({ scope: c.scope, startDate: c.startDate, endDate: c.endDate }, today) &&
+        (c.scope === "daycare" ||
+          (c.scope === "classroom" && c.roomId != null && viewerRooms.has(c.roomId)))
+    )
+    .map(({ scope, roomName, startDate, endDate }) => ({ scope, roomName, startDate, endDate }));
+  return { instituteName: String(inst?.name ?? ""), today, closings };
 }
 
 // The staff check-in variant: only a daycare-wide closure blocks staff
