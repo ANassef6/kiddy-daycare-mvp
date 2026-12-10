@@ -7,14 +7,18 @@ import { tr, type Dict, type Locale } from "@/lib/i18n";
 import { isAdminRole } from "@/lib/role";
 
 export type NavItem = { label: string; href: string };
-export type NavGroup = { label: string; href: string; items: NavItem[] };
+// KID-2568: a group can carry one section caption above its items (the
+// Settings group's "Center" submenu heading).
+export type NavGroup = { label: string; href: string; items: NavItem[]; sectionLabel?: string };
 
 // Confirmed menu tree (founder, 2026-09-13): five top-level menus. Every
 // sub-item maps to a real route — nothing here may be a dead link. Labels come
 // from the active locale dictionary (KID-57).
-// KID-179: the sidebar Settings (gear) group is gone. Account settings
-// (/portal/account) and center settings (/portal/settings) live in the
-// top-right user menu (app/portal/layout.tsx).
+// KID-179: the sidebar Settings (gear) group was gone — account settings
+// (/portal/account) live in the top-right user menu (app/portal/layout.tsx).
+// KID-2568: center settings return to the sidebar as a sixth, admin-only
+// "Settings" group after Tools, with the Center submenu (General / Opening /
+// Closings). The old top-right Center settings entry point is removed.
 // KID-478 item 8: Supplies and Rooms left the Tools group and sit inside the
 // Children group for admin roles (child-linked center operations); the
 // admin-only gating is unchanged.
@@ -119,6 +123,21 @@ export function portalNav(dict: Dict, role?: string): NavGroup[] {
       href: "/portal/report-center",
       items: tools,
     });
+    // KID-2568: the sixth group — center settings, owner + admin only (the
+    // same isAdminRole gate as Tools), placed after Tools. Every sub-item
+    // maps to a real route: General (the existing center profile/details
+    // page), Opening (the working-hours editor page), Closings (the new
+    // closing-days registry).
+    groups.push({
+      label: t("nav.settings"),
+      href: "/portal/settings",
+      sectionLabel: t("nav.center"),
+      items: [
+        { label: t("nav.settingsGeneral"), href: "/portal/settings" },
+        { label: t("nav.settingsOpening"), href: "/portal/settings/opening" },
+        { label: t("nav.settingsClosings"), href: "/portal/settings/closings" },
+      ],
+    });
   }
 
   return groups;
@@ -185,6 +204,11 @@ function PortalSidebarNav({ groups, dict }: { groups: NavGroup[]; dict: Dict }) 
               </div>
               {expanded && (
                 <div className="portal-nav-sub">
+                  {group.sectionLabel && (
+                    <div className="portal-nav-section" style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.04em", textTransform: "uppercase", color: "var(--color-muted)", padding: "6px 12px 2px" }}>
+                      {group.sectionLabel}
+                    </div>
+                  )}
                   {group.items.map((item) => (
                     <Link
                       key={`${item.href}-${item.label}`}

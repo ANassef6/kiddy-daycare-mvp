@@ -228,6 +228,25 @@ export function sqliteSchema(db: any): void {
   );
   CREATE INDEX IF NOT EXISTS idx_bus_event_child ON bus_event (child_id, recorded_at DESC);
 
+  -- KID-2568: planned closing-day registry (mirror of
+  -- supabase/migrations/0067_kid2568_closing_days.sql). daycare- or
+  -- classroom-scoped single dates / inclusive date ranges; the legacy
+  -- institute.closing_days seed column is absorbed into these rows in code.
+  CREATE TABLE IF NOT EXISTS closing_day (
+    id TEXT PRIMARY KEY,
+    institute_id TEXT NOT NULL REFERENCES institute(id) ON DELETE CASCADE,
+    scope TEXT NOT NULL DEFAULT 'daycare',
+    room_id TEXT REFERENCES room(id) ON DELETE CASCADE,
+    start_date TEXT NOT NULL,
+    end_date TEXT NOT NULL,
+    title TEXT,
+    note TEXT,
+    created_by TEXT REFERENCES account(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_closing_day_institute ON closing_day (institute_id);
+  CREATE INDEX IF NOT EXISTS idx_closing_day_room ON closing_day (room_id);
+
   CREATE TABLE IF NOT EXISTS child_status (
     id TEXT PRIMARY KEY,
     child_id TEXT NOT NULL REFERENCES child(id) ON DELETE CASCADE,

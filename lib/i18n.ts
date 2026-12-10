@@ -119,6 +119,12 @@ export const en = {
     enhancements: "Enhancements requests",
     supplies: "Supplies",
     settings: "Settings",
+    // KID-2568: the sidebar Settings group (owner + admin only) after Tools,
+    // with the Center submenu (General / Opening / Closings).
+    center: "Center",
+    settingsGeneral: "General",
+    settingsOpening: "Opening",
+    settingsClosings: "Closings",
     centerDetails: "Center details",
     rooms: "Rooms",
     signOut: "Sign out",
@@ -661,6 +667,32 @@ export const en = {
       "Center details (name, contact, address) and the white-label branding. Rooms are managed on the",
     subtitleTail: " page.",
     roomsPage: "Rooms",
+    // KID-2568: the Closings page (Center > Closings) — the planned
+    // closing-day registry and its create/edit/cancel form.
+    closingDaysTitle: "Closing days",
+    closingDaysHint:
+      "Planned days the daycare or one classroom is closed. Check-in is blocked for the affected children on those days, and parents and staff are notified.",
+    closingDaysNone: "No closing days registered.",
+    closingScope: "Scope",
+    closingScopeDaycare: "Whole daycare",
+    closingScopeClassroom: "One classroom",
+    closingRoom: "Classroom",
+    closingRoomAny: "Applies when the scope is a classroom",
+    closingStartDate: "From",
+    closingEndDate: "To",
+    closingDateHint: "One day = same start and end date. The range is inclusive.",
+    closingTitleLabel: "Title",
+    closingNoteLabel: "Note",
+    closingCreate: "Add closing day",
+    closingUpdate: "Save changes",
+    closingEdit: "Edit",
+    closingCancel: "Cancel closing",
+    closingSaved: "Closing day saved.",
+    closingCancelled: "Closing day cancelled.",
+    closingErrorDates:
+      "Enter a valid date range — the end date cannot be before the start date.",
+    closingErrorRoom: "Pick a classroom for a classroom closing.",
+    closingErrorNotFound: "That closing day no longer exists.",
     centerDetails: "Center details",
     centerName: "Center name",
     // KID-2486: the center name is read-only here — the platform sets it.
@@ -1763,6 +1795,15 @@ export const en = {
     // reuse this pair at view time (store.notificationViewCopy).
     contractDraftReadyTitle: "Contract drafts ready: {name}",
     contractDraftReadyBody: "New Arabic + English daycare contract drafts ({plan} plan) await your review.",
+    // KID-2568: closing-day notices to all parents + all staff. The payload
+    // stays locale-independent (scope name + ISO dates); this pair renders
+    // them at view time (store.notificationViewCopy).
+    closingCreatedTitle: "Closing: {name}",
+    closingUpdatedTitle: "Closing updated: {name}",
+    closingCancelledTitle: "Closing cancelled: {name}",
+    closingClassName: "Class {room}",
+    closingBody: "{name} is closed on {dates}.",
+    closingNoteMeta: "Note: {note}",
   },
   // KID-221: the staff newsfeed composer (Home group) — it had no localized
   // keys and spoke English inside the translated shell.
@@ -2630,6 +2671,10 @@ export const en = {
     closedDayNoCheckIn: "{day} is a closed day — no check-ins are allowed today.",
     beforeOpenCheckIn: "The center hasn't opened yet — opening time is {time}. Check-ins start at {time}.",
     closedDayNoPickup: "{day} is a closed day — times cannot be registered on a day the center is closed.",
+    // KID-2568: the closing-day registry gate (web child/staff actions,
+    // mobile route, bus arrival side effect, dashboard banner).
+    closingClassScope: "Class {room}",
+    centerClosedNoCheckIn: "{name} is closed on {dates} — check-in is not available.",
     beforeOpenPickup: "The center hasn't opened yet — opening time is {time}. Times can be registered from {time}.",
     afterClosePickup: "The center is closed after {time} — times can only be registered until {time}.",
     pickupInvalidTime: "The pickup time could not be read — send it as an ISO date-time (e.g. 2026-11-11T15:30) and try again.",
@@ -2807,6 +2852,10 @@ export const ar = {
     enhancements: "طلبات التحسينات",
     supplies: "المستلزمات",
     settings: "الإعدادات",
+    center: "المركز",
+    settingsGeneral: "عام",
+    settingsOpening: "أوقات العمل",
+    settingsClosings: "أيام الإغلاق",
     centerDetails: "بيانات المركز",
     rooms: "الفصول",
     signOut: "تسجيل الخروج",
@@ -3317,6 +3366,29 @@ export const ar = {
       "بيانات المركز (الاسم، جهة الاتصال، العنوان) والعلامة التجارية البيضاء. الفصول تُدار من صفحة",
     subtitleTail: ".",
     roomsPage: "الفصول",
+    closingDaysTitle: "أيام الإغلاق",
+    closingDaysHint:
+      "الأيام المخطط إغلاق الحضانة بالكامل أو فصل بعينه فيها. يُحجب تسجيل الحضور للأطفال المتأثرين في تلك الأيام، ويُبلَّغ أولياء الأمور والموظفون.",
+    closingDaysNone: "لا توجد أيام إغلاق مسجلة.",
+    closingScope: "النطاق",
+    closingScopeDaycare: "الحضانة بالكامل",
+    closingScopeClassroom: "فصل بعينه",
+    closingRoom: "الفصل",
+    closingRoomAny: "يُطبق عندما يكون النطاق فصلًا",
+    closingStartDate: "من",
+    closingEndDate: "إلى",
+    closingDateHint: "يوم واحد = نفس تاريخ البداية والنهاية. النطاق شامل الطرفين.",
+    closingTitleLabel: "العنوان",
+    closingNoteLabel: "ملاحظة",
+    closingCreate: "إضافة يوم إغلاق",
+    closingUpdate: "حفظ التعديلات",
+    closingEdit: "تعديل",
+    closingCancel: "إلغاء الإغلاق",
+    closingSaved: "تم حفظ يوم الإغلاق.",
+    closingCancelled: "تم إلغاء يوم الإغلاق.",
+    closingErrorDates: "أدخل نطاق تواريخ صحيحًا — لا يمكن أن تكون نهاية النطاق قبل بدايته.",
+    closingErrorRoom: "اختر فصلًا لإغلاق خاص بفصل.",
+    closingErrorNotFound: "يوم الإغلاق هذا لم يعد موجودًا.",
     centerDetails: "بيانات المركز",
     centerName: "اسم المركز",
     // KID-2486: اسم المركز للقراءة فقط هنا — تضبطه المنصة.
@@ -4312,6 +4384,12 @@ export const ar = {
     // قائمة المنصة والبطاقة داخل التطبيق والإشعار الفوري وقت العرض.
     contractDraftReadyTitle: "مسودات العقد جاهزة: {name}",
     contractDraftReadyBody: "مسودات عقد حضانة جديدة بالعربية والإنجليزية (خطة {plan}) بانتظار مراجعتك.",
+    closingCreatedTitle: "إغلاق: {name}",
+    closingUpdatedTitle: "تحديث إغلاق: {name}",
+    closingCancelledTitle: "إلغاء الإغلاق: {name}",
+    closingClassName: "فصل {room}",
+    closingBody: "{name} مغلق في {dates}.",
+    closingNoteMeta: "ملاحظة: {note}",
   },
   // KID-221: محرّر الأخبار الخاص بالفريق (قائمة الرئيسية) — لم تكن له مفاتيح
   // مترجمة وكان يتحدث بالإنجليزية داخل الهيكل المترجم.
@@ -5222,6 +5300,8 @@ export const ar = {
     closedDayNoCheckIn: "{day} يوم عطلة — لا يُسمح بتسجيل الحضور اليوم.",
     beforeOpenCheckIn: "لم تفتح الحضانة بعد — وقت الافتتاح {time}. يبدأ تسجيل الحضور الساعة {time}.",
     closedDayNoPickup: "{day} يوم عطلة — لا يمكن تسجيل الأوقات في يوم تكون فيه الحضانة مغلقة.",
+    closingClassScope: "فصل {room}",
+    centerClosedNoCheckIn: "{name} مغلق في {dates} — لا يمكن تسجيل الحضور.",
     beforeOpenPickup: "لم تفتح الحضانة بعد — وقت الافتتاح {time}. يمكن تسجيل الأوقات ابتداءً من {time}.",
     afterClosePickup: "الحضانة مغلقة بعد {time} — يمكن تسجيل الأوقات حتى {time} فقط.",
     pickupInvalidTime: "تعذّر قراءة وقت الانصراف — أرسله بصيغة ISO للتاريخ والوقت (مثل 2026-11-11T15:30) وحاول مرة أخرى.",
@@ -5481,6 +5561,13 @@ export type FeedCopy = {
   // KID-746: platform-operator drafts-ready notification copy.
   contractDraftReadyTitle: (name: string) => string;
   contractDraftReadyBody: (plan: string) => string;
+  // KID-2568: closing-day notices (all parents + all staff fan-out).
+  closingCreatedTitle: (name: string) => string;
+  closingUpdatedTitle: (name: string) => string;
+  closingCancelledTitle: (name: string) => string;
+  closingClassName: (room: string) => string;
+  closingBody: (name: string, dates: string) => string;
+  closingNoteMeta: (note: string) => string;
   // status label resolvers for the raw DB enums that surface in the feed.
   supplyStatusLabel: (status: string) => string;
   billingStatusLabel: (status: string) => string;
@@ -5542,6 +5629,12 @@ export function feedCopyFor(locale: Locale, timeZone: string = DEFAULT_CENTER_TI
     invoiceCreatedTitle: (child, description) => t("feed.invoiceCreatedTitle", { child, description }),
     contractDraftReadyTitle: (name) => t("feed.contractDraftReadyTitle", { name }),
     contractDraftReadyBody: (plan) => t("feed.contractDraftReadyBody", { plan }),
+    closingCreatedTitle: (name) => t("feed.closingCreatedTitle", { name }),
+    closingUpdatedTitle: (name) => t("feed.closingUpdatedTitle", { name }),
+    closingCancelledTitle: (name) => t("feed.closingCancelledTitle", { name }),
+    closingClassName: (room) => t("feed.closingClassName", { room }),
+    closingBody: (name, dates) => t("feed.closingBody", { name, dates }),
+    closingNoteMeta: (note) => t("feed.closingNoteMeta", { note }),
     supplyStatusLabel: (status) =>
       status === "fulfilled"
         ? t("supplies.fulfilled")

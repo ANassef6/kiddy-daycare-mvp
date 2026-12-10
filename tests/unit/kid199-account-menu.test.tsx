@@ -38,16 +38,16 @@ describe("PortalAccountMenu", () => {
     expect(html()).toContain("portal-account-menu");
   });
 
-  it("keeps every original entry and gates Center settings to admins", () => {
+  it("keeps the account entries and drops the Center settings entry (KID-2568)", () => {
     const items = accountMenuItems("admin");
-    expect(items.map((i) => i.href)).toEqual(["/portal/account", "/portal/settings", "/portal/support"]);
-    const adminOnly = accountMenuItems("parent").filter((i) => i.adminOnly);
-    expect(adminOnly.map((i) => i.href)).toEqual(["/portal/settings"]);
+    expect(items.map((i) => i.href)).toEqual(["/portal/account", "/portal/support"]);
+    const adminOnly = accountMenuItems("admin").filter((i) => i.adminOnly);
+    expect(adminOnly.map((i) => i.href)).toEqual([]);
   });
 
-  it("never shows Center settings for non-admins in markup", () => {
+  it("never shows a Center settings entry in markup (moved to the sidebar, KID-2568)", () => {
     const markup = renderToStaticMarkup(
-      <PortalAccountMenu {...base} role="parent" displayName="Sara Parent" />
+      <PortalAccountMenu {...base} role="admin" displayName="Nassef Admin" />
     );
     expect(markup).not.toContain('href="/portal/settings"');
     expect(markup).toContain('href="/portal/account"');

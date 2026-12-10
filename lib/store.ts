@@ -28,6 +28,7 @@ import {
 } from "./working-hours";
 import { localDayBoundsUtc, normalizeTimeZone, zonedDateKey } from "./timezone";
 import { isIsoDate, shiftIsoDate } from "./report-dates";
+import { closingDatesLabel, closingGateFor, type ClosingGate } from "./closing-days";
 import { weekdayOf } from "./staff-schedule";
 import { feedCopyFor, type FeedCopy } from "./i18n";
 import { syncChatwootContactForAccount } from "./chatwoot-contacts";
@@ -86,10 +87,21 @@ export async function seedInstitute(data: {
     data.font ?? "Inter",
     data.logoUrl ?? null,
     JSON.stringify(data.openingHours ?? {}),
-    JSON.stringify(data.closingDays ?? []),
+    // KID-2568: the legacy flat array column stays empty; the seed's closing
+    // days land as real closing_day rows (daycare scope, single dates).
+    JSON.stringify([]),
     subdomain,
     normalizeTimeZone(data.timeZone)
   );
+  for (const day of [...new Set((data.closingDays ?? []).map(String).filter((d) => isIsoDate(d)))]) {
+    await queryRun(
+      "INSERT INTO closing_day (id, institute_id, scope, room_id, start_date, end_date) VALUES (?, ?, 'daycare', NULL, ?, ?)",
+      uid(),
+      id,
+      day,
+      day
+    );
+  }
   return (await getInstitute(id))!;
 }
 
@@ -1546,6 +1558,232 @@ export async function parentCheckInOutAllowed(instituteId: string): Promise<bool
   return Number.isFinite(n) ? n !== 0 : true;
 }
 
+// ---------- Closing days (KID-2568) ----------
+// KID-2568: one-time absorption of the legacy `institute.closing_days` seed
+// format (a flat JSON array of dates) into real closing_day rows. Runs on the
+// first registry read that finds the column non-empty; afterwards the column
+// is cleared and no code reads it again.
+async function absorbLegacyClosingDays(instituteId: string, inst: Row | undefined): Promise<void> {
+  const raw = inst?.closing_days;
+  if (!raw) return;
+  let dates: string[] = [];
+  try {
+    const parsed = JSON.parse(String(raw));
+    if (Array.isArray(parsed)) {
+      dates = [...new Set(parsed.map((d) => String(d)).filter((d) => isIsoDate(d)))];
+    }
+  } catch {
+    return;
+  }
+  if (dates.length === 0) return;
+  for (const day of dates) {
+    await queryRun(
+      "INSERT INTO closing_day (id, institute_id, scope, room_id, start_date, end_date) VALUES (?, ?, 'daycare', NULL, ?, ?)",
+      uid(),
+      instituteId,
+      day,
+      day
+    );
+  }
+  await updateInstitute(instituteId, { closing_days: "[]" });
+}
+
+export async function listClosingDays(instituteId: string): Promise<Row[]> {
+  await absorbLegacyClosingDays(instituteId, await getInstitute(instituteId));
+  return queryAll(
+    `SELECT cd.*, r.name AS room_name
+     FROM closing_day cd
+     LEFT JOIN room r ON r.id = cd.room_id
+     WHERE cd.institute_id = ?
+     ORDER BY cd.start_date, cd.end_date, cd.created_at`,
+    instituteId
+  );
+}
+
+export async function getClosingDay(instituteId: string, id: string): Promise<Row | undefined> {
+  return queryGet(
+    "SELECT cd.*, r.name AS room_name FROM closing_day cd LEFT JOIN room r ON r.id = cd.room_id WHERE cd.institute_id = ? AND cd.id = ?",
+    instituteId,
+    id
+  );
+}
+
+export async function createClosingDay(data: {
+  instituteId: string;
+  scope: "daycare" | "classroom";
+  roomId?: string | null;
+  startDate: string;
+  endDate: string;
+  title?: string | null;
+  note?: string | null;
+  createdBy?: string | null;
+}): Promise<Row> {
+  const id = uid();
+  await queryRun(
+    `INSERT INTO closing_day (id, institute_id, scope, room_id, start_date, end_date, title, note, created_by)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    id,
+    data.instituteId,
+    data.scope,
+    data.scope === "classroom" ? data.roomId ?? null : null,
+    data.startDate,
+    data.endDate,
+    data.title ?? null,
+    data.note ?? null,
+    data.createdBy ?? null
+  );
+  return (await getClosingDay(data.instituteId, id))!;
+}
+
+export async function updateClosingDay(
+  instituteId: string,
+  id: string,
+  patch: {
+    scope: "daycare" | "classroom";
+    roomId?: string | null;
+    startDate: string;
+    endDate: string;
+    title?: string | null;
+    note?: string | null;
+  }
+): Promise<void> {
+  await queryRun(
+    `UPDATE closing_day SET scope = ?, room_id = ?, start_date = ?, end_date = ?, title = ?, note = ?
+     WHERE institute_id = ? AND id = ?`,
+    patch.scope,
+    patch.scope === "classroom" ? patch.roomId ?? null : null,
+    patch.startDate,
+    patch.endDate,
+    patch.title ?? null,
+    patch.note ?? null,
+    instituteId,
+    id
+  );
+}
+
+export async function deleteClosingDay(instituteId: string, id: string): Promise<void> {
+  await queryRun("DELETE FROM closing_day WHERE institute_id = ? AND id = ?", instituteId, id);
+}
+
+// The single check-in gate every path shares (web child action, staff status
+// action, mobile route, bus morning off-bus side effect). The date is the
+// center-local calendar day of `now`; a daycare-scope closing affects every
+// child and the daycare closure gate, a classroom-scope closing only the
+// children assigned to that room.
+export async function closingDayGateForChild(
+  instituteId: string,
+  childRoomId: string | null | undefined,
+  now = new Date()
+): Promise<ClosingGate> {
+  if (!instituteId) return { closed: false };
+  const inst = await getInstitute(instituteId);
+  await absorbLegacyClosingDays(instituteId, inst);
+  const rows = await queryAll(
+    "SELECT scope, room_id, start_date, end_date, title FROM closing_day WHERE institute_id = ?",
+    instituteId
+  );
+  const timeZone = normalizeTimeZone(inst?.timezone);
+  const gate = closingGateFor(
+    rows.map((r) => ({
+      scope: String(r.scope),
+      roomId: r.room_id ? String(r.room_id) : null,
+      startDate: String(r.start_date),
+      endDate: String(r.end_date),
+    })),
+    childRoomId,
+    zonedDateKey(now, timeZone)
+  );
+  if (!gate.closed) return gate;
+  return {
+    ...gate,
+    daycareName: String(inst?.name ?? "") || null,
+    roomName: gate.roomId ? String((await getRoom(gate.roomId))?.name ?? "") || null : null,
+  };
+}
+
+// The staff check-in variant: only a daycare-wide closure blocks staff
+// check-in; a classroom closing never does (staff are not room children).
+export async function closingDayGateForDaycare(instituteId: string, now = new Date()): Promise<ClosingGate> {
+  if (!instituteId) return { closed: false };
+  const inst = await getInstitute(instituteId);
+  await absorbLegacyClosingDays(instituteId, inst);
+  const rows = await queryAll(
+    "SELECT scope, room_id, start_date, end_date, title FROM closing_day WHERE institute_id = ?",
+    instituteId
+  );
+  const timeZone = normalizeTimeZone(inst?.timezone);
+  const gate = closingGateFor(
+    rows
+      .map((r) => ({
+        scope: String(r.scope),
+        roomId: r.room_id ? String(r.room_id) : null,
+        startDate: String(r.start_date),
+        endDate: String(r.end_date),
+      }))
+      .filter((r) => r.scope === "daycare"),
+    null,
+    zonedDateKey(now, timeZone)
+  );
+  if (!gate.closed) return gate;
+  return { ...gate, daycareName: String(inst?.name ?? "") || null };
+}
+
+// KID-2568: fan-out a closing-day notice to ALL parents + ALL staff of the
+// institute through the shared KID-474/KID-480 pipeline. The payload stays
+// locale-independent (scope name, ISO dates); the view copies per account
+// locale. Created/updated/cancelled each carry their own ref, so an edit is a
+// real re-notice while a replayed create stays deduped.
+export async function notifyClosingDay(
+  instituteId: string,
+  closing: Row,
+  action: "created" | "updated" | "cancelled"
+): Promise<void> {
+  try {
+    const [parents, staff] = await Promise.all([
+      queryAll(
+        `SELECT DISTINCT fm.account_id FROM family_member fm
+         JOIN child c ON c.id = fm.child_id
+         JOIN account a ON a.id = fm.account_id
+         WHERE c.institute_id = ? AND a.role = 'parent'`,
+        instituteId
+      ),
+      queryAll(
+        `SELECT DISTINCT a.id FROM account a
+         JOIN staff s ON s.id = a.staff_id
+         WHERE s.institute_id = ? AND s.active = 1`,
+        instituteId
+      ),
+    ]);
+    const roomId = closing.room_id ? String(closing.room_id) : null;
+    const roomName = roomId ? String((await getRoom(roomId))?.name ?? "") || null : null;
+    await emitNotifications({
+      instituteId,
+      accountIds: [
+        ...parents.map((r) => String(r.account_id)),
+        ...staff.map((r) => String(r.id)),
+      ],
+      activity: "attendance",
+      kind: `closing_${action}`,
+      payload: {
+        scope: String(closing.scope),
+        roomName,
+        daycareName: String((await getInstitute(instituteId))?.name ?? ""),
+        title: closing.title ? String(closing.title) : "",
+        note: closing.note ? String(closing.note) : "",
+        startDate: String(closing.start_date),
+        endDate: String(closing.end_date),
+        dates: closingDatesLabel(String(closing.start_date), String(closing.end_date)),
+      },
+      ref:
+        action === "updated"
+          ? `closing-updated-${String(closing.id)}-${String(closing.start_date)}-${String(closing.end_date)}`
+          : `closing-${action}-${String(closing.id)}`,
+    });
+  } catch (err) {
+    console.error(`KID-2568 closing-day notification failed (closing=${closing?.id}):`, err);
+  }
+}
+
 // The "system" actor for unattended mutations (auto check-outs). A hidden
 // account so every check_in/staff_status row keeps a real actor reference.
 // Always verified against the DB (no module cache) so rows stay valid even if
@@ -1984,7 +2222,7 @@ export async function setBusStatus(data: {
   phase: BusPhase | null;
   next: "on" | "off" | null;
 }> {
-  const child = await queryGet("SELECT id, institute_id, first_name, last_name FROM child WHERE id = ?", data.childId);
+  const child = await queryGet("SELECT id, institute_id, first_name, last_name, room_id FROM child WHERE id = ?", data.childId);
   if (!child) throw new Error(`setBusStatus: child ${data.childId} not found`);
   const recordedAt = data.recordedAt ?? new Date().toISOString();
   const instituteId = String(child.institute_id ?? "");
@@ -2048,18 +2286,29 @@ export async function setBusStatus(data: {
   const lastType = lastEvent ? String(lastEvent.type) : undefined;
   let sideEffect: "check_out" | "check_in" | null = null;
   if (phase === "morning_off" && lastType !== "in") {
-    // Direct check-in row: the bus gate records arrival regardless of the
-    // center's opening time — the bus IS the arrival, and the auto-off sweep
-    // fires after closing when "not open yet" would always block.
-    await queryRun(
-      "INSERT INTO check_in (id, child_id, account_id, type, is_edit, recorded_at, source) VALUES (?, ?, ?, 'in', 0, ?, ?)",
-      uid(),
-      data.childId,
-      data.accountId,
-      recordedAt,
-      BUS_SOURCE
+    // KID-2568: the bus arrival rides the SAME closing-day gate as the
+    // manual check-in paths — on a closing day (daycare or the child's own
+    // classroom) the auto check-in row is skipped while the bus event itself
+    // stays recorded.
+    const closing = await closingDayGateForChild(
+      instituteId,
+      child.room_id ? String(child.room_id) : null,
+      new Date(recordedAt)
     );
-    sideEffect = "check_in";
+    if (!closing.closed) {
+      // Direct check-in row: the bus gate records arrival regardless of the
+      // center's opening time — the bus IS the arrival, and the auto-off sweep
+      // fires after closing when "not open yet" would always block.
+      await queryRun(
+        "INSERT INTO check_in (id, child_id, account_id, type, is_edit, recorded_at, source) VALUES (?, ?, ?, 'in', 0, ?, ?)",
+        uid(),
+        data.childId,
+        data.accountId,
+        recordedAt,
+        BUS_SOURCE
+      );
+      sideEffect = "check_in";
+    }
   }
   if (phase === "afternoon_off" && lastType === "in") {
     await queryRun(
@@ -5311,6 +5560,25 @@ export function notificationViewCopy(
     return {
       title: copy.contractDraftReadyTitle(daycareName),
       body: copy.contractDraftReadyBody(plan),
+    };
+  }
+  // KID-2568: closing-day notices (created/updated/cancelled). The scope name
+  // is the daycare name or "Class <room>"; the dates ride the payload.
+  if (kind === "closing_created" || kind === "closing_updated" || kind === "closing_cancelled") {
+    const roomName = String(payload.roomName ?? "");
+    const daycareName = String(payload.daycareName ?? "");
+    const name = roomName ? copy.closingClassName(roomName) : daycareName;
+    const note = String(payload.note ?? "");
+    const title =
+      kind === "closing_created"
+        ? copy.closingCreatedTitle(name)
+        : kind === "closing_updated"
+          ? copy.closingUpdatedTitle(name)
+          : copy.closingCancelledTitle(name);
+    return {
+      title,
+      body: copy.closingBody(name, String(payload.dates ?? "")),
+      meta: note ? copy.closingNoteMeta(note) : undefined,
     };
   }
   return { title: String(payload.title ?? ""), body };

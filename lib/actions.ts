@@ -38,7 +38,7 @@ import {
   validatePhotoFile,
 } from "@/lib/media-limits";
 import { mp4DurationSeconds } from "@/lib/video-duration";
-import { configuredReportDate, todayIso } from "@/lib/report-dates";
+import { configuredReportDate, isIsoDate, todayIso } from "@/lib/report-dates";
 // KID-1178/F-06: brute-force + abuse throttling (see lib/rate-limit.ts).
 import {
   authAttemptGuard,
@@ -118,10 +118,22 @@ import {
   createDaycare,
   setInstituteActive,
   getInstitute,
+  getClosingDay,
+  createClosingDay,
+  updateClosingDay,
+  deleteClosingDay,
+  notifyClosingDay,
+  closingDayGateForChild,
+  closingDayGateForDaycare,
 } from "@/lib/store";
 import type { WorkingWeek } from "@/lib/working-hours";
 import { evaluatePickupTime } from "@/lib/pickup-policy";
-import { checkInRefusalMessage, geofenceRefusalMessage, pickupRefusalMessage } from "@/lib/policy-messages";
+import {
+  checkInRefusalMessage,
+  geofenceRefusalMessage,
+  pickupRefusalMessage,
+  closingRefusalMessage,
+} from "@/lib/policy-messages";
 import {
   geofenceFromInstitute,
   evaluateGeofence,
@@ -1899,6 +1911,19 @@ export async function checkInOutAction(formData: FormData) {
           const language = (await getAccount(me.accountId))?.language;
           return { error: await gatePolicyMessage(language, (dict) => checkInRefusalMessage(dict, policy)) };
         }
+        // KID-2568: a registered closing day blocks check-in for the affected
+        // children — daycare scope = every child, classroom scope = the room's
+        // children only. The same gate helper serves the staff action, the
+        // mobile route and the bus arrival side effect.
+        const child = await getChild(childId);
+        const closing = await closingDayGateForChild(
+          String(instituteId),
+          child?.room_id ? String(child.room_id) : null
+        );
+        if (closing.closed) {
+          const language = (await getAccount(me.accountId))?.language;
+          return { error: await gatePolicyMessage(language, (dict) => closingRefusalMessage(dict, closing)) };
+        }
       }
     }
     // KID-2503: premises geofence. Admins checking a child in/out from a
@@ -3456,6 +3481,113 @@ export async function saveWorkingHoursAction(formData: FormData) {
     metadata: { openDays: Object.keys(week).length },
   });
   return { ok: true, days: Object.keys(week).length };
+}
+
+// KID-2568: create or edit one closing-day registry row (Center > Closings).
+// Dates are inclusive ISO keys; a single day posts start == end. A classroom
+// scope must carry a room of THIS institute; daycare scope clears the room.
+// Create and edit fan out a notice to all parents + all staff and are
+// attributed on the audit trail.
+export async function saveClosingDayAction(formData: FormData) {
+  const me = await requireAdmin();
+  await ensureSchema();
+  const instituteId = await firstInstituteId();
+  if (!instituteId) return { ok: false, error: await gateMessage("act.noCenterConfigured", null) };
+  const base = "/portal/settings/closings";
+  const scope = String(formData.get("scope") ?? "daycare").trim() === "classroom" ? "classroom" : "daycare";
+  const roomId = String(formData.get("roomId") ?? "").trim();
+  const startDate = String(formData.get("startDate") ?? "").trim();
+  const endDate = String(formData.get("endDate") ?? "").trim() || startDate;
+  const title = String(formData.get("title") ?? "").trim() || null;
+  const note = String(formData.get("note") ?? "").trim() || null;
+  if (!isIsoDate(startDate) || !isIsoDate(endDate) || endDate < startDate) redirect(`${base}?error=dates`);
+  if (scope === "classroom") {
+    const room = roomId ? await getRoom(roomId) : undefined;
+    if (!room || String(room.institute_id ?? "") !== instituteId) redirect(`${base}?error=room`);
+  }
+  const patch = {
+    scope: scope as "daycare" | "classroom",
+    roomId: scope === "classroom" ? roomId : null,
+    startDate,
+    endDate,
+    title,
+    note,
+  };
+  const existingId = String(formData.get("id") ?? "").trim();
+  if (existingId) {
+    const existing = await getClosingDay(instituteId, existingId);
+    if (!existing) redirect(`${base}?error=notfound`);
+    await updateClosingDay(instituteId, existingId, patch);
+    await notifyClosingDay(
+      instituteId,
+      {
+        ...existing,
+        ...patch,
+        room_id: patch.roomId,
+        start_date: patch.startDate,
+        end_date: patch.endDate,
+      },
+      "updated"
+    );
+    await recordAuditEvent({
+      instituteId,
+      actorAccountId: me.accountId,
+      action: "update",
+      entityType: "closing_day",
+      entityId: existingId,
+      summary: "Updated a closing day",
+      metadata: { scope, roomId: patch.roomId, startDate, endDate },
+    });
+  } else {
+    const row = await createClosingDay({
+      instituteId,
+      ...patch,
+      createdBy: me.accountId,
+    });
+    await notifyClosingDay(instituteId, row, "created");
+    await recordAuditEvent({
+      instituteId,
+      actorAccountId: me.accountId,
+      action: "create",
+      entityType: "closing_day",
+      entityId: String(row.id),
+      summary: "Added a closing day",
+      metadata: { scope, roomId: patch.roomId, startDate, endDate },
+    });
+  }
+  revalidatePath(base);
+  redirect(`${base}?saved=1`);
+}
+
+// KID-2568: cancel a registered closing day (remove) — the audit trail keeps
+// the deletion attributed, and everyone gets a re-notice.
+export async function cancelClosingDayAction(formData: FormData) {
+  const me = await requireAdmin();
+  await ensureSchema();
+  const instituteId = await firstInstituteId();
+  if (!instituteId) redirect("/portal/dashboard");
+  const base = "/portal/settings/closings";
+  const id = String(formData.get("id") ?? "").trim();
+  const existing = id ? await getClosingDay(instituteId, id) : undefined;
+  if (!existing) redirect(`${base}?error=notfound`);
+  await deleteClosingDay(instituteId, id);
+  await notifyClosingDay(instituteId, existing, "cancelled");
+  await recordAuditEvent({
+    instituteId,
+    actorAccountId: me.accountId,
+    action: "delete",
+    entityType: "closing_day",
+    entityId: id,
+    summary: "Cancelled a closing day",
+    metadata: {
+      scope: String(existing.scope),
+      roomId: existing.room_id ? String(existing.room_id) : null,
+      startDate: String(existing.start_date),
+      endDate: String(existing.end_date),
+    },
+  });
+  revalidatePath(base);
+  redirect(`${base}?cancelled=1`);
 }
 
 export async function submitContactAction(formData: FormData) {
@@ -5840,6 +5972,13 @@ export async function logStaffStatusAction(formData: FormData) {
         if (!policy.allowed) {
           const language = (await getAccount(me.accountId))?.language;
           return { error: await gatePolicyMessage(language, (dict) => checkInRefusalMessage(dict, policy)) };
+        }
+        // KID-2568: only a daycare-wide closure blocks staff check-in; a
+        // classroom closing never does (staff are not room children).
+        const closing = await closingDayGateForDaycare(String(instituteId));
+        if (closing.closed) {
+          const language = (await getAccount(me.accountId))?.language;
+          return { error: await gatePolicyMessage(language, (dict) => closingRefusalMessage(dict, closing)) };
         }
       }
     }
