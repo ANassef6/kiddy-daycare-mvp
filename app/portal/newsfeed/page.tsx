@@ -104,6 +104,11 @@ export default async function PortalNewsfeedPage(props: {
           <p className="small" style={{ margin: 0 }}>{t("newsfeed.tagErrorNoMedia")}</p>
         </div>
       )}
+      {params.tagError === "disabled" && (
+        <div role="alert" className="card mb-4" style={{ borderLeft: "4px solid #b91c1c" }}>
+          <p className="small" style={{ margin: 0 }}>{t("newsfeed.tagErrorDisabled")}</p>
+        </div>
+      )}
       {params.tagged === "1" && (
         <div className="card mb-4" style={{ borderLeft: "4px solid #047857" }}>
           <p className="small" style={{ margin: 0 }}>{t("newsfeed.tagsSaved")}</p>

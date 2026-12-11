@@ -107,6 +107,7 @@ import {
   updateChildBilling,
   setChildBillingPaymentProof,
   updateChildPhoto,
+  updateChildDetails,
   updateStaffPhoto,
   updateRoomPhoto,
   toggleLike,
@@ -115,6 +116,14 @@ import {
   saveWorkingHours,
   checkInAllowed,
   parentCheckInOutAllowed,
+  // KID-2570: the three other Parents settings toggles and the per-child
+  // family role they are enforced against.
+  parentMediaTaggingAllowed,
+  parentChildDataAllowed,
+  parentChildContactsAllowed,
+  familyRoleForChild,
+  upsertChildHealth,
+  deleteContact,
   createDaycare,
   setInstituteActive,
   getInstitute,
@@ -3439,12 +3448,9 @@ export async function saveCenterDetailsAction(formData: FormData) {
       if (!isValidTimeZone(timezone)) redirect("/portal/settings?error=timezone");
       patch.timezone = timezone;
     }
-    // KID-1329: the center-level "Allow parents to check in/out" toggle. The
-    // form always posts the field (hidden 0 + checkbox 1), so a save without
-    // the checkbox is an explicit OFF, never a silent keep-as-was.
-    if (formData.get("allowParentCheckInout") !== null) {
-      patch.allow_parent_check_inout = formData.getAll("allowParentCheckInout").includes("1") ? 1 : 0;
-    }
+    // KID-2570: the four parent toggles moved to Settings > Parents
+    // (saveParentSettingsAction). This general save ignores a stale
+    // allowParentCheckInout field so an old cached form cannot rewrite it.
     // KID-2503: premises geofence. Both coordinates are required together;
     // leaving both blank clears the fence (feature off). The radius accepts
     // exactly the three presets and defaults to 150 m. Any invalid value
@@ -3487,6 +3493,43 @@ export async function saveCenterDetailsAction(formData: FormData) {
     });
   }
   redirect("/portal/settings");
+}
+
+// KID-2570: Settings > Parents. Four center-level toggles, all default ON.
+// The form posts a hidden "0" plus a "1" checkbox for each field, so a save
+// without the checkbox is an explicit OFF, never a silent keep-as-was — the
+// same contract KID-1329 used. Enforcement lives in the write paths that can
+// act for a parent (check-in/out, newsfeed tagging, child data, contacts).
+export async function saveParentSettingsAction(formData: FormData) {
+  const me = await requireAdmin();
+  await ensureSchema();
+  const instituteId = await firstInstituteId();
+  if (instituteId) {
+    const on = (field: string) => (formData.getAll(field).includes("1") ? 1 : 0);
+    const patch: Record<string, unknown> = {
+      allow_parent_check_inout: on("allowParentCheckInout"),
+      allow_parent_media_tagging: on("allowParentMediaTagging"),
+      allow_parent_child_data: on("allowParentChildData"),
+      allow_parent_child_contacts: on("allowParentChildContacts"),
+    };
+    await updateInstitute(String(instituteId), patch);
+    await recordAuditEvent({
+      instituteId,
+      actorAccountId: me.accountId,
+      action: "update",
+      entityType: "institute_settings",
+      entityId: instituteId,
+      summary: "Updated the parent permissions",
+      metadata: {
+        checkInOut: patch.allow_parent_check_inout === 1,
+        mediaTagging: patch.allow_parent_media_tagging === 1,
+        childData: patch.allow_parent_child_data === 1,
+        childContacts: patch.allow_parent_child_contacts === 1,
+      },
+    });
+  }
+  revalidatePath("/portal/settings/parents");
+  redirect("/portal/settings/parents?saved=1");
 }
 
 // KID-55 item 3 / KID-58: per-day open/close editor persisted on the institute.
@@ -5180,6 +5223,245 @@ export async function updateChildDetailsAction(formData: FormData) {
 }
 
 // ---- #4b Admin child billing ----
+// KID-2570: parent-app write guard. A parent may act only on a child they are
+// linked to with the full `parent` relationship (family and pickup links stay
+// read-only/limited by the KID-112 action matrix), only inside the request
+// tenant, and only while the matching Parents toggle is ON. The toggle is
+// re-read here on every write — hiding the form is never the enforcement.
+async function assertParentOwnsChild(
+  childId: string,
+  me: SessionCookie,
+  toggle: "childData" | "childContacts"
+): Promise<{ child: Record<string, unknown>; instituteId: string }> {
+  if (me.role !== "parent") redirect("/portal/dashboard");
+  const instituteId = await firstInstituteId();
+  const child = childId ? await getChild(childId) : undefined;
+  if (!child || !instituteId || String(child.institute_id ?? "") !== instituteId) {
+    redirect("/child");
+  }
+  const role = await familyRoleForChild(me.accountId, childId);
+  if (role !== "parent") redirect(`/child/${childId}?error=parentOnly`);
+  const allowed =
+    toggle === "childData"
+      ? await parentChildDataAllowed(instituteId)
+      : await parentChildContactsAllowed(instituteId);
+  if (!allowed) redirect(`/child/${childId}?error=parentToggle`);
+  return { child, instituteId };
+}
+
+/** KID-2570: a parent edits their own child's profile + health fields. Room,
+ *  enrollment status and last date stay center-managed: they are operational
+ *  decisions, not the child's own data. */
+export async function updateOwnChildDataAction(formData: FormData) {
+  await ensureSchema();
+  const me = await authAccount();
+  const childId = String(formData.get("childId") ?? "");
+  const { instituteId } = await assertParentOwnsChild(childId, me, "childData");
+
+  const firstName = String(formData.get("firstName") ?? "").trim();
+  const lastName = String(formData.get("lastName") ?? "").trim();
+  if (!firstName || !lastName || firstName.length > 80 || lastName.length > 80) {
+    redirect(`/child/${childId}?error=childName`);
+  }
+  const dobRaw = String(formData.get("dob") ?? "").trim();
+  if (dobRaw && !isIsoDate(dobRaw)) redirect(`/child/${childId}?error=childDob`);
+  const genderRaw = String(formData.get("gender") ?? "").trim();
+  if (genderRaw && genderRaw !== "male" && genderRaw !== "female") {
+    redirect(`/child/${childId}?error=childGender`);
+  }
+  const trimmed = (field: string) => String(formData.get(field) ?? "").trim().slice(0, 2000);
+
+  await updateChildDetails(childId, {
+    firstName,
+    lastName,
+    dob: dobRaw || null,
+    gender: genderRaw || null,
+  });
+  await upsertChildHealth(childId, {
+    allergies: trimmed("allergies"),
+    conditions: trimmed("conditions"),
+    notes: trimmed("healthNotes"),
+  });
+  await recordAuditEvent({
+    instituteId,
+    actorAccountId: me.accountId,
+    action: "update",
+    entityType: "child",
+    entityId: childId,
+    summary: `Parent updated the profile of ${firstName} ${lastName}`.trim(),
+    metadata: { fields: ["firstName", "lastName", "dob", "gender", "health"], by: "parent" },
+  });
+  revalidatePath(`/child/${childId}`);
+  redirect(`/child/${childId}?saved=childData`);
+}
+
+/** KID-2570: parent photo upload. Deliberately not routed through the staff
+ *  presign pipeline (lib/media-authz.ts pins child photos to child editors);
+ *  the multipart path is the same private-object helper the staff fallback
+ *  uses. */
+export async function uploadOwnChildPhotoAction(formData: FormData) {
+  await ensureSchema();
+  const me = await authAccount();
+  if (!(await throttle("upload", RATE_LIMIT_RULES.uploadAccount, me.accountId)).ok) {
+    throttledRedirect();
+  }
+  const childId = String(formData.get("childId") ?? "");
+  const { instituteId } = await assertParentOwnsChild(childId, me, "childData");
+  const file = formData.get("file");
+  if (!(file instanceof File) || file.size === 0) redirect(`/child/${childId}?error=photoType`);
+  const photo = validatePhotoFile(file);
+  if (!photo.ok) {
+    redirect(`/child/${childId}?error=${photo.code === "size" ? "photoSize" : "photoType"}`);
+  }
+  let storedRef: string | null = null;
+  if (storageAdminConfigured()) {
+    const uploaded = await uploadPrivateObject(
+      `child/${childId}/photo-${Date.now()}.${photo.ext}`,
+      file,
+      file.type
+    );
+    if (uploaded.error || !uploaded.ref) {
+      console.error("KID-2570 parent child photo upload failed:", uploaded.error?.message ?? "no provider");
+      redirect(`/child/${childId}?error=photoUpload`);
+    }
+    storedRef = uploaded.ref;
+  } else {
+    storedRef = `data:${file.type || "image/png"};base64,${Buffer.from(await file.arrayBuffer()).toString("base64")}`;
+  }
+  await updateChildPhoto(childId, storedRef);
+  await recordAuditEvent({
+    instituteId,
+    actorAccountId: me.accountId,
+    action: "update",
+    entityType: "child",
+    entityId: childId,
+    summary: "Parent changed the child's photo",
+    metadata: { by: "parent" },
+  });
+  revalidatePath(`/child/${childId}`);
+  redirect(`/child/${childId}?saved=childPhoto`);
+}
+
+/** KID-2570: parent photo removal (falls back to initials/colour). */
+export async function removeOwnChildPhotoAction(formData: FormData) {
+  await ensureSchema();
+  const me = await authAccount();
+  const childId = String(formData.get("childId") ?? "");
+  const { instituteId } = await assertParentOwnsChild(childId, me, "childData");
+  await updateChildPhoto(childId, null);
+  await recordAuditEvent({
+    instituteId,
+    actorAccountId: me.accountId,
+    action: "update",
+    entityType: "child",
+    entityId: childId,
+    summary: "Parent removed the child's photo",
+    metadata: { by: "parent" },
+  });
+  revalidatePath(`/child/${childId}`);
+  redirect(`/child/${childId}?saved=childPhoto`);
+}
+
+// Contact relationships a parent may set. "no_access" is an access revocation
+// and stays an admin-only decision.
+const PARENT_CONTACT_RELATIONSHIPS = new Set(["parent", "family", "pickup"]);
+
+async function readParentContactForm(formData: FormData, childId: string) {
+  const relationship = String(formData.get("relationship") ?? "").trim();
+  if (!PARENT_CONTACT_RELATIONSHIPS.has(relationship)) {
+    redirect(`/child/${childId}?error=contactRelationship`);
+  }
+  const fullName = String(formData.get("fullName") ?? "").trim();
+  if (!fullName || fullName.length > 120) redirect(`/child/${childId}?error=contactName`);
+  return {
+    fullName,
+    relationship,
+    phone: String(formData.get("phone") ?? "").trim().slice(0, 40) || undefined,
+    email: String(formData.get("email") ?? "").trim().slice(0, 200) || undefined,
+    isPickup: formData.get("isPickup") === "on",
+    isEmergency: formData.get("isEmergency") === "on",
+  };
+}
+
+/** KID-2570: parents add a contact to their own child. No invite is sent from
+ *  this path — invites stay an admin surface. */
+export async function addOwnChildContactAction(formData: FormData) {
+  await ensureSchema();
+  const me = await authAccount();
+  const childId = String(formData.get("childId") ?? "");
+  const { instituteId } = await assertParentOwnsChild(childId, me, "childContacts");
+  const data = await readParentContactForm(formData, childId);
+  const contact = await addContact({ childId, ...data });
+  await recordAuditEvent({
+    instituteId,
+    actorAccountId: me.accountId,
+    action: "create",
+    entityType: "contact",
+    entityId: String(contact.id),
+    summary: "Parent added a contact",
+    metadata: { childId, relationship: data.relationship, by: "parent" },
+  });
+  revalidatePath(`/child/${childId}`);
+  redirect(`/child/${childId}?saved=contacts`);
+}
+
+/** KID-2570: parents edit a contact on their own child. The row's real
+ *  child_id is the authorization key, never a caller-supplied child. */
+export async function updateOwnChildContactAction(formData: FormData) {
+  await ensureSchema();
+  const me = await authAccount();
+  const contactId = String(formData.get("contactId") ?? "").trim();
+  const childId = String(formData.get("childId") ?? "");
+  const { instituteId } = await assertParentOwnsChild(childId, me, "childContacts");
+  const existing = contactId
+    ? await queryGet("SELECT child_id FROM contact WHERE id = ?", contactId)
+    : undefined;
+  if (!existing || String(existing.child_id) !== childId) {
+    redirect(`/child/${childId}?error=contactNotFound`);
+  }
+  const data = await readParentContactForm(formData, childId);
+  const { updateContact } = await import("@/lib/store");
+  await updateContact(contactId, data);
+  await recordAuditEvent({
+    instituteId,
+    actorAccountId: me.accountId,
+    action: "update",
+    entityType: "contact",
+    entityId: contactId,
+    summary: "Parent edited a contact",
+    metadata: { childId, relationship: data.relationship, by: "parent" },
+  });
+  revalidatePath(`/child/${childId}`);
+  redirect(`/child/${childId}?saved=contacts`);
+}
+
+/** KID-2570: parents remove a contact from their own child. */
+export async function deleteOwnChildContactAction(formData: FormData) {
+  await ensureSchema();
+  const me = await authAccount();
+  const contactId = String(formData.get("contactId") ?? "").trim();
+  const childId = String(formData.get("childId") ?? "");
+  const { instituteId } = await assertParentOwnsChild(childId, me, "childContacts");
+  const existing = contactId
+    ? await queryGet("SELECT child_id FROM contact WHERE id = ?", contactId)
+    : undefined;
+  if (!existing || String(existing.child_id) !== childId) {
+    redirect(`/child/${childId}?error=contactNotFound`);
+  }
+  await deleteContact(contactId);
+  await recordAuditEvent({
+    instituteId,
+    actorAccountId: me.accountId,
+    action: "delete",
+    entityType: "contact",
+    entityId: contactId,
+    summary: "Parent removed a contact",
+    metadata: { childId, by: "parent" },
+  });
+  revalidatePath(`/child/${childId}`);
+  redirect(`/child/${childId}?saved=contacts`);
+}
+
 export async function addChildBillingAction(formData: FormData) {
   await ensureSchema();
   const me = await authAccount();
@@ -5582,6 +5864,13 @@ export async function setNewsfeedPhotoTagsAction(formData: FormData) {
   const instituteId = await firstInstituteId();
   const referer = (await headers()).get("referer") || "/portal/newsfeed";
   const back = pathAndQuery(referer);
+  // KID-2570: the Parents > "Tag children in newsfeed media" toggle governs
+  // every parent tagging path (the staff media-tagging surface is unaffected).
+  // Checked before any write so a future parent posting/tagging UI cannot
+  // bypass it from the client.
+  if (me.role === "parent" && !(await parentMediaTaggingAllowed(String(instituteId)))) {
+    redirect(withQueryParam(back, "tagError", "disabled"));
+  }
   const canTag = me.role === "owner" || me.role === "admin" || me.role === "staff";
   if (!canTag || !postId || !instituteId) {
     redirect(withQueryParam(back, "tagError", "forbidden"));

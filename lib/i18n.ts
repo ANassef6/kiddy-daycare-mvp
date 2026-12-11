@@ -125,6 +125,8 @@ export const en = {
     settingsGeneral: "General",
     settingsOpening: "Opening",
     settingsClosings: "Closings",
+    // KID-2570: the Parents submenu item inside the Settings group.
+    settingsParents: "Parents",
     // KID-2569: the Communication section of the Settings group.
     settingsCommunication: "Communication",
     settingsNewsfeed: "Newsfeed posts",
@@ -313,6 +315,26 @@ export const en = {
     incidentReports: "Incident reports",
     acknowledged: "Acknowledged",
     needsAcknowledgement: "Needs acknowledgement",
+    // KID-2570: the parents' own child-data and contacts editing surfaces,
+    // shown only while the center's Parents toggles are on.
+    editChildData: "Edit child data",
+    editChildDataHint: "Change your child's profile and health details.",
+    childDataSaved: "Child details saved.",
+    childNameError: "Enter the child's first and last name.",
+    childDobError: "Enter a valid date of birth.",
+    childGenderError: "Choose a valid gender.",
+    photoTypeError: "Use a JPEG, PNG, WebP, GIF or HEIC image under 4 MB.",
+    photoSizeError: "The image is larger than 4 MB. Nothing was saved.",
+    photoUploadError: "The photo could not be uploaded. Nothing was saved.",
+    parentToggleOff: "The daycare turned this off, so you cannot change it right now.",
+    parentOnly: "Only a parent account can change this.",
+    healthConditions: "Medical conditions",
+    healthNotes: "Health notes",
+    manageContacts: "Manage contacts",
+    contactsSaved: "Contacts saved.",
+    contactNameError: "Enter the contact's full name.",
+    contactRelationshipError: "Choose Parent, Family or Pickup.",
+    contactNotFound: "That contact no longer exists.",
     helpAndSupport: "Help & Support",
     backToChildren: "My children",
   },
@@ -384,6 +406,7 @@ export const en = {
       "Some children were not tagged because the post's audience does not include their parents. The allowed tags were saved.",
     tagErrorForbidden: "You cannot tag children on this post.",
     tagErrorNoMedia: "This post has no photo to tag.",
+    tagErrorDisabled: "The daycare turned off parent media tagging.",
     addCommentPlaceholder: "Add a comment…",
     comment: "Comment",
     // KID-2569: per-post comments override + the hidden-comment state.
@@ -800,6 +823,23 @@ export const en = {
     allowParentCheckInOut: "Allow parents to check in/out",
     allowParentCheckInOutHint:
       "When off, parents cannot check their children in or out and the button disappears. Their attendance status stays visible. Pickup contacts can still register a pickup time.",
+    // KID-2570: Settings > Parents — the four parent-permission toggles. All
+    // default ON for existing centers and are enforced on the server (web and
+    // mobile), never only hidden in the UI.
+    parentsTitle: "Parents",
+    parentsSubtitle:
+      "Choose what parents can do in their own app for their children. Parents settings stay center-wide and apply to the web and mobile apps.",
+    parentsSaved: "Parent permissions saved.",
+    parentsCheckInOut: "Check children in and out",
+    parentsMediaTagging: "Tag children in newsfeed media",
+    parentsMediaTaggingHint:
+      "When on, parents can tag their own children in photos they post. Media tagging is staff-only today; this permission is stored and enforced now and applies to any parent tagging surface added later.",
+    parentsChildData: "Manage child data",
+    parentsChildDataHint:
+      "When on, parents can edit their child's name, date of birth, gender, photo and health notes. Classroom, enrollment status and last date stay center-managed.",
+    parentsChildContacts: "Manage child contacts",
+    parentsChildContactsHint:
+      "When on, parents can add, edit and remove their child's pickup and emergency contacts.",
     // KID-2503: premises geofence. Both coordinates empty = feature off.
     geofenceTitle: "Check-in location (geofence)",
     geofenceHint:
@@ -2941,6 +2981,7 @@ export const ar = {
     settingsGeneral: "عام",
     settingsOpening: "أوقات العمل",
     settingsClosings: "أيام الإغلاق",
+    settingsParents: "أولياء الأمور",
     // KID-2569: the Communication section of the Settings group.
     settingsCommunication: "التواصل",
     settingsNewsfeed: "منشورات الأخبار",
@@ -3126,6 +3167,24 @@ export const ar = {
     incidentReports: "تقارير الحوادث",
     acknowledged: "تم الإقرار",
     needsAcknowledgement: "يحتاج إلى إقرار",
+    editChildData: "تعديل بيانات الطفل",
+    editChildDataHint: "عدّل بيانات طفلك وملاحظاته الصحية.",
+    childDataSaved: "تم حفظ بيانات الطفل.",
+    childNameError: "أدخل الاسم الأول واسم العائلة للطفل.",
+    childDobError: "أدخل تاريخ ميلاد صالحًا.",
+    childGenderError: "اختر جنسًا صالحًا.",
+    photoTypeError: "استخدم صورة JPEG أو PNG أو WebP أو GIF أو HEIC أصغر من 4 ميجابايت.",
+    photoSizeError: "الصورة أكبر من 4 ميجابايت. لم يُحفظ أي شيء.",
+    photoUploadError: "تعذّر رفع الصورة. لم يُحفظ أي شيء.",
+    parentToggleOff: "أوقفت الحضانة هذا الخيار، لذا لا يمكنك تغييره الآن.",
+    parentOnly: "يمكن لحساب ولي أمر فقط تغيير هذا.",
+    healthConditions: "الحالات الطبية",
+    healthNotes: "ملاحظات صحية",
+    manageContacts: "إدارة جهات الاتصال",
+    contactsSaved: "تم حفظ جهات الاتصال.",
+    contactNameError: "أدخل الاسم الكامل لجهة الاتصال.",
+    contactRelationshipError: "اختر ولي أمر أو فرد عائلة أو شخص استلام.",
+    contactNotFound: "جهة الاتصال هذه لم تعد موجودة.",
     helpAndSupport: "المساعدة والدعم",
     backToChildren: "أطفالي",
   },
@@ -3187,6 +3246,7 @@ export const ar = {
       "لم تتم إضافة بعض الأطفال لأن جمهور المنشور لا يشمل أولياء أمورهم. تم حفظ الوسوم المسموح بها.",
     tagErrorForbidden: "لا يمكنك إضافة أطفال إلى هذه الصورة.",
     tagErrorNoMedia: "لا توجد صورة في هذا المنشور لإضافة وسوم لها.",
+    tagErrorDisabled: "أوقفت الحضانة إضافة وسوم الأطفال من قبل أولياء الأمور.",
     addCommentPlaceholder: "أضف تعليقًا…",
     comment: "تعليق",
     // KID-2569: per-post comments override + the hidden-comment state.
@@ -3579,6 +3639,22 @@ export const ar = {
     allowParentCheckInOut: "السماح لأولياء الأمور بتسجيل الحضور والانصراف",
     allowParentCheckInOutHint:
       "عند الإيقاف، لا يستطيع أولياء الأمور تسجيل حضور أو انصراف أطفالهم ويختفي الزر، مع بقاء حالة الحضور ظاهرة. ويظل الشخص المصرّح له بالاستلام قادرًا على تسجيل وقت الاستلام.",
+    // KID-2570: إعدادات أولياء الأمور — أربعة مفاتيح صلاحيات، مفعّلة افتراضيًا
+    // لكل المراكز الحالية، ويُفرض كل منها على الخادم (الويب والتطبيق).
+    parentsTitle: "أولياء الأمور",
+    parentsSubtitle:
+      "اختر ما يمكن لأولياء الأمور فعله في تطبيقهم لأطفالهم. إعدادات أولياء الأمور على مستوى المركز بالكامل وتنطبق على الويب والتطبيق.",
+    parentsSaved: "تم حفظ صلاحيات أولياء الأمور.",
+    parentsCheckInOut: "تسجيل حضور وانصراف الأطفال",
+    parentsMediaTagging: "إضافة وسوم الأطفال في صور الأخبار",
+    parentsMediaTaggingHint:
+      "عند التفعيل، يستطيع أولياء الأمور إضافة وسوم أطفالهم في الصور التي ينشرونها. إضافة الوسوم للموظفين فقط حاليًا؛ يُحفظ هذا الإذن ويُفرض الآن ويُطبّق على أي واجهة لإضافة الوسوم تُضاف لاحقًا.",
+    parentsChildData: "إدارة بيانات الطفل",
+    parentsChildDataHint:
+      "عند التفعيل، يستطيع أولياء الأمور تعديل اسم طفلهم وتاريخ ميلاده وجنسه وصورته وملاحظات صحته. يبقى الفصل وحالة التسجيل وتاريخ آخر يوم تحت إدارة المركز.",
+    parentsChildContacts: "إدارة جهات الاتصال",
+    parentsChildContactsHint:
+      "عند التفعيل، يستطيع أولياء الأمور إضافة وتعديل وحذف جهات اتصال الاستلام والطوارئ الخاصة بطفلهم.",
     // KID-2503: السياج الجغرافي لمقر المركز. تركه فارغًا يعني إيقاف الميزة.
     geofenceTitle: "موقع تسجيل الحضور (السياج الجغرافي)",
     geofenceHint:

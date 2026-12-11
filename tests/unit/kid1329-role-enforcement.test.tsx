@@ -502,8 +502,10 @@ describe("KID-1329 defect 3 — center toggle: Allow parents to check in/out", (
     expect(Array.isArray(json2.contacts)).toBe(true);
   });
 
-  it("portal settings renders the toggle (checkbox), defaulting to checked", async () => {
-    const { default: PortalSettingsPage } = await import("@/app/portal/settings/page");
+  // KID-2570: the check-in/out toggle moved from General to Settings > Parents
+  // with the other three parent permissions. The same checkbox contract holds.
+  it("parents settings renders the check-in/out toggle, defaulting to checked", async () => {
+    const { default: PortalSettingsParentsPage } = await import("@/app/portal/settings/parents/page");
     const admin = await mustGet("SELECT id, email FROM account WHERE role = 'owner'");
     sessionCookie.value = createSessionToken({
       accountId: String(admin.id),
@@ -512,16 +514,21 @@ describe("KID-1329 defect 3 — center toggle: Allow parents to check in/out", (
       emailConfirmed: true,
     } as never);
 
-    let markup = renderToStaticMarkup(await PortalSettingsPage({ searchParams: Promise.resolve({}) } as never));
-    expect(markup).toContain(label("settings.allowParentCheckInOut"));
+    let markup = renderToStaticMarkup(
+      await PortalSettingsParentsPage({ searchParams: Promise.resolve({}) } as never)
+    );
+    expect(markup).toContain(label("settings.parentsCheckInOut"));
     expect(markup).toContain('name="allowParentCheckInout"');
     expect(markup).toContain('value="1"');
-    expect(markup).toContain("checked");
+    // All four toggles default ON.
+    expect((markup.match(/checked=""/g) ?? []).length).toBe(4);
 
-    // Toggle persisted OFF: the checkbox renders unchecked on the next visit.
+    // Toggle persisted OFF: only that checkbox renders unchecked next visit.
     await updateInstitute(instituteId, { allow_parent_check_inout: 0 });
-    markup = renderToStaticMarkup(await PortalSettingsPage({ searchParams: Promise.resolve({}) } as never));
+    markup = renderToStaticMarkup(
+      await PortalSettingsParentsPage({ searchParams: Promise.resolve({}) } as never)
+    );
     expect(markup).toContain('name="allowParentCheckInout"');
-    expect(markup).not.toContain('type="checkbox" checked=""');
+    expect((markup.match(/checked=""/g) ?? []).length).toBe(3);
   });
 });
