@@ -128,26 +128,9 @@ export default async function PortalSettingsPage(
             <p className="small muted">{tr(dict, "settings.timezoneHint")}</p>
           </div>
         </div>
-        {/* KID-1329: one center-level toggle for the parent check-in/out
-            surface. Default ON; when OFF the parent app hides its control and
-            the server action (web + mobile) rejects it, while attendance
-            status stays visible. Hidden "0" + checkbox "1" makes a save
-            without a check an explicit OFF. */}
-        <div className="field">
-          <label className="label" htmlFor="allowParentCheckInout">{tr(dict, "settings.allowParentCheckInOut")}</label>
-          <input type="hidden" name="allowParentCheckInout" value="0" />
-          <div className="row" style={{ alignItems: "center", gap: 10 }}>
-            <input
-              id="allowParentCheckInout"
-              name="allowParentCheckInout"
-              type="checkbox"
-              value="1"
-              style={{ width: 20, height: 20, flex: "none", accentColor: b.primaryColor }}
-              defaultChecked={institute?.allow_parent_check_inout === undefined || Number(institute?.allow_parent_check_inout) !== 0}
-            />
-            <span className="small muted">{tr(dict, "settings.allowParentCheckInOutHint")}</span>
-          </div>
-        </div>
+        {/* KID-2570: the parent check-in/out toggle moved to Settings >
+            Parents with the other three parent permissions. This page no
+            longer posts the field, and saveCenterDetailsAction ignores it. */}
         {/* KID-2503: premises geofence. Both coordinates empty keeps the
             feature off; the radius preset defaults to 150 m. */}
         <div className="field">

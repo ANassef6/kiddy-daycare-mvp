@@ -132,7 +132,7 @@ export function portalNav(dict: Dict, role?: string, customPages?: string[] | nu
     // same isAdminRole gate as Tools), placed after Tools. Every sub-item
     // maps to a real route: General (the existing center profile/details
     // page), Opening (the working-hours editor page), Closings (the new
-    // closing-days registry).
+    // closing-days registry), Parents (KID-2570 parent permissions).
     groups.push({
       label: t("nav.settings"),
       href: "/portal/settings",
@@ -141,6 +141,7 @@ export function portalNav(dict: Dict, role?: string, customPages?: string[] | nu
         { label: t("nav.settingsGeneral"), href: "/portal/settings" },
         { label: t("nav.settingsOpening"), href: "/portal/settings/opening" },
         { label: t("nav.settingsClosings"), href: "/portal/settings/closings" },
+        { label: t("nav.settingsParents"), href: "/portal/settings/parents" },
       ],
     });
   }

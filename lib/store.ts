@@ -442,6 +442,13 @@ export async function updateContact(
   return (await queryGet("SELECT * FROM contact WHERE id = ?", String(contactId)))!;
 }
 
+/** KID-2570: remove one contact row (parent-side "manage child contacts").
+ *  Scoped callers verify the row belongs to the child they may manage before
+ *  calling this. */
+export async function deleteContact(contactId: string): Promise<void> {
+  await queryRun("DELETE FROM contact WHERE id = ?", String(contactId));
+}
+
 /** KID-112: backfill helper — maps every legacy free-text relationship to the enum. */
 export async function normalizeAllContactRelationships(): Promise<{ updated: number }> {
   const { normalizeLegacyRelationship, isContactRelationship } = await import("./contact-relationship");
@@ -673,6 +680,18 @@ export async function familyRolesForAccount(accountId: string): Promise<string[]
 export async function familyAccessForAccount(accountId: string): Promise<"parent" | "family" | "pickup" | "no_access" | null> {
   const { effectiveAccess } = await import("./contact-relationship");
   return effectiveAccess(await familyRolesForAccount(accountId));
+}
+
+/** KID-2570: the account's family-link role for ONE child. The account-wide
+ *  helper above uses the most permissive role across every child, which is the
+ *  wrong scope for "may this parent edit THIS child". */
+export async function familyRoleForChild(accountId: string, childId: string): Promise<string | null> {
+  const row = await queryGet(
+    "SELECT role FROM family_member WHERE account_id = ? AND child_id = ? LIMIT 1",
+    accountId,
+    childId
+  );
+  return row ? String(row.role ?? "parent") : null;
 }
 
 export async function familiesForAccount(accountId: string): Promise<Row[]> {
@@ -1552,11 +1571,58 @@ export async function checkInAllowed(instituteId: string, now = new Date()): Pro
 export async function parentCheckInOutAllowed(instituteId: string): Promise<boolean> {
   if (!instituteId) return true;
   const inst = await getInstitute(instituteId);
-  const raw = inst?.allow_parent_check_inout;
+  return parentToggleValue(inst?.allow_parent_check_inout);
+}
+
+/** KID-2570: one reader for the four Parents settings toggles. Missing or
+ *  unparseable values stay ON so legacy rows keep the historical behavior. */
+export type ParentPermissions = {
+  checkInOut: boolean;
+  mediaTagging: boolean;
+  childData: boolean;
+  childContacts: boolean;
+};
+
+function parentToggleValue(raw: unknown): boolean {
   if (raw === undefined || raw === null || raw === "") return true;
   const n = Number(raw);
   return Number.isFinite(n) ? n !== 0 : true;
 }
+
+export async function parentPermissionsForInstitute(instituteId: string): Promise<ParentPermissions> {
+  if (!instituteId) {
+    return { checkInOut: true, mediaTagging: true, childData: true, childContacts: true };
+  }
+  const inst = await getInstitute(instituteId);
+  return {
+    checkInOut: parentToggleValue(inst?.allow_parent_check_inout),
+    mediaTagging: parentToggleValue(inst?.allow_parent_media_tagging),
+    childData: parentToggleValue(inst?.allow_parent_child_data),
+    childContacts: parentToggleValue(inst?.allow_parent_child_contacts),
+  };
+}
+
+/** KID-2570: parents may tag their own children in newsfeed media. */
+export async function parentMediaTaggingAllowed(instituteId: string): Promise<boolean> {
+  if (!instituteId) return true;
+  const inst = await getInstitute(instituteId);
+  return parentToggleValue(inst?.allow_parent_media_tagging);
+}
+
+/** KID-2570: parents may edit their own child's profile/health fields. */
+export async function parentChildDataAllowed(instituteId: string): Promise<boolean> {
+  if (!instituteId) return true;
+  const inst = await getInstitute(instituteId);
+  return parentToggleValue(inst?.allow_parent_child_data);
+}
+
+/** KID-2570: parents may manage their own child's contacts. */
+export async function parentChildContactsAllowed(instituteId: string): Promise<boolean> {
+  if (!instituteId) return true;
+  const inst = await getInstitute(instituteId);
+  return parentToggleValue(inst?.allow_parent_child_contacts);
+}
+
 
 // ---------- Closing days (KID-2568) ----------
 // KID-2568: one-time absorption of the legacy `institute.closing_days` seed
@@ -3083,6 +3149,11 @@ export async function setNewsfeedPhotoTags(data: {
   }
   if (!post.media_url) {
     return { ok: false, error: "no_media", blockedChildIds: [], taggedChildIds: [] };
+  }
+  // KID-2570: defense in depth — the Parents toggle is re-read at the data
+  // layer so a future parent tagging surface cannot skip the action guard.
+  if (data.role === "parent" && !(await parentMediaTaggingAllowed(data.instituteId))) {
+    return { ok: false, error: "forbidden", blockedChildIds: [], taggedChildIds: [] };
   }
   if (!(await newsfeedPostVisibleToStaff(data.instituteId, data.accountId, data.role, data.postId))) {
     return { ok: false, error: "forbidden", blockedChildIds: [], taggedChildIds: [] };
@@ -4967,6 +5038,33 @@ export async function updateChildDetails(childId: string, patch: {
   if (fields.length === 0) return;
   values.push(childId);
   await queryRun(`UPDATE child SET ${fields.join(", ")} WHERE id = ?`, ...values);
+}
+
+/** KID-2570: upsert the health block shown on the child profile. One row per
+ *  child (createChild writes it, legacy rows may be missing it). */
+export async function upsertChildHealth(
+  childId: string,
+  data: { allergies?: string | null; conditions?: string | null; notes?: string | null }
+): Promise<void> {
+  const existing = await queryGet("SELECT id FROM child_health WHERE child_id = ? LIMIT 1", childId);
+  if (existing) {
+    await queryRun(
+      "UPDATE child_health SET allergies = ?, conditions = ?, notes = ?, updated_at = CURRENT_TIMESTAMP WHERE child_id = ?",
+      data.allergies ?? "",
+      data.conditions ?? "",
+      data.notes ?? "",
+      childId
+    );
+    return;
+  }
+  await queryRun(
+    "INSERT INTO child_health (id, child_id, allergies, conditions, notes) VALUES (?, ?, ?, ?, ?)",
+    uid(),
+    childId,
+    data.allergies ?? "",
+    data.conditions ?? "",
+    data.notes ?? ""
+  );
 }
 
 export async function updateStaffPhoto(staffId: string, photoUrl: string | null): Promise<void> {
