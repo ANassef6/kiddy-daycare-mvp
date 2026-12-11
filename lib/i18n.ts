@@ -125,6 +125,10 @@ export const en = {
     settingsGeneral: "General",
     settingsOpening: "Opening",
     settingsClosings: "Closings",
+    // KID-2569: the Communication section of the Settings group.
+    settingsCommunication: "Communication",
+    settingsNewsfeed: "Newsfeed posts",
+    settingsMessenger: "Messenger",
     centerDetails: "Center details",
     rooms: "Rooms",
     signOut: "Sign out",
@@ -382,6 +386,9 @@ export const en = {
     tagErrorNoMedia: "This post has no photo to tag.",
     addCommentPlaceholder: "Add a comment…",
     comment: "Comment",
+    // KID-2569: per-post comments override + the hidden-comment state.
+    allowComments: "Allow comments",
+    commentsDisabled: "Comments are turned off for this post.",
     composerTitle: "New post — composer (recipients + attachment)",
     postUpdate: "Post an update",
     writeHere: "Click here and write…",
@@ -611,6 +618,9 @@ export const en = {
     threadReplyBlocked:
       "You cannot reply in this thread. Start a new message with staff assigned to your child's classroom instead.",
     sendFailedGeneric: "Your message was not sent. Check the details and try again.",
+    // KID-2569: the center turned staff <-> parent messaging off.
+    sendDisabled:
+      "Messaging is turned off by your daycare. Contact the front desk if you need to reach someone.",
     // KID-534 (KID-482 D-2): a transient read failure used to throw during
     // render and surface as a server-side 500. The page now degrades to this
     // recoverable state instead — nothing was lost, the page just refreshes.
@@ -734,6 +744,40 @@ export const en = {
       "Enter a valid date range — the end date cannot be before the start date.",
     closingErrorRoom: "Pick a classroom for a classroom closing.",
     closingErrorNotFound: "That closing day no longer exists.",
+    // KID-2569: Communication settings — Newsfeed posts + Messenger.
+    communicationSaved: "Communication settings saved.",
+    newsfeedSettingsTitle: "Newsfeed comments",
+    newsfeedSettingsHint:
+      "The center-wide default for new posts. A poster can still turn comments off on a single post. When a post has comments off, its existing comments are hidden and new comments are refused.",
+    newsfeedCommentsEnabled: "Allow comments on new posts",
+    newsfeedCommentsEnabledHint:
+      "On: new posts allow comments unless the poster turns them off. Off: new posts start with comments off; the poster can still turn them on for a single post.",
+    messengerSettingsTitle: "Messenger",
+    messengerSettingsHint:
+      "Control who can message whom. These switches apply to the web and mobile apps and are enforced on the server.",
+    messengerStaffParentEnabled: "Staff and parents can message each other",
+    messengerStaffParentEnabledHint:
+      "When off, parents cannot message staff and staff cannot message parents. Existing threads stay visible only to their participants.",
+    messengerStaffStaffEnabled: "Staff can message other staff",
+    messengerStaffStaffEnabledHint:
+      "When off, staff can no longer start or reply to staff-only conversations.",
+    messengerMonitoringEnabled: "Owner and admin monitoring",
+    messengerMonitoringEnabledHint:
+      "When on, owners and admins can open staff–parent threads in a read-only view. Every view is written to the monitoring log (who viewed which thread, and when). Default is off.",
+    messengerMonitoringLink: "Open the monitoring view",
+    messengerMonitoringTitle: "Staff–parent monitoring",
+    messengerMonitoringHint:
+      "Read-only view of staff–parent conversations. You cannot send or reply here. Every thread you open is recorded in the monitoring log.",
+    messengerMonitoringNone: "No staff–parent threads yet.",
+    messengerMonitoringDisabled: "Monitoring is turned off. Enable it on the Messenger settings page first.",
+    messengerMonitoringViewOnly: "Read-only monitoring view",
+    messengerMonitoringThread: "Thread",
+    messengerMonitoringBack: "Back to monitoring",
+    messengerMonitoringLog: "Monitoring log",
+    messengerMonitoringLogEmpty: "No monitoring views recorded yet.",
+    messengerMonitoringViewedAt: "Viewed at",
+    messengerMonitoringViewedBy: "Viewer",
+    messengerMonitoringSelect: "Open",
     centerDetails: "Center details",
     centerName: "Center name",
     // KID-2486: the center name is read-only here — the platform sets it.
@@ -2897,6 +2941,10 @@ export const ar = {
     settingsGeneral: "عام",
     settingsOpening: "أوقات العمل",
     settingsClosings: "أيام الإغلاق",
+    // KID-2569: the Communication section of the Settings group.
+    settingsCommunication: "التواصل",
+    settingsNewsfeed: "منشورات الأخبار",
+    settingsMessenger: "الرسائل",
     centerDetails: "بيانات المركز",
     rooms: "الفصول",
     signOut: "تسجيل الخروج",
@@ -3141,6 +3189,9 @@ export const ar = {
     tagErrorNoMedia: "لا توجد صورة في هذا المنشور لإضافة وسوم لها.",
     addCommentPlaceholder: "أضف تعليقًا…",
     comment: "تعليق",
+    // KID-2569: per-post comments override + the hidden-comment state.
+    allowComments: "السماح بالتعليقات",
+    commentsDisabled: "التعليقات متوقفة لهذا المنشور.",
     composerTitle: "منشور جديد — المحرّر (المستلمون + المرفق)",
     postUpdate: "انشر تحديثًا",
     writeHere: "اضغط هنا واكتب…",
@@ -3353,6 +3404,9 @@ export const ar = {
     threadReplyBlocked:
       "لا يمكنك الرد في هذه المحادثة. ابدأ رسالة جديدة مع الموظفين المعيّنين في فصل طفلك.",
     sendFailedGeneric: "لم تُرسل رسالتك. راجع التفاصيل وحاول مرة أخرى.",
+    // KID-2569: messaging turned off by the center.
+    sendDisabled:
+      "الرسائل متوقفة من قِبل الحضانة. تواصل مع مكتب الاستقبال إذا احتجت للتحدث مع أحد.",
     // KID-534 (KID-482 D-2) — mirror of the English recovery copy.
     loadFailedTitle: "تعذر تحميل بعض أجزاء محادثاتك",
     loadFailedHint:
@@ -3471,6 +3525,40 @@ export const ar = {
     closingErrorDates: "أدخل نطاق تواريخ صحيحًا — لا يمكن أن تكون نهاية النطاق قبل بدايته.",
     closingErrorRoom: "اختر فصلًا لإغلاق خاص بفصل.",
     closingErrorNotFound: "يوم الإغلاق هذا لم يعد موجودًا.",
+    // KID-2569: Communication settings — Newsfeed posts + Messenger.
+    communicationSaved: "تم حفظ إعدادات التواصل.",
+    newsfeedSettingsTitle: "تعليقات الأخبار",
+    newsfeedSettingsHint:
+      "الإعداد الافتراضي على مستوى المركز للمنشورات الجديدة. يمكن للناشر إيقاف التعليقات على منشور واحد. عند إيقاف تعليقات منشور، تُخفى تعليقاته الحالية ويُرفض أي تعليق جديد.",
+    newsfeedCommentsEnabled: "السماح بالتعليقات على المنشورات الجديدة",
+    newsfeedCommentsEnabledHint:
+      "تشغيل: تسمح المنشورات الجديدة بالتعليقات إلا إذا أوقفها الناشر. إيقاف: تبدأ المنشورات الجديدة بتعليقات متوقفة؛ ويمكن للناشر تشغيلها لمنشور واحد.",
+    messengerSettingsTitle: "الرسائل",
+    messengerSettingsHint:
+      "تحكّم في من يمكنه مراسلة من. تنطبق هذه المفاتيح على تطبيقي الويب والجوال وتُفرض على الخادم.",
+    messengerStaffParentEnabled: "يمكن للموظفين وأولياء الأمور مراسلة بعضهم",
+    messengerStaffParentEnabledHint:
+      "عند الإيقاف، لا يمكن لأولياء الأمور مراسلة الموظفين ولا للموظفين مراسلة أولياء الأمور. تبقى المحادثات الحالية مرئية لمشاركيها فقط.",
+    messengerStaffStaffEnabled: "يمكن للموظفين مراسلة الموظفين الآخرين",
+    messengerStaffStaffEnabledHint:
+      "عند الإيقاف، لا يمكن للموظفين بدء محادثات الموظفين فقط أو الرد عليها.",
+    messengerMonitoringEnabled: "مراقبة المالك والمسؤول",
+    messengerMonitoringEnabledHint:
+      "عند التشغيل، يمكن للمالك والمسؤول فتح محادثات الموظفين وأولياء الأمور في عرض للقراءة فقط. تُسجَّل كل مشاهدة في سجل المراقبة (من شاهد أي محادثة ومتى). الافتراضي هو الإيقاف.",
+    messengerMonitoringLink: "افتح عرض المراقبة",
+    messengerMonitoringTitle: "مراقبة محادثات الموظفين وأولياء الأمور",
+    messengerMonitoringHint:
+      "عرض للقراءة فقط لمحادثات الموظفين وأولياء الأمور. لا يمكنك الإرسال أو الرد هنا. تُسجَّل كل محادثة تفتحها في سجل المراقبة.",
+    messengerMonitoringNone: "لا توجد محادثات بين الموظفين وأولياء الأمور بعد.",
+    messengerMonitoringDisabled: "المراقبة متوقفة. شغّلها من صفحة إعدادات الرسائل أولًا.",
+    messengerMonitoringViewOnly: "عرض مراقبة للقراءة فقط",
+    messengerMonitoringThread: "المحادثة",
+    messengerMonitoringBack: "العودة إلى المراقبة",
+    messengerMonitoringLog: "سجل المراقبة",
+    messengerMonitoringLogEmpty: "لم تُسجَّل أي مشاهدات مراقبة بعد.",
+    messengerMonitoringViewedAt: "وقت المشاهدة",
+    messengerMonitoringViewedBy: "المشاهد",
+    messengerMonitoringSelect: "فتح",
     centerDetails: "بيانات المركز",
     centerName: "اسم المركز",
     // KID-2486: اسم المركز للقراءة فقط هنا — تضبطه المنصة.

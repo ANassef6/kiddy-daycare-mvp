@@ -125,7 +125,15 @@ import {
   notifyClosingDay,
   closingDayGateForChild,
   closingDayGateForDaycare,
+  threadParticipantRoles,
+  threadParticipantIds,
 } from "@/lib/store";
+import {
+  messagingFlagsFromInstitute,
+  messagingKindAllowed,
+  pairMessagingKind,
+  threadMessagingKind,
+} from "@/lib/messaging-policy";
 import type { WorkingWeek } from "@/lib/working-hours";
 import { evaluatePickupTime } from "@/lib/pickup-policy";
 import {
@@ -2122,11 +2130,19 @@ export async function createNewsfeedAction(formData: FormData) {
   const me = await authAccount();
   await ensureSchema();
   const instituteId = await firstInstituteId();
+  // KID-2569: the composer posts hidden "0" + checkbox "1". When the field is
+  // absent (older clients) the poster follows the center default; an explicit
+  // unchecked box turns comments off for this post only.
+  const allowComments =
+    formData.get("allowComments") === null
+      ? undefined
+      : formData.getAll("allowComments").includes("1");
   const post = await createNewsfeedPost({
     instituteId,
     accountId: me.accountId,
     body: String(formData.get("body") ?? ""),
     tagChildIds: formData.getAll("childIds").map(String),
+    allowComments,
   });
   // KID-477: one audit row per newsfeed post (never the body text).
   if (instituteId) {
@@ -2137,7 +2153,7 @@ export async function createNewsfeedAction(formData: FormData) {
       entityType: "newsfeed_post",
       entityId: String(post.id),
       summary: "Posted to the newsfeed",
-      metadata: { taggedChildren: formData.getAll("childIds").length },
+      metadata: { taggedChildren: formData.getAll("childIds").length, allowComments: Number(post.allow_comments ?? 1) === 1 },
     });
   }
   redirect("/portal/newsfeed");
@@ -2156,6 +2172,16 @@ export async function commentAction(formData: FormData) {
   if (!postId || !instituteId || !(await newsfeedPostVisibleToAccount(instituteId, me.accountId, me.role, postId))) {
     console.error("KID-2535 refused a comment on an invisible or foreign post:", me.email);
     redirect(withQueryParam(back, "commentError", "forbidden"));
+  }
+  // KID-2569: a post with comments off refuses every write server-side, not
+  // just hiding the composer. Read the flag from the same tenant-scoped post.
+  const postRow = await queryGet(
+    "SELECT allow_comments FROM newsfeed_post WHERE id = ? AND institute_id = ?",
+    postId,
+    instituteId
+  );
+  if (Number(postRow?.allow_comments ?? 1) === 0) {
+    redirect(withQueryParam(back, "commentError", "closed"));
   }
   const comment = await addComment(
     postId,
@@ -3490,6 +3516,65 @@ export async function saveWorkingHoursAction(formData: FormData) {
   return { ok: true, days: Object.keys(week).length };
 }
 
+// KID-2569: Communication > Newsfeed settings. One center-wide switch that is
+// the default for NEW posts; a poster can still override per post. The hidden
+// "0" + checkbox "1" pattern makes an unchecked save an explicit OFF.
+export async function saveNewsfeedSettingsAction(formData: FormData) {
+  const me = await requireAdmin();
+  await ensureSchema();
+  const instituteId = await firstInstituteId();
+  if (!instituteId) redirect("/portal/dashboard");
+  const enabled = formData.getAll("newsfeedCommentsEnabled").includes("1");
+  await updateInstitute(String(instituteId), { newsfeed_comments_enabled: enabled ? 1 : 0 });
+  await recordAuditEvent({
+    instituteId,
+    actorAccountId: me.accountId,
+    action: "update",
+    entityType: "institute_settings",
+    entityId: instituteId,
+    summary: "Updated the newsfeed comments setting",
+    metadata: { newsfeedCommentsEnabled: enabled },
+  });
+  revalidatePath("/portal/settings/newsfeed");
+  revalidatePath("/portal/newsfeed");
+  redirect("/portal/settings/newsfeed?saved=1");
+}
+
+// KID-2569: Communication > Messenger settings — staff<->parent and
+// staff<->staff messaging plus owner/admin monitoring. Defaults are ON, ON and
+// OFF respectively; a save posts every field so the state is explicit.
+export async function saveMessengerSettingsAction(formData: FormData) {
+  const me = await requireAdmin();
+  await ensureSchema();
+  const instituteId = await firstInstituteId();
+  if (!instituteId) redirect("/portal/dashboard");
+  const staffParent = formData.getAll("messagingStaffParentEnabled").includes("1");
+  const staffStaff = formData.getAll("messagingStaffStaffEnabled").includes("1");
+  const monitoring = formData.getAll("messagingMonitoringEnabled").includes("1");
+  await updateInstitute(String(instituteId), {
+    messaging_staff_parent_enabled: staffParent ? 1 : 0,
+    messaging_staff_staff_enabled: staffStaff ? 1 : 0,
+    messaging_monitoring_enabled: monitoring ? 1 : 0,
+  });
+  await recordAuditEvent({
+    instituteId,
+    actorAccountId: me.accountId,
+    action: "update",
+    entityType: "institute_settings",
+    entityId: instituteId,
+    summary: "Updated the messenger settings",
+    metadata: {
+      messagingStaffParentEnabled: staffParent,
+      messagingStaffStaffEnabled: staffStaff,
+      messagingMonitoringEnabled: monitoring,
+    },
+  });
+  revalidatePath("/portal/settings/messenger");
+  revalidatePath("/portal/messages");
+  revalidatePath("/child/messages");
+  redirect("/portal/settings/messenger?saved=1");
+}
+
 // KID-2568: create or edit one closing-day registry row (Center > Closings).
 // Dates are inclusive ISO keys; a single day posts start == end. A classroom
 // scope must carry a room of THIS institute; daycare scope clears the room.
@@ -4386,6 +4471,14 @@ export async function sendMessageAction(formData: FormData) {
   await ensureSchema();
   const instituteId = await firstInstituteId();
   if (recipient && body && instituteId) {
+    // KID-2569: the center can disable staff<->parent or staff<->staff
+    // messaging. Refuse before any attachment/row work, server-side.
+    const flags = messagingFlagsFromInstitute(await getInstitute(String(instituteId)));
+    const recipientAccount = await getAccount(recipient);
+    const kind = pairMessagingKind(me.role, recipientAccount?.role);
+    if (kind !== "other" && !messagingKindAllowed(kind, flags)) {
+      redirect(`/portal/messages?with=${recipient}&error=disabled`);
+    }
     const attachment = await resolveMessageAttachment(formData, String(instituteId), me);
     if (!attachment.ok) redirect(`/portal/messages?with=${recipient}&error=attachment`);
     const { latestPairThread } = await import("@/lib/store");
@@ -4469,7 +4562,17 @@ export async function sendComposerAction(formData: FormData) {
       : scopeRooms
   );
   const recipientIds = new Set<string>();
-  for (const pid of pickedParents) if (allowedParents.has(pid) && pid !== me.accountId) recipientIds.add(pid);
+  // KID-2569: track each candidate's role so the center's messaging toggles
+  // can drop a whole direction (staff<->parent / staff<->staff) before a thread
+  // or message row is written.
+  const recipientRoles = new Map<string, string>();
+  const flags = messagingFlagsFromInstitute(await getInstitute(String(instituteId)));
+  for (const pid of pickedParents) {
+    if (allowedParents.has(pid) && pid !== me.accountId) {
+      recipientIds.add(pid);
+      recipientRoles.set(pid, "parent");
+    }
+  }
 
   const channelNames: string[] = [];
   for (const rid of pickedRooms) {
@@ -4479,16 +4582,30 @@ export async function sendComposerAction(formData: FormData) {
     const mode = audienceByRoom.get(rid) ?? "whole";
     if (mode === "whole" || mode === "children") {
       for (const pid of await roomParentIds(String(instituteId), rid)) {
-        if (pid !== me.accountId) recipientIds.add(pid);
+        if (pid !== me.accountId) {
+          recipientIds.add(pid);
+          recipientRoles.set(pid, "parent");
+        }
       }
     }
     if (mode === "whole" || mode === "staff") {
       for (const sid of await roomStaffIds(String(instituteId), rid)) {
-        if (sid !== me.accountId) recipientIds.add(sid);
+        if (sid !== me.accountId) {
+          recipientIds.add(sid);
+          recipientRoles.set(sid, "staff");
+        }
       }
     }
   }
   if (recipientIds.size === 0) redirect("/portal/messages?error=norecipients");
+  // KID-2569: a disabled direction is refused server-side. If the picks were
+  // all in the disabled direction, tell the sender instead of silently sending
+  // to nobody; otherwise send only the still-allowed recipients.
+  for (const id of Array.from(recipientIds)) {
+    const kind = pairMessagingKind(me.role, recipientRoles.get(id) ?? "");
+    if (kind !== "other" && !messagingKindAllowed(kind, flags)) recipientIds.delete(id);
+  }
+  if (recipientIds.size === 0) redirect("/portal/messages?error=disabled");
 
   const recipients = Array.from(recipientIds);
   if (groupMode) {
@@ -4594,6 +4711,14 @@ export async function replyThreadAction(formData: FormData) {
   const thread = await threadForViewer(threadId, me.accountId);
   if (!thread) redirect("/portal/messages?error=thread");
   const backTo = returnTo.startsWith("/") ? returnTo : `/portal/messages?thread=${threadId}`;
+  // KID-2569: replying into a thread follows the same direction toggles as a
+  // new send. A staff<->parent or staff<->staff thread can be read-only when
+  // the owner turned that direction off.
+  const flags = messagingFlagsFromInstitute(await getInstitute(String(instituteId)));
+  const kind = threadMessagingKind(await threadParticipantRoles(threadId));
+  if (kind !== "other" && !messagingKindAllowed(kind, flags)) {
+    redirect(`${backTo}${backTo.includes("?") ? "&" : "?"}error=disabled`);
+  }
   const attachment = await resolveMessageAttachment(formData, String(instituteId), me);
   if (!attachment.ok) {
     const separator = backTo.includes("?") ? "&" : "?";
@@ -4663,6 +4788,12 @@ export async function sendParentMessageAction(formData: FormData) {
   const instituteId = await firstInstituteId();
   if (!instituteId) redirect("/child/messages");
 
+  // KID-2569: the owner can turn staff <-> parent messaging off. Parent
+  // messaging has no other direction, so refuse every parent send here — the
+  // page hides the composer too, but the server is authoritative.
+  const flags = messagingFlagsFromInstitute(await getInstitute(String(instituteId)));
+  if (!flags.staffParent) redirect("/child/messages?error=disabled");
+
   // KID-2455: one optional attachment per message, resolved before any write so
   // a bad file never leaves a body-only message behind.
   const attachment = await resolveMessageAttachment(formData, String(instituteId), me);
@@ -4703,6 +4834,7 @@ export async function sendParentMessageAction(formData: FormData) {
               participantIds: await threadParticipantIds(threadId),
               creatorRole: thread.creator_role,
               allowedStaffIds: allowedIds,
+              staffParentMessagingEnabled: flags.staffParent,
             })
           ) {
             redirect("/child/messages?error=thread-reply");
@@ -5571,8 +5703,13 @@ export async function createNewsfeedWithAttachmentAction(formData: FormData) {
   // KID-53 #1 / KID-104 #6: pre-defined recipient channels scoped by role.
   // The helper also enforces on the server that only admins may use Center.
   const tagChildIds = await resolveNewsfeedRecipients(formData, me, instituteId);
+  // KID-2569: per-post comments override (hidden "0" + checkbox "1").
+  const allowComments =
+    formData.get("allowComments") === null
+      ? undefined
+      : formData.getAll("allowComments").includes("1");
   if (body) {
-    const post = await createNewsfeedPost({ instituteId, accountId: me.accountId, body, mediaUrl, tagChildIds });
+    const post = await createNewsfeedPost({ instituteId, accountId: me.accountId, body, mediaUrl, tagChildIds, allowComments });
     // KID-477: one audit row per newsfeed post (never the body text).
     if (instituteId) {
       await recordAuditEvent({
@@ -5582,7 +5719,7 @@ export async function createNewsfeedWithAttachmentAction(formData: FormData) {
         entityType: "newsfeed_post",
         entityId: String(post.id),
         summary: "Posted to the newsfeed",
-        metadata: { taggedChildren: tagChildIds.length, hasMedia: !!mediaUrl },
+        metadata: { taggedChildren: tagChildIds.length, hasMedia: !!mediaUrl, allowComments: Number(post.allow_comments ?? 1) === 1 },
       });
     }
   }

@@ -2753,21 +2753,40 @@ export async function recentReports(instituteId: string, limit = 50, accountId?:
 }
 
 // ---------- Newsfeed ----------
+// KID-2569: the center default for a new post, read fresh at creation so a
+// switch change applies to the next post without any cache.
+async function newsfeedCommentsDefault(instituteId: string): Promise<boolean> {
+  const row = await queryGet(
+    "SELECT newsfeed_comments_enabled FROM institute WHERE id = ?",
+    instituteId
+  );
+  return Number(row?.newsfeed_comments_enabled ?? 1) !== 0;
+}
+
 export async function createNewsfeedPost(data: {
   instituteId: string;
   accountId: string;
   body: string;
   mediaUrl?: string;
   tagChildIds?: string[];
+  /** KID-2569: per-post comments override. Omitted = center default. */
+  allowComments?: boolean;
 }): Promise<Row> {
   const id = uid();
+  // KID-2569: the per-post flag is defaulted from the center's switch at
+  // creation, so a poster who does not override follows the center setting.
+  let allowComments = data.allowComments;
+  if (allowComments === undefined) {
+    allowComments = await newsfeedCommentsDefault(data.instituteId);
+  }
   await queryRun(
-    "INSERT INTO newsfeed_post (id, institute_id, account_id, body, media_url) VALUES (?, ?, ?, ?, ?)",
+    "INSERT INTO newsfeed_post (id, institute_id, account_id, body, media_url, allow_comments) VALUES (?, ?, ?, ?, ?, ?)",
     id,
     data.instituteId,
     data.accountId,
     data.body,
-    data.mediaUrl ?? null
+    data.mediaUrl ?? null,
+    allowComments ? 1 : 0
   );
   for (const cid of data.tagChildIds ?? []) {
     await queryRun("INSERT INTO newsfeed_tag (post_id, child_id) VALUES (?, ?) ON CONFLICT DO NOTHING", id, cid);
@@ -2834,7 +2853,9 @@ async function listNewsfeedImpl(instituteId: string, forAccountId?: string): Pro
   const rows = await queryAll(
     `SELECT p.*, a.full_name AS author_name, a.role AS author_role,
             (SELECT COUNT(*) FROM newsfeed_like l WHERE l.post_id = p.id) AS like_count,
-            (SELECT COUNT(*) FROM newsfeed_comment c WHERE c.post_id = p.id) AS comment_count,
+            CASE WHEN p.allow_comments = 0 THEN 0
+                 ELSE (SELECT COUNT(*) FROM newsfeed_comment c WHERE c.post_id = p.id)
+            END AS comment_count,
             EXISTS(SELECT 1 FROM newsfeed_like l WHERE l.post_id = p.id AND l.account_id = ?) AS liked
      FROM newsfeed_post p
      JOIN account a ON a.id = p.account_id
@@ -2891,7 +2912,9 @@ async function listNewsfeedImpl(instituteId: string, forAccountId?: string): Pro
     }
     for (const commentRow of commentRows as Array<Row & { post_id: string }>) {
       const post = byId.get(String(commentRow.post_id));
-      if (post) (post.comments as unknown[]).push(commentRow);
+      // KID-2569: comments on a post whose comments are off stay in the table
+      // but are hidden from every feed read — the UI never receives them.
+      if (post && Number(post.allow_comments ?? 1) !== 0) (post.comments as unknown[]).push(commentRow);
     }
     for (const likeRow of likeRows as Array<Row & { post_id: string }>) {
       const post = byId.get(String(likeRow.post_id));
@@ -3251,14 +3274,15 @@ export async function addComment(
   instituteId?: string
 ): Promise<Row | null> {
   // KID-2535/F-03: same tenant constraint on the comment write.
-  if (instituteId) {
-    const post = await queryGet(
-      "SELECT id FROM newsfeed_post WHERE id = ? AND institute_id = ? LIMIT 1",
-      postId,
-      instituteId
-    );
-    if (!post) return null;
-  }
+  // KID-2569: a post with comments off refuses the write server-side, so a
+  // tampered client cannot add a comment the UI would then hide.
+  const post = await queryGet(
+    `SELECT id, allow_comments FROM newsfeed_post
+     WHERE id = ?${instituteId ? " AND institute_id = ?" : ""} LIMIT 1`,
+    ...(instituteId ? [postId, instituteId] : [postId])
+  );
+  if (!post) return null;
+  if (Number(post.allow_comments ?? 1) === 0) return null;
   const id = uid();
   await queryRun("INSERT INTO newsfeed_comment (id, post_id, account_id, body) VALUES (?, ?, ?, ?)", id, postId, accountId, body);
   return (await queryGet("SELECT * FROM newsfeed_comment WHERE id = ?", id))!;
@@ -3661,6 +3685,137 @@ export async function threadMessages(threadId: string): Promise<Row[]> {
   );
 }
 
+// ---------- KID-2569: messaging policy + monitoring ----------
+
+/** Roles of every participant of a thread (one row per participant account). */
+export async function threadParticipantRoles(threadId: string): Promise<string[]> {
+  const rows = await queryAll(
+    `SELECT a.role FROM message_thread_participant p
+     JOIN account a ON a.id = p.account_id
+     WHERE p.thread_id = ?`,
+    threadId
+  );
+  return rows.map((r) => String(r.role ?? ""));
+}
+
+/**
+ * Staff <-> parent threads available to the owner/admin monitoring surface.
+ * Only threads that mix at least one parent account with at least one
+ * staff-side account qualify; names travel with the row for the list.
+ */
+export async function listStaffParentThreads(instituteId: string): Promise<Row[]> {
+  const threads = await queryAll(
+    `SELECT t.*, t.title AS thread_title,
+            (SELECT body FROM message WHERE thread_id = t.id ORDER BY created_at DESC LIMIT 1) AS last_message,
+            (SELECT created_at FROM message WHERE thread_id = t.id ORDER BY created_at DESC LIMIT 1) AS last_at
+     FROM message_thread t
+     WHERE t.institute_id = ?
+       AND EXISTS (SELECT 1 FROM message_thread_participant p
+                   JOIN account a ON a.id = p.account_id
+                   WHERE p.thread_id = t.id AND a.role = 'parent')
+       AND EXISTS (SELECT 1 FROM message_thread_participant p
+                   JOIN account a ON a.id = p.account_id
+                   WHERE p.thread_id = t.id AND a.role IN ('staff','admin','owner'))
+     ORDER BY last_at DESC`,
+    instituteId
+  );
+  if (threads.length === 0) return [];
+  const ids = threads.map((t) => String(t.id));
+  const participantRows = await queryAll(
+    `SELECT p.thread_id, a.full_name, a.role
+     FROM message_thread_participant p
+     JOIN account a ON a.id = p.account_id
+     WHERE p.thread_id IN (${ids.map(() => "?").join(", ")})
+     ORDER BY a.full_name ASC`,
+    ...ids
+  );
+  const namesByThread = new Map<string, string[]>();
+  const rolesByThread = new Map<string, string[]>();
+  for (const row of participantRows) {
+    const key = String(row.thread_id);
+    const name = String(row.full_name ?? "").trim();
+    if (name) namesByThread.set(key, [...(namesByThread.get(key) ?? []), name]);
+    rolesByThread.set(key, [...(rolesByThread.get(key) ?? []), String(row.role ?? "")]);
+  }
+  for (const thread of threads) {
+    const key = String(thread.id);
+    thread.participant_names = namesByThread.get(key) ?? [];
+    thread.participant_roles = rolesByThread.get(key) ?? [];
+  }
+  return threads;
+}
+
+/**
+ * A single staff <-> parent thread for the monitoring surface, tenant-scoped.
+ * Returns undefined for a foreign/invisible thread, a thread with no parent
+ * participant, or a staff-only thread — monitoring never reaches those.
+ */
+export async function threadForMonitor(
+  threadId: string,
+  instituteId: string
+): Promise<Row | undefined> {
+  const thread = await queryGet(
+    `SELECT t.*,
+            (SELECT role FROM account WHERE id = t.created_by_account_id) AS creator_role
+     FROM message_thread t
+     WHERE t.id = ? AND t.institute_id = ?`,
+    threadId,
+    instituteId
+  );
+  if (!thread) return undefined;
+  const participants = await queryAll(
+    `SELECT p.account_id, a.full_name, a.role
+     FROM message_thread_participant p
+     JOIN account a ON a.id = p.account_id
+     WHERE p.thread_id = ?`,
+    threadId
+  );
+  const roles = participants.map((r) => String(r.role ?? ""));
+  const { threadMessagingKind } = await import("./messaging-policy");
+  if (threadMessagingKind(roles) !== "staff-parent") return undefined;
+  const nameById: Record<string, string> = {};
+  for (const row of participants) nameById[String(row.account_id)] = String(row.full_name ?? "?");
+  return {
+    ...thread,
+    participant_ids: participants.map((r) => String(r.account_id)),
+    participant_roles: roles,
+    participant_names: nameById,
+  };
+}
+
+/** Append one monitoring audit row (who viewed which thread, when). */
+export async function recordThreadView(input: {
+  instituteId: string;
+  threadId: string;
+  viewerAccountId: string;
+  viewerName?: string | null;
+}): Promise<void> {
+  await queryRun(
+    `INSERT INTO message_thread_view_log
+      (id, institute_id, thread_id, viewer_account_id, viewer_name)
+     VALUES (?, ?, ?, ?, ?)`,
+    uid(),
+    input.instituteId,
+    input.threadId,
+    input.viewerAccountId,
+    input.viewerName ?? null
+  );
+}
+
+/** Recent monitoring reads, newest first, for the settings page. */
+export async function listThreadViewLog(instituteId: string, limit = 25): Promise<Row[]> {
+  return queryAll(
+    `SELECT l.*, t.title AS thread_title
+     FROM message_thread_view_log l
+     LEFT JOIN message_thread t ON t.id = l.thread_id
+     WHERE l.institute_id = ?
+     ORDER BY l.viewed_at DESC
+     LIMIT ?`,
+    instituteId,
+    limit
+  );
+}
+
 export async function threadsForAccount(
   accountId: string,
   opts?: { archived?: boolean }
@@ -3741,7 +3896,7 @@ export async function setThreadArchived(
  */
 export async function threadsForAccountScoped(
   accountId: string,
-  opts?: { archived?: boolean }
+  opts?: { archived?: boolean; staffParentMessagingEnabled?: boolean }
 ): Promise<Row[]> {
   const threads = await threadsForAccount(accountId, opts);
   const staff = await classroomStaffForParent(accountId);
@@ -3756,6 +3911,8 @@ export async function threadsForAccountScoped(
         participantIds: participants,
         creatorRole: th.creator_role,
         allowedStaffIds: allowedIds,
+        // KID-2569: the center's staff <-> parent switch also gates the list.
+        staffParentMessagingEnabled: opts?.staffParentMessagingEnabled,
       })
     ) {
       out.push(th);

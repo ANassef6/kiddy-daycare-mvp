@@ -56,6 +56,13 @@ export function sqliteSchema(db: any): void {
     -- read-only state, room/child caps and the bus gate do not apply).
     -- Mirror of supabase/migrations/0066.
     demo_exempt INTEGER NOT NULL DEFAULT 0,
+    -- KID-2569: Communication settings. The newsfeed flag is the default for
+    -- NEW posts (a poster can override per post). Messaging flags default ON
+    -- to preserve current behavior; monitoring defaults OFF (opt-in).
+    newsfeed_comments_enabled INTEGER NOT NULL DEFAULT 1,
+    messaging_staff_parent_enabled INTEGER NOT NULL DEFAULT 1,
+    messaging_staff_staff_enabled INTEGER NOT NULL DEFAULT 1,
+    messaging_monitoring_enabled INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
@@ -303,6 +310,9 @@ export function sqliteSchema(db: any): void {
     account_id TEXT NOT NULL REFERENCES account(id) ON DELETE CASCADE,
     body TEXT NOT NULL,
     media_url TEXT,
+    -- KID-2569: per-post override of the center's newsfeed comments switch.
+    -- Defaulted from institute.newsfeed_comments_enabled at creation.
+    allow_comments INTEGER NOT NULL DEFAULT 1,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
@@ -357,6 +367,22 @@ export function sqliteSchema(db: any): void {
     archived_at TEXT,
     PRIMARY KEY (thread_id, account_id)
   );
+
+  -- KID-2569: monitoring audit trail — one row per owner/admin view of a
+  -- staff <-> parent thread on the monitoring surface (mirror of
+  -- supabase/migrations/0070_kid2569_communication_settings.sql).
+  CREATE TABLE IF NOT EXISTS message_thread_view_log (
+    id TEXT PRIMARY KEY,
+    institute_id TEXT NOT NULL REFERENCES institute(id) ON DELETE CASCADE,
+    thread_id TEXT NOT NULL REFERENCES message_thread(id) ON DELETE CASCADE,
+    viewer_account_id TEXT REFERENCES account(id) ON DELETE SET NULL,
+    viewer_name TEXT,
+    viewed_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_thread_view_log_institute
+    ON message_thread_view_log (institute_id, viewed_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_thread_view_log_thread
+    ON message_thread_view_log (thread_id, viewed_at DESC);
 
   -- KID-2543: idx_message_thread is created at the end, after message.thread_id
   -- is guaranteed to exist on legacy databases.
@@ -1178,6 +1204,29 @@ export function sqliteSchema(db: any): void {
   // KID-2554: mirror of supabase/migrations/0066_kid2554_demo_exempt.sql.
   if (!instCols.some((c) => c.name === "demo_exempt")) {
     db.exec("ALTER TABLE institute ADD COLUMN demo_exempt INTEGER NOT NULL DEFAULT 0");
+  }
+  // KID-2569: mirror of supabase/migrations/0070 — Communication settings for
+  // databases created before the columns existed. The defaults reproduce the
+  // current behavior (newsfeed comments + both messaging directions ON,
+  // monitoring OFF).
+  if (!instCols.some((c) => c.name === "newsfeed_comments_enabled")) {
+    db.exec("ALTER TABLE institute ADD COLUMN newsfeed_comments_enabled INTEGER NOT NULL DEFAULT 1");
+  }
+  if (!instCols.some((c) => c.name === "messaging_staff_parent_enabled")) {
+    db.exec("ALTER TABLE institute ADD COLUMN messaging_staff_parent_enabled INTEGER NOT NULL DEFAULT 1");
+  }
+  if (!instCols.some((c) => c.name === "messaging_staff_staff_enabled")) {
+    db.exec("ALTER TABLE institute ADD COLUMN messaging_staff_staff_enabled INTEGER NOT NULL DEFAULT 1");
+  }
+  if (!instCols.some((c) => c.name === "messaging_monitoring_enabled")) {
+    db.exec("ALTER TABLE institute ADD COLUMN messaging_monitoring_enabled INTEGER NOT NULL DEFAULT 0");
+  }
+  // KID-2569: per-post comments override for databases created before it.
+  // Existing posts keep comments on (the implicit pre-migration behavior).
+  const newsfeedPostCols = db.prepare("PRAGMA table_info(newsfeed_post)").all() as { name: string }[];
+  if (newsfeedPostCols.length > 0 && !newsfeedPostCols.some((c) => c.name === "allow_comments")) {
+    db.exec("ALTER TABLE newsfeed_post ADD COLUMN allow_comments INTEGER NOT NULL DEFAULT 1");
+    db.exec("CREATE INDEX IF NOT EXISTS idx_newsfeed_post_comments ON newsfeed_post (institute_id, allow_comments)");
   }
   try {
     db.exec("UPDATE institute SET timezone = 'Africa/Cairo' WHERE timezone IS NULL OR TRIM(timezone) = ''");

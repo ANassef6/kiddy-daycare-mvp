@@ -33,6 +33,12 @@ export interface ParentThreadAccess {
   creatorRole: string | null | undefined;
   /** Staff accounts assigned to the parent's children's rooms. */
   allowedStaffIds: ReadonlySet<string>;
+  /**
+   * KID-2569: the center's staff <-> parent messaging switch. `false` means the
+   * owner turned parent messaging off, so no thread is usable. Omitted keeps
+   * the pre-toggle behavior (allowed), which keeps legacy callers unchanged.
+   */
+  staffParentMessagingEnabled?: boolean;
 }
 
 /**
@@ -40,11 +46,14 @@ export interface ParentThreadAccess {
  *
  * A thread with no other participant is never usable (the parent would be
  * talking to themselves). A missing creator role (legacy threads) falls back to
- * the room rule, which is the safe direction.
+ * the room rule, which is the safe direction. KID-2569: the center-wide
+ * staff <-> parent switch is checked first — off means no parent thread usage.
  */
 export function parentMayUseThread(access: ParentThreadAccess): boolean {
+  if (access.staffParentMessagingEnabled === false) return false;
   const others = access.participantIds.filter((id) => id !== access.viewerId);
   if (others.length === 0) return false;
   if (isStaffSideRole(access.creatorRole)) return true;
   return others.every((id) => access.allowedStaffIds.has(id));
 }
+

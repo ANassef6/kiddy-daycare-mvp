@@ -1,6 +1,7 @@
 import { requireSession } from "@/lib/require";
 import { resolveTenantInstituteId } from "@/lib/tenant";
-import { listNewsfeed, listChildren, listRooms, staffRooms } from "@/lib/store";
+import { listNewsfeed, listChildren, listRooms, staffRooms, getInstitute } from "@/lib/store";
+import { messagingFlagsFromInstitute } from "@/lib/messaging-policy";
 import { createNewsfeedWithAttachmentAction, commentAction, toggleLikeAction } from "@/lib/actions";
 import RecipientsPicker from "@/components/RecipientsPicker";
 import MediaUploadForm from "@/components/MediaUploadForm";
@@ -36,6 +37,9 @@ export default async function PortalNewsfeedPage(props: {
   const t = (key: string, vars?: Record<string, string | number>) => tr(dict, key, vars);
   const iid = await resolveTenantInstituteId();
   await recordToolUsage({ instituteId: String(iid ?? "") || null, accountId: session.accountId, toolKey: "newsfeed", source: "portal", metadata: null });
+  // KID-2569: the center switch is the default for NEW posts (the poster can
+  // still override per post).
+  const commentsDefault = messagingFlagsFromInstitute(iid ? await getInstitute(iid) : null).newsfeedComments;
   // KID-103: composer children and visible posts are scoped to assigned classrooms.
   const [posts, children, rooms] = await Promise.all([
     iid ? listNewsfeed(iid, session.accountId) : Promise.resolve([]),
@@ -139,6 +143,14 @@ export default async function PortalNewsfeedPage(props: {
           </div>
         </div>
         <div className="mt-2"><button className="btn btn-primary" type="submit">{t("learning.post")}</button></div>
+        {/* KID-2569: per-post comments override, defaulted from the center's
+            Communication > Newsfeed setting. Hidden 0 + checkbox 1 makes an
+            unchecked save an explicit OFF for this post only. */}
+        <label className="row small mt-2" style={{ gap: 8, alignItems: "center" }}>
+          <input type="hidden" name="allowComments" value="0" />
+          <input type="checkbox" name="allowComments" value="1" defaultChecked={commentsDefault} />
+          {t("newsfeed.allowComments")}
+        </label>
         </MediaUploadForm>
       </details>
 
@@ -196,16 +208,26 @@ export default async function PortalNewsfeedPage(props: {
               ))}
             <div className="small muted mt-2" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
               <NewsfeedLikers likers={post.likers ?? []} count={Number(post.like_count ?? 0)} dict={dict} />
-              <span>· {t("newsfeed.commentsCount", { count: Number(post.comment_count ?? 0) })}</span>
+              {Number(post.allow_comments ?? 1) !== 0 && (
+                <span>· {t("newsfeed.commentsCount", { count: Number(post.comment_count ?? 0) })}</span>
+              )}
             </div>
-            {post.comments?.map((c: any) => (
-              <div className="small mt-1" key={c.id}><strong>{c.full_name}:</strong> {c.body}</div>
-            ))}
-            <form action={commentAction} className="row mt-3">
-              <input type="hidden" name="postId" value={post.id} />
-              <input className="input" name="body" placeholder={t("parent.newsfeedCommentPlaceholder")} required style={{ flex: 1 }} />
-              <button className="btn btn-ghost" type="submit">{t("parent.newsfeedCommentAction")}</button>
-            </form>
+            {/* KID-2569: comments off hides every existing comment and the
+                composer; the write is also refused server-side. */}
+            {Number(post.allow_comments ?? 1) !== 0 ? (
+              <>
+                {post.comments?.map((c: any) => (
+                  <div className="small mt-1" key={c.id}><strong>{c.full_name}:</strong> {c.body}</div>
+                ))}
+                <form action={commentAction} className="row mt-3">
+                  <input type="hidden" name="postId" value={post.id} />
+                  <input className="input" name="body" placeholder={t("parent.newsfeedCommentPlaceholder")} required style={{ flex: 1 }} />
+                  <button className="btn btn-ghost" type="submit">{t("parent.newsfeedCommentAction")}</button>
+                </form>
+              </>
+            ) : (
+              <p className="small muted mt-2">{t("newsfeed.commentsDisabled")}</p>
+            )}
           </div>
         );
       })}
