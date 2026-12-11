@@ -12,7 +12,9 @@ import {
   markRead,
   markThreadRead,
   unreadCountForAccount,
+  getInstitute,
 } from "@/lib/store";
+import { messagingFlagsFromInstitute } from "@/lib/messaging-policy";
 import { getAccount } from "@/lib/auth";
 import { firstInstituteId } from "@/lib/helpers";
 import { fmtDateFor, fmtTimeFor } from "@/lib/i18n";
@@ -48,8 +50,11 @@ export default async function PortalMessagesPage(
   await recordToolUsage({ instituteId: String(instituteId ?? "") || null, accountId: session.accountId, toolKey: "messages", source: "portal", metadata: null });
 
   const showArchived = searchParams.archived === "1";
+  // KID-2569: the owner can disable staff<->parent messaging. The server
+  // actions refuse it anyway; this also stops offering parent recipients.
+  const messagingFlags = messagingFlagsFromInstitute(await getInstitute(String(instituteId)));
   const [parents, channels, conversations, threads, totalUnread] = await Promise.all([
-    parentAccountsScoped(instituteId, session.accountId),
+    messagingFlags.staffParent ? parentAccountsScoped(instituteId, session.accountId) : Promise.resolve([]),
     roomChannelsForAccount(instituteId, session.accountId),
     conversationsForAccount(session.accountId),
     threadsForAccount(session.accountId, { archived: showArchived }),
@@ -103,7 +108,11 @@ export default async function PortalMessagesPage(
   // gone — the left column lists real threads and 1:1s only, reachable via
   // search and the composer.
   const matchesSearch = (text: string) => !searchQuery || text.toLowerCase().includes(searchQuery);
-  const visibleConversations = (showArchived ? [] : onlyUnread ? conversations.filter((c: any) => Number(c.unread_count ?? 0) > 0) : conversations).filter(
+  // KID-2569: hide 1:1 chats with parents while staff<->parent messaging is off.
+  const allowedConversations = messagingFlags.staffParent
+    ? conversations
+    : conversations.filter((c: any) => String(c.other_role ?? "") !== "parent");
+  const visibleConversations = (showArchived ? [] : onlyUnread ? allowedConversations.filter((c: any) => Number(c.unread_count ?? 0) > 0) : allowedConversations).filter(
     (c: any) => matchesSearch(String(c.other_name ?? "")) || matchesSearch(String(c.last_message ?? ""))
   );
   const visibleThreads = (onlyUnread ? threads.filter((t: any) => Number(t.unread_count ?? 0) > 0) : threads).filter(
@@ -153,9 +162,13 @@ export default async function PortalMessagesPage(
       </div>
       <div className="subtitle">{t("messages.subtitle")}</div>
 
-      {(searchParams.error === "norecipients" || searchParams.error === "attachment") && (
+      {(searchParams.error === "norecipients" || searchParams.error === "attachment" || searchParams.error === "disabled") && (
         <p className="badge badge-red" style={{ marginBottom: 12 }}>
-          {searchParams.error === "attachment" ? t("messages.errorAttachment") : t("messages.errorNorecipients")}
+          {searchParams.error === "attachment"
+            ? t("messages.errorAttachment")
+            : searchParams.error === "disabled"
+              ? t("messages.sendDisabled")
+              : t("messages.errorNorecipients")}
         </p>
       )}
 

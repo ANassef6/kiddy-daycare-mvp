@@ -89,17 +89,27 @@ export default async function ParentNewsfeedPage() {
                 ))}
               <div className="small muted mt-2" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
                 <NewsfeedLikers likers={post.likers ?? []} count={Number(post.like_count ?? 0)} dict={dict} />
-                <span>· {t("newsfeed.commentsCount", { count: Number(post.comment_count ?? 0) })}</span>
+                {Number(post.allow_comments ?? 1) !== 0 && (
+                  <span>· {t("newsfeed.commentsCount", { count: Number(post.comment_count ?? 0) })}</span>
+                )}
               </div>
-              {post.comments?.map((c: any) => (
-                <div className="small mt-1" key={c.id}><strong>{c.full_name}:</strong> {c.body}</div>
-              ))}
-              <form action={commentAction} className="row mt-3">
-                <input type="hidden" name="postId" value={post.id} />
-                <input type="hidden" name="fromParent" value="1" />
-                <input className="input" name="body" placeholder={t("newsfeed.addCommentPlaceholder")} required style={{ flex: 1 }} />
-                <button className="btn btn-ghost" type="submit">{t("newsfeed.comment")}</button>
-              </form>
+              {/* KID-2569: a post with comments off hides existing comments and
+                  the composer; the write is also refused server-side. */}
+              {Number(post.allow_comments ?? 1) !== 0 ? (
+                <>
+                  {post.comments?.map((c: any) => (
+                    <div className="small mt-1" key={c.id}><strong>{c.full_name}:</strong> {c.body}</div>
+                  ))}
+                  <form action={commentAction} className="row mt-3">
+                    <input type="hidden" name="postId" value={post.id} />
+                    <input type="hidden" name="fromParent" value="1" />
+                    <input className="input" name="body" placeholder={t("newsfeed.addCommentPlaceholder")} required style={{ flex: 1 }} />
+                    <button className="btn btn-ghost" type="submit">{t("newsfeed.comment")}</button>
+                  </form>
+                </>
+              ) : (
+                <p className="small muted mt-2">{t("newsfeed.commentsDisabled")}</p>
+              )}
             </div>
           );
         })

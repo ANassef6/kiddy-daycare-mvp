@@ -1,15 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
 import { tr, type Dict, type Locale } from "@/lib/i18n";
 import { isAdminRole } from "@/lib/role";
 import { PAGE_CATALOG, type PageKey } from "@/lib/permissions";
 
-export type NavItem = { label: string; href: string };
+export type NavItem = { label: string; href: string; section?: string };
 // KID-2568: a group can carry one section caption above its items (the
 // Settings group's "Center" submenu heading).
+// KID-2569: an item may start a new section (Settings also has a
+// "Communication" section); the caption renders whenever the section changes.
 export type NavGroup = { label: string; href: string; items: NavItem[]; sectionLabel?: string };
 
 // Confirmed menu tree (founder, 2026-09-13): five top-level menus. Every
@@ -132,7 +134,7 @@ export function portalNav(dict: Dict, role?: string, customPages?: string[] | nu
     // same isAdminRole gate as Tools), placed after Tools. Every sub-item
     // maps to a real route: General (the existing center profile/details
     // page), Opening (the working-hours editor page), Closings (the new
-    // closing-days registry).
+    // closing-days registry), Parents (KID-2570 parent permissions).
     groups.push({
       label: t("nav.settings"),
       href: "/portal/settings",
@@ -141,6 +143,10 @@ export function portalNav(dict: Dict, role?: string, customPages?: string[] | nu
         { label: t("nav.settingsGeneral"), href: "/portal/settings" },
         { label: t("nav.settingsOpening"), href: "/portal/settings/opening" },
         { label: t("nav.settingsClosings"), href: "/portal/settings/closings" },
+        { label: t("nav.settingsParents"), href: "/portal/settings/parents" },
+        // KID-2569: Communication section (Newsfeed posts / Messenger).
+        { label: t("nav.settingsNewsfeed"), href: "/portal/settings/newsfeed", section: t("nav.settingsCommunication") },
+        { label: t("nav.settingsMessenger"), href: "/portal/settings/messenger", section: t("nav.settingsCommunication") },
       ],
     });
   }
@@ -233,21 +239,30 @@ function PortalSidebarNav({ groups, dict }: { groups: NavGroup[]; dict: Dict }) 
               </div>
               {expanded && (
                 <div className="portal-nav-sub">
-                  {group.sectionLabel && (
-                    <div className="portal-nav-section" style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.04em", textTransform: "uppercase", color: "var(--color-muted)", padding: "6px 12px 2px" }}>
-                      {group.sectionLabel}
-                    </div>
-                  )}
-                  {group.items.map((item) => (
-                    <Link
-                      key={`${item.href}-${item.label}`}
-                      href={item.href}
-                      className={`portal-nav-sub-link${item.href === activeHref ? " active" : ""}`}
-                      aria-current={item.href === activeHref ? "page" : undefined}
-                    >
-                      {item.label}
-                    </Link>
-                  ))}
+                  {group.items.map((item, index) => {
+                    // KID-2569: an item can start a new section within the
+                    // group. Items without a `section` inherit the group's
+                    // caption (KID-2568's Center section).
+                    const section = item.section ?? group.sectionLabel;
+                    const previous = index === 0 ? undefined : (group.items[index - 1].section ?? group.sectionLabel);
+                    const showSection = !!section && section !== previous;
+                    return (
+                      <Fragment key={`${item.href}-${item.label}`}>
+                        {showSection && (
+                          <div className="portal-nav-section" style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.04em", textTransform: "uppercase", color: "var(--color-muted)", padding: "6px 12px 2px" }}>
+                            {section}
+                          </div>
+                        )}
+                        <Link
+                          href={item.href}
+                          className={`portal-nav-sub-link${item.href === activeHref ? " active" : ""}`}
+                          aria-current={item.href === activeHref ? "page" : undefined}
+                        >
+                          {item.label}
+                        </Link>
+                      </Fragment>
+                    );
+                  })}
                 </div>
               )}
             </div>
