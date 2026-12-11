@@ -1,0 +1,13 @@
+-- KID-2566: merge the `carer` account role into `staff`.
+--
+-- Founder decision (KID-215, 2026-12-10): one label for classroom staff.
+-- `staff` and `carer` were always gated as a pair, so this rewrite cannot
+-- change any access decision: every gate now reads `staff` only.
+--
+-- Note: `account.role` has no 'carer' DEFAULT to change — fresh installs
+-- default to 'parent' (0001_init.sql). The `staff.role` DEFAULT 'carer' that
+-- remains in 0001 is the STAFF-ROW job-title vocabulary (teacher / carer /
+-- caregiver, KID-2531) and is intentionally untouched.
+--
+-- Idempotent: a second run is a no-op.
+UPDATE account SET role = 'staff' WHERE role = 'carer';

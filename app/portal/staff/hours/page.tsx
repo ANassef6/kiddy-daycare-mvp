@@ -3,6 +3,7 @@ import { requireSession } from "@/lib/require";
 import { resolveTenantInstituteId } from "@/lib/tenant";
 import { staffIdForAccount } from "@/lib/auth";
 import { isAdminRole } from "@/lib/role";
+import { customPageGranted } from "@/lib/roles-store";
 import {
   listStaff,
   staffRooms,
@@ -31,6 +32,7 @@ export const dynamic = "force-dynamic";
 const ROLE_LABEL_KEY: Record<string, string> = {
   owner: "roles.owner",
   admin: "roles.admin",
+  staff: "roles.staff",
   teacher: "staff.roleTeacher",
   carer: "roles.carer",
   caregiver: "staff.roleCaregiver",
@@ -98,7 +100,11 @@ export default async function PortalStaffHoursPage(
   const session = await requireSession();
   // KID-2502: this admin surface is closed to non-admin staff — they keep
   // their own schedule on their profile's Calendar tab.
-  if (!isAdminRole(session.role)) {
+  // KID-2571: a custom role that granted the Working-hours page manages the
+  // working hours like a built-in admin.
+  const manageHours =
+    isAdminRole(session.role) || (await customPageGranted(session.accountId, "staff-hours"));
+  if (!manageHours) {
     const myStaffId = await staffIdForAccount(session.accountId);
     redirect(myStaffId ? `/portal/staff/${myStaffId}` : "/portal/staff");
   }

@@ -1,0 +1,38 @@
+{
+  "steps": [
+    {
+      "step": "messages-default",
+      "status": 200,
+      "url": "https://staging.kiddyapp.net/portal/messages",
+      "len": 379,
+      "hasDrift": false,
+      "hasLagoon": false,
+      "hasClassroomChannels": false,
+      "snippet": "Skip to content\nBlue Horizon Kids\nHome\nChildren\nLearning\nStaff\nBH\nBlue Horizon Kids Carer\nMessages ▾ Unread ✎\nNotification preferences →\nTalk with families in real time. Parents reply in their app.\nConversations\nActive\nArchived\n\nNo chats yet. Start one with ✎ above.\n\nThread with Blue Horizon Kids Parent\n\nNo messages yet in this thread.\n\n📎\nAttach file\nSend\n\nThread 10 Dec 2026."
+    },
+    {
+      "step": "messages-compose",
+      "status": 200,
+      "url": "https://staging.kiddyapp.net/portal/messages?compose=1",
+      "len": 547,
+      "hasDrift": true,
+      "hasLagoon": false,
+      "hasClassroomChannels": true,
+      "snippet": "Skip to content\nBlue Horizon Kids\nHome\nChildren\nLearning\nStaff\nBH\nBlue Horizon Kids Carer\nMessages ▾ Unread ✎\nNotification preferences →\nTalk with families in real time. Parents reply in their app.\nConversations\nActive\nArchived\n\nNo chats yet. Start one with ✎ above.\n\nMessages\n✕\nTo:\nClassroom channels\n🏫 Drift\n1 parents · 1 staff\nWhole class\nChildren only\nStaff only\nParents\nBlue Horizon Kids Parent\nAttachment (optional)\nMake it group message\n\nOn: every reply stays in this thread for all to see. Off: each recipient gets a private thread.\n\nSend"
+    },
+    {
+      "step": "carer_forms_picker",
+      "status": 200,
+      "hasEveryone": false,
+      "hasDrift": true,
+      "hasLagoon": false,
+      "picker": "Pre-defined channels\nMy classrooms\nClassrooms\nPick the classrooms you teach to target.\nDrift\nImani Horizon\n(Drift)"
+    },
+    {
+      "step": "carer_console",
+      "errors": [],
+      "failed": []
+    }
+  ],
+  "fatal": "locator.fill: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator('form input[name=\"fullName\"]').first()\n    - locator resolved to <input required=\"\" class=\"input\" name=\"fullName\"/>\n    - fill(\"KID-2566 AddStaff Probe\")\n  - attempting fill action\n    2 × waiting for element to be visible, enabled and editable\n      - element is not visible\n    - retrying fill action\n    - waiting 20ms\n    2 × waiting for element to be visible, enabled and editable\n      - element is not visible\n    - retrying fill action\n      - waiting 100ms\n    60 × waiting for element to be visible, enabled and editable\n       - element is not visible\n     - retrying fill action\n       - waiting 500ms\n"
+}

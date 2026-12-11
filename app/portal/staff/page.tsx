@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { requireSession } from "@/lib/require";
 import { staffIdForAccount } from "@/lib/auth";
 import { isAdminRole } from "@/lib/role";
+import { customPageGranted } from "@/lib/roles-store";
 import { listStaff, listRooms,staffRooms } from "@/lib/store";
 import { queryAll } from "@/lib/db";
 import Avatar from "@/components/Avatar";
@@ -21,6 +22,7 @@ const ROLES = ["Owner", "Admin", "Teacher", "Carer", "Caregiver"];
 const ROLE_LABEL_KEY: Record<string, string> = {
   owner: "roles.owner",
   admin: "roles.admin",
+  staff: "roles.staff",
   teacher: "staff.roleTeacher",
   carer: "roles.carer",
   caregiver: "staff.roleCaregiver",
@@ -54,7 +56,10 @@ export default async function PortalStaffPage(
   ]);
 
   // KID-105 #13: staff can only see their own profile, not the team list.
-  if (!isAdminRole(session.role)) {
+  // KID-2571: a custom role that granted the Staff page sees and manages the
+  // team list like a built-in admin.
+  const manageStaff = isAdminRole(session.role) || (await customPageGranted(session.accountId, "staff"));
+  if (!manageStaff) {
     const myStaffId = await staffIdForAccount(session.accountId);
     if (myStaffId) {
       redirect(`/portal/staff/${myStaffId}`);
@@ -95,7 +100,7 @@ export default async function PortalStaffPage(
     hint: tr(dict, "staff.addFormHint"),
     fullNameLabel: tr(dict, "profile.fullName"),
     roleLabel: tr(dict, "staff.roleLabel"),
-    carer: tr(dict, "roles.carer"),
+    staff: tr(dict, "roles.staff"),
     admin: tr(dict, "roles.admin"),
     emailLabel: tr(dict, "staff.emailLabel"),
     emailPlaceholder: tr(dict, "staff.emailPlaceholder"),

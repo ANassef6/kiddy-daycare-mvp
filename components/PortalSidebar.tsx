@@ -5,23 +5,28 @@ import { useEffect, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
 import { tr, type Dict, type Locale } from "@/lib/i18n";
 import { isAdminRole } from "@/lib/role";
+import { PAGE_CATALOG, type PageKey } from "@/lib/permissions";
 
 export type NavItem = { label: string; href: string };
-export type NavGroup = { label: string; href: string; items: NavItem[] };
+// KID-2568: a group can carry one section caption above its items (the
+// Settings group's "Center" submenu heading).
+export type NavGroup = { label: string; href: string; items: NavItem[]; sectionLabel?: string };
 
 // Confirmed menu tree (founder, 2026-09-13): five top-level menus. Every
 // sub-item maps to a real route — nothing here may be a dead link. Labels come
 // from the active locale dictionary (KID-57).
-// KID-179: the sidebar Settings (gear) group is gone. Account settings
-// (/portal/account) and center settings (/portal/settings) live in the
-// top-right user menu (app/portal/layout.tsx).
+// KID-179: the sidebar Settings (gear) group was gone — account settings
+// (/portal/account) live in the top-right user menu (app/portal/layout.tsx).
+// KID-2568: center settings return to the sidebar as a sixth, admin-only
+// "Settings" group after Tools, with the Center submenu (General / Opening /
+// Closings). The old top-right Center settings entry point is removed.
 // KID-478 item 8: Supplies and Rooms left the Tools group and sit inside the
 // Children group for admin roles (child-linked center operations); the
 // admin-only gating is unchanged.
-export function portalNav(dict: Dict, role?: string): NavGroup[] {
+export function portalNav(dict: Dict, role?: string, customPages?: string[] | null): NavGroup[] {
   const t = (key: string) => tr(dict, key);
   const adminNav = isAdminRole(role ?? "");
-  const groups: NavGroup[] = [
+  let groups: NavGroup[] = [
     {
       label: t("nav.home"),
       href: "/portal/dashboard",
@@ -74,10 +79,14 @@ export function portalNav(dict: Dict, role?: string): NavGroup[] {
         { label: t("nav.staffProfile"), href: "/portal/staff" },
         // KID-2502: Schedule + Working Hours are admin surfaces; non-admin
         // staff see only their own profile (with their schedule tab).
+        // KID-2571: Roles (the dynamic-roles builder) rides the same admin
+        // surface set — a custom role is never grantable the role builder
+        // itself, so the item disappears under the custom-role filter below.
         ...(adminNav
           ? [
               { label: t("nav.staffSchedule"), href: "/portal/staff/schedule" },
               { label: t("nav.workingHours"), href: "/portal/staff/hours" },
+              { label: t("nav.roles"), href: "/portal/staff/roles" },
             ]
           : []),
       ],
@@ -119,6 +128,45 @@ export function portalNav(dict: Dict, role?: string): NavGroup[] {
       href: "/portal/report-center",
       items: tools,
     });
+    // KID-2568: the sixth group — center settings, owner + admin only (the
+    // same isAdminRole gate as Tools), placed after Tools. Every sub-item
+    // maps to a real route: General (the existing center profile/details
+    // page), Opening (the working-hours editor page), Closings (the new
+    // closing-days registry).
+    groups.push({
+      label: t("nav.settings"),
+      href: "/portal/settings",
+      sectionLabel: t("nav.center"),
+      items: [
+        { label: t("nav.settingsGeneral"), href: "/portal/settings" },
+        { label: t("nav.settingsOpening"), href: "/portal/settings/opening" },
+        { label: t("nav.settingsClosings"), href: "/portal/settings/closings" },
+      ],
+    });
+  }
+
+  // KID-2571: a custom-role account sees exactly the pages its role granted —
+  // sidebar and server guard read the same granted set, so a hidden link is
+  // also a denied URL and vice versa. Built-in roles (customPages === null)
+  // keep the legacy nav byte-for-byte; owner-exclusive surfaces are never in
+  // a custom set, and the roles builder itself is not grantable.
+  if (customPages) {
+    const granted = new Set<PageKey>(customPages);
+    const keyByHref = new Map<string, PageKey>(
+      PAGE_CATALOG.flatMap((g) => g.pages).map((p) => [p.href, p.key])
+    );
+    groups = groups
+      .map((g) => {
+        const items = g.items.filter((item) => {
+          const key = keyByHref.get(item.href);
+          return !!key && granted.has(key);
+        });
+        // The group header links to its first page; point it at a page the
+        // role can actually open instead of the legacy default.
+        const href = items.some((i) => i.href === g.href) ? g.href : items[0]?.href ?? g.href;
+        return { ...g, href, items };
+      })
+      .filter((g) => g.items.length > 0);
   }
 
   return groups;
@@ -185,6 +233,11 @@ function PortalSidebarNav({ groups, dict }: { groups: NavGroup[]; dict: Dict }) 
               </div>
               {expanded && (
                 <div className="portal-nav-sub">
+                  {group.sectionLabel && (
+                    <div className="portal-nav-section" style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.04em", textTransform: "uppercase", color: "var(--color-muted)", padding: "6px 12px 2px" }}>
+                      {group.sectionLabel}
+                    </div>
+                  )}
                   {group.items.map((item) => (
                     <Link
                       key={`${item.href}-${item.label}`}
@@ -211,14 +264,18 @@ export default function PortalSidebar({
   locale,
   dict,
   role,
+  customPages,
 }: {
   brandName: string;
   logoUrl?: string | null;
   locale: Locale;
   dict: Dict;
   role?: string;
+  // KID-2571: granted page keys for a custom-role account; null for every
+  // built-in role (legacy nav unchanged).
+  customPages?: string[] | null;
 }) {
-  const groups = useMemo(() => portalNav(dict, role), [dict, role]);
+  const groups = useMemo(() => portalNav(dict, role, customPages), [dict, role, customPages]);
   return (
     <aside className="shell-side">
       <Link href="/portal/dashboard" className="site-brand" style={{ textDecoration: "none" }}>

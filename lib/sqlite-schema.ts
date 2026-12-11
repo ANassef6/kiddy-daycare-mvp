@@ -85,11 +85,31 @@ export function sqliteSchema(db: any): void {
     full_name TEXT NOT NULL,
     role TEXT NOT NULL DEFAULT 'parent',
     staff_id TEXT,
+    -- KID-2571: mirror of supabase/migrations/0068 — the custom role assigned
+    -- to this staff-side account. NULL = the built-in account role (owner /
+    -- admin / staff) behaves exactly as before; nothing gains access it
+    -- didn't have. The owner is never assigned a role (implicitly all-access).
+    role_id TEXT REFERENCES role(id) ON DELETE SET NULL,
     pin TEXT,
     language TEXT NOT NULL DEFAULT 'en',
     auth_user_id TEXT,
     email_confirmed INTEGER NOT NULL DEFAULT 1,
     must_change_password INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  -- KID-2571: one custom role per institute. permissions is a JSON array of
+  -- page keys from the KID-2571 catalog (lib/permissions.ts), grouped by the
+  -- sidebar's main label in the role builder. is_system marks immutable
+  -- built-in rows (seeded only if ever needed — the built-in admin/staff
+  -- levels are constants today, not rows). Mirror of
+  -- supabase/migrations/0068.
+  CREATE TABLE IF NOT EXISTS role (
+    id TEXT PRIMARY KEY,
+    institute_id TEXT NOT NULL REFERENCES institute(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    is_system INTEGER NOT NULL DEFAULT 0,
+    permissions TEXT NOT NULL DEFAULT '[]',
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
@@ -227,6 +247,25 @@ export function sqliteSchema(db: any): void {
     recorded_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
   CREATE INDEX IF NOT EXISTS idx_bus_event_child ON bus_event (child_id, recorded_at DESC);
+
+  -- KID-2568: planned closing-day registry (mirror of
+  -- supabase/migrations/0068_kid2568_closing_days.sql). daycare- or
+  -- classroom-scoped single dates / inclusive date ranges; the legacy
+  -- institute.closing_days seed column is absorbed into these rows in code.
+  CREATE TABLE IF NOT EXISTS closing_day (
+    id TEXT PRIMARY KEY,
+    institute_id TEXT NOT NULL REFERENCES institute(id) ON DELETE CASCADE,
+    scope TEXT NOT NULL DEFAULT 'daycare',
+    room_id TEXT REFERENCES room(id) ON DELETE CASCADE,
+    start_date TEXT NOT NULL,
+    end_date TEXT NOT NULL,
+    title TEXT,
+    note TEXT,
+    created_by TEXT REFERENCES account(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_closing_day_institute ON closing_day (institute_id);
+  CREATE INDEX IF NOT EXISTS idx_closing_day_room ON closing_day (room_id);
 
   CREATE TABLE IF NOT EXISTS child_status (
     id TEXT PRIMARY KEY,
@@ -1193,6 +1232,11 @@ export function sqliteSchema(db: any): void {
   const accountCols = db.prepare("PRAGMA table_info(account)").all() as { name: string }[];
   if (!accountCols.some((c) => c.name === "must_change_password")) {
     db.exec("ALTER TABLE account ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0");
+  }
+  // KID-2571: mirror of supabase/migrations/0068 — the custom-role link on
+  // legacy account tables. NULL stays "built-in role, unchanged behavior".
+  if (!accountCols.some((c) => c.name === "role_id")) {
+    db.exec("ALTER TABLE account ADD COLUMN role_id TEXT REFERENCES role(id) ON DELETE SET NULL");
   }
   // KID-737: mirror of supabase/migrations/0037_kid737_platform_payment.sql
   // part 2 — the daycare_invoice proof columns for databases created before

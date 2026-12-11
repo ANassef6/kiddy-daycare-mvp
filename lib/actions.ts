@@ -38,7 +38,7 @@ import {
   validatePhotoFile,
 } from "@/lib/media-limits";
 import { mp4DurationSeconds } from "@/lib/video-duration";
-import { configuredReportDate, todayIso } from "@/lib/report-dates";
+import { configuredReportDate, isIsoDate, todayIso } from "@/lib/report-dates";
 // KID-1178/F-06: brute-force + abuse throttling (see lib/rate-limit.ts).
 import {
   authAttemptGuard,
@@ -118,10 +118,22 @@ import {
   createDaycare,
   setInstituteActive,
   getInstitute,
+  getClosingDay,
+  createClosingDay,
+  updateClosingDay,
+  deleteClosingDay,
+  notifyClosingDay,
+  closingDayGateForChild,
+  closingDayGateForDaycare,
 } from "@/lib/store";
 import type { WorkingWeek } from "@/lib/working-hours";
 import { evaluatePickupTime } from "@/lib/pickup-policy";
-import { checkInRefusalMessage, geofenceRefusalMessage, pickupRefusalMessage } from "@/lib/policy-messages";
+import {
+  checkInRefusalMessage,
+  geofenceRefusalMessage,
+  pickupRefusalMessage,
+  closingRefusalMessage,
+} from "@/lib/policy-messages";
 import {
   geofenceFromInstitute,
   evaluateGeofence,
@@ -142,6 +154,8 @@ import { requestOrigin, publicOrigin, resetRedirectOrigin } from "@/lib/url";
 import { sendContactInvite, contactNameForInvite } from "@/lib/contact-invite";
 import { PLATFORM_CONTACT_EMAIL } from "@/lib/site";
 import { accountRoleForStaffRole, isAdminRole, isOwnerRole } from "@/lib/role";
+import { customPageGranted, createRole, updateRole, deleteRole, setStaffAccountRole } from "@/lib/roles-store";
+import { sanitizePermissionKeys } from "@/lib/permissions";
 import { requireSession } from "@/lib/require";
 import { recordAuditEvent } from "@/lib/audit";
 import { createEnhancementRequest } from "@/lib/enhancements";
@@ -799,13 +813,19 @@ async function authAccount(opts: { allowReadOnly?: boolean } = {}): Promise<Sess
 
 // KID-2481: only roles that may edit a child profile may change or remove its
 // photo. Parent-role accounts read the child surface but never edit it.
+// KID-2566: `carer` merged into `staff` — one account role for classroom staff.
 function canEditChildren(role: string): boolean {
-  return isAdminRole(role) || role === "staff" || role === "carer";
+  return isAdminRole(role) || role === "staff";
 }
 
-async function requireAdmin(): Promise<SessionCookie> {
+async function requireAdmin(pageKey?: string): Promise<SessionCookie> {
   const me = await authAccount();
   if (!isAdminRole(me.role)) {
+    // KID-2571: an optional page key lets a custom role through when its
+    // granted set covers that page — a granted page must be usable, not just
+    // visible. Without a key the gate stays exactly as strict as before, so
+    // built-in admin/staff behavior is untouched either way.
+    const customOk = pageKey ? await customPageGranted(me.accountId, pageKey) : false;
     // KID-236: an operator-view session (signed role stays the platform
     // sentinel) administers ONLY its bound institute, and only while the
     // 60-minute token is unexpired. The request-tenant comparison is what a
@@ -819,7 +839,7 @@ async function requireAdmin(): Promise<SessionCookie> {
       typeof me.exp === "number" &&
       me.exp > Date.now() &&
       (await resolveTenantInstituteId()) === me.operatorViewInstituteId;
-    if (!viewCoversRequest) redirect("/portal/dashboard");
+    if (!customOk && !viewCoversRequest) redirect("/portal/dashboard");
   }
   return me;
 }
@@ -1734,7 +1754,7 @@ async function assertFamilyAction(me: SessionCookie, action: string): Promise<vo
 }
 
 // KID-104: resolve recipient form fields into the list of child IDs a post is
-// allowed to tag. Admin/owner may use the "center" channel; staff and carers
+// allowed to tag. Admin/owner may use the "center" channel; classroom staff
 // are restricted to their assigned classrooms. Forged or out-of-scope values
 // are dropped rather than silently expanded.
 //
@@ -1762,7 +1782,7 @@ async function resolveRecipientAudience(
 
   let allowedRoomIds: string[] = [];
   if (!isAdmin) {
-    if (me.role === "staff" || me.role === "carer") {
+    if (me.role === "staff") {
       const account = await queryGet("SELECT staff_id FROM account WHERE id = ?", me.accountId);
       if (account?.staff_id) {
         const roomsForStaff = await staffRooms(String(account.staff_id));
@@ -1824,7 +1844,7 @@ async function resolveNewsfeedRecipients(
 // founder removed the per-child picker from the composer. A classroom resolves
 // against the roster at submit time, so a child enrolled after the composer
 // rendered is included automatically. All / general resolves through the same
-// classroom scope at submit time (admin/owner: every child; staff/carer: their
+// classroom scope at submit time (admin/owner: every child; staff: their
 // rooms). Forged or out-of-scope room ids are dropped; a pick that resolves to
 // nothing must not silently become a general request, so `hadPicks` lets the
 // caller refuse it.
@@ -1897,6 +1917,19 @@ export async function checkInOutAction(formData: FormData) {
         if (!policy.allowed) {
           const language = (await getAccount(me.accountId))?.language;
           return { error: await gatePolicyMessage(language, (dict) => checkInRefusalMessage(dict, policy)) };
+        }
+        // KID-2568: a registered closing day blocks check-in for the affected
+        // children — daycare scope = every child, classroom scope = the room's
+        // children only. The same gate helper serves the staff action, the
+        // mobile route and the bus arrival side effect.
+        const child = await getChild(childId);
+        const closing = await closingDayGateForChild(
+          String(instituteId),
+          child?.room_id ? String(child.room_id) : null
+        );
+        if (closing.closed) {
+          const language = (await getAccount(me.accountId))?.language;
+          return { error: await gatePolicyMessage(language, (dict) => closingRefusalMessage(dict, closing)) };
         }
       }
     }
@@ -2492,12 +2525,15 @@ export async function addChildAction(formData: FormData) {
 }
 
 export async function addStaffAction(formData: FormData) {
-  await requireAdmin();
+  await requireAdmin("staff");
   await ensureSchema();
   const instituteId = await firstInstituteId();
   const me = await authAccount();
   const fullName = String(formData.get("fullName") ?? "").trim();
-  const role = String(formData.get("role") ?? "carer");
+  // KID-2566: the Add-Staff form no longer offers "Carer"; the staff-row job
+  // title defaults to the plain "staff" label (the linked ACCOUNT role is
+  // always derived through accountRoleForStaffRole, so it is staff or admin).
+  const role = String(formData.get("role") ?? "staff");
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const passwordInput = String(formData.get("password") ?? "").trim();
   const password = passwordInput || genTempPassword();
@@ -2574,7 +2610,7 @@ export async function addStaffAction(formData: FormData) {
 // owns room assignment. The password is required rather than generated, so no
 // credential ever travels back through a redirect URL.
 export async function linkStaffLoginAction(formData: FormData) {
-  await requireAdmin();
+  await requireAdmin("staff");
   await ensureSchema();
   const instituteId = await firstInstituteId();
   const staffId = String(formData.get("staffId") ?? "").trim();
@@ -2760,7 +2796,7 @@ export async function syncAppPasswordAfterResetAction(email: string, password: s
 }
 
 export async function addRoomAction(formData: FormData) {
-  await requireAdmin();
+  await requireAdmin("rooms");
   await ensureSchema();
   const instituteId = await firstInstituteId();
   const me = await authAccount();
@@ -2794,7 +2830,7 @@ export async function addRoomAction(formData: FormData) {
 
 // #6 room settings: name / colour / capacity.
 export async function updateRoomAction(formData: FormData) {
-  const me = await requireAdmin();
+  const me = await requireAdmin("rooms");
   await ensureSchema();
   const roomId = String(formData.get("roomId") ?? "");
   // KID-372: the admin gate alone let an admin EDIT another center's room by
@@ -2825,7 +2861,7 @@ export async function updateRoomAction(formData: FormData) {
 // and the room must belong to the request tenant before any write.
 export async function uploadRoomPhotoAction(formData: FormData) {
   await ensureSchema();
-  const me = await requireAdmin();
+  const me = await requireAdmin("rooms");
   if (!(await throttle("upload", RATE_LIMIT_RULES.uploadAccount, me.accountId)).ok) {
     throttledRedirect();
   }
@@ -2884,7 +2920,7 @@ export async function uploadRoomPhotoAction(formData: FormData) {
 // KID-2481: remove a room photo so the room falls back to its colour dot.
 export async function removeRoomPhotoAction(formData: FormData) {
   await ensureSchema();
-  const me = await requireAdmin();
+  const me = await requireAdmin("rooms");
   const roomId = String(formData.get("roomId") ?? "");
   if (!roomId) redirect("/portal/rooms");
   await assertInstituteOwned(me, "room", roomId, "institute_id");
@@ -3429,7 +3465,7 @@ export async function saveCenterDetailsAction(formData: FormData) {
 
 // KID-55 item 3 / KID-58: per-day open/close editor persisted on the institute.
 export async function saveWorkingHoursAction(formData: FormData) {
-  const me = await requireAdmin();
+  const me = await requireAdmin("staff-hours");
   await ensureSchema();
   const instituteId = await firstInstituteId();
   if (!instituteId) return { ok: false, error: await gateMessage("act.noCenterConfigured", null) };
@@ -3452,6 +3488,113 @@ export async function saveWorkingHoursAction(formData: FormData) {
     metadata: { openDays: Object.keys(week).length },
   });
   return { ok: true, days: Object.keys(week).length };
+}
+
+// KID-2568: create or edit one closing-day registry row (Center > Closings).
+// Dates are inclusive ISO keys; a single day posts start == end. A classroom
+// scope must carry a room of THIS institute; daycare scope clears the room.
+// Create and edit fan out a notice to all parents + all staff and are
+// attributed on the audit trail.
+export async function saveClosingDayAction(formData: FormData) {
+  const me = await requireAdmin();
+  await ensureSchema();
+  const instituteId = await firstInstituteId();
+  if (!instituteId) return { ok: false, error: await gateMessage("act.noCenterConfigured", null) };
+  const base = "/portal/settings/closings";
+  const scope = String(formData.get("scope") ?? "daycare").trim() === "classroom" ? "classroom" : "daycare";
+  const roomId = String(formData.get("roomId") ?? "").trim();
+  const startDate = String(formData.get("startDate") ?? "").trim();
+  const endDate = String(formData.get("endDate") ?? "").trim() || startDate;
+  const title = String(formData.get("title") ?? "").trim() || null;
+  const note = String(formData.get("note") ?? "").trim() || null;
+  if (!isIsoDate(startDate) || !isIsoDate(endDate) || endDate < startDate) redirect(`${base}?error=dates`);
+  if (scope === "classroom") {
+    const room = roomId ? await getRoom(roomId) : undefined;
+    if (!room || String(room.institute_id ?? "") !== instituteId) redirect(`${base}?error=room`);
+  }
+  const patch = {
+    scope: scope as "daycare" | "classroom",
+    roomId: scope === "classroom" ? roomId : null,
+    startDate,
+    endDate,
+    title,
+    note,
+  };
+  const existingId = String(formData.get("id") ?? "").trim();
+  if (existingId) {
+    const existing = await getClosingDay(instituteId, existingId);
+    if (!existing) redirect(`${base}?error=notfound`);
+    await updateClosingDay(instituteId, existingId, patch);
+    await notifyClosingDay(
+      instituteId,
+      {
+        ...existing,
+        ...patch,
+        room_id: patch.roomId,
+        start_date: patch.startDate,
+        end_date: patch.endDate,
+      },
+      "updated"
+    );
+    await recordAuditEvent({
+      instituteId,
+      actorAccountId: me.accountId,
+      action: "update",
+      entityType: "closing_day",
+      entityId: existingId,
+      summary: "Updated a closing day",
+      metadata: { scope, roomId: patch.roomId, startDate, endDate },
+    });
+  } else {
+    const row = await createClosingDay({
+      instituteId,
+      ...patch,
+      createdBy: me.accountId,
+    });
+    await notifyClosingDay(instituteId, row, "created");
+    await recordAuditEvent({
+      instituteId,
+      actorAccountId: me.accountId,
+      action: "create",
+      entityType: "closing_day",
+      entityId: String(row.id),
+      summary: "Added a closing day",
+      metadata: { scope, roomId: patch.roomId, startDate, endDate },
+    });
+  }
+  revalidatePath(base);
+  redirect(`${base}?saved=1`);
+}
+
+// KID-2568: cancel a registered closing day (remove) — the audit trail keeps
+// the deletion attributed, and everyone gets a re-notice.
+export async function cancelClosingDayAction(formData: FormData) {
+  const me = await requireAdmin();
+  await ensureSchema();
+  const instituteId = await firstInstituteId();
+  if (!instituteId) redirect("/portal/dashboard");
+  const base = "/portal/settings/closings";
+  const id = String(formData.get("id") ?? "").trim();
+  const existing = id ? await getClosingDay(instituteId, id) : undefined;
+  if (!existing) redirect(`${base}?error=notfound`);
+  await deleteClosingDay(instituteId, id);
+  await notifyClosingDay(instituteId, existing, "cancelled");
+  await recordAuditEvent({
+    instituteId,
+    actorAccountId: me.accountId,
+    action: "delete",
+    entityType: "closing_day",
+    entityId: id,
+    summary: "Cancelled a closing day",
+    metadata: {
+      scope: String(existing.scope),
+      roomId: existing.room_id ? String(existing.room_id) : null,
+      startDate: String(existing.start_date),
+      endDate: String(existing.end_date),
+    },
+  });
+  revalidatePath(base);
+  redirect(`${base}?cancelled=1`);
 }
 
 export async function submitContactAction(formData: FormData) {
@@ -3516,7 +3659,7 @@ export async function createEventAction(formData: FormData) {
   if (instituteId) {
     // KID-2480 (founder rule): owners/admins may post center-wide or to any
     // class; teachers/caregivers may post only to their own classrooms.
-    if (!canTargetWholeCenter(me.role) && me.role !== "staff" && me.role !== "carer") {
+    if (!canTargetWholeCenter(me.role) && me.role !== "staff") {
       redirect("/portal/events");
     }
     const isAdmin = canTargetWholeCenter(me.role);
@@ -3631,7 +3774,7 @@ export async function updateEventAction(formData: FormData) {
   const instituteId = await requireInstitute();
   const eventId = String(formData.get("eventId") ?? "").trim();
   if (!instituteId || !eventId) redirect("/portal/events");
-  if (!canTargetWholeCenter(me.role) && me.role !== "staff" && me.role !== "carer") {
+  if (!canTargetWholeCenter(me.role) && me.role !== "staff") {
     redirect("/portal/events");
   }
   await assertInstituteOwned(me, "event", eventId, "institute_id");
@@ -5307,7 +5450,7 @@ export async function setNewsfeedPhotoTagsAction(formData: FormData) {
   const instituteId = await firstInstituteId();
   const referer = (await headers()).get("referer") || "/portal/newsfeed";
   const back = pathAndQuery(referer);
-  const canTag = me.role === "owner" || me.role === "admin" || me.role === "staff" || me.role === "carer";
+  const canTag = me.role === "owner" || me.role === "admin" || me.role === "staff";
   if (!canTag || !postId || !instituteId) {
     redirect(withQueryParam(back, "tagError", "forbidden"));
   }
@@ -5668,7 +5811,9 @@ export async function createStaffScheduleAction(formData: FormData) {
   const staffId = String(formData.get("staffId") ?? "");
   // KID-2502: schedule management is admin-only now; non-admin staff keep
   // their own schedule on their profile's Calendar tab and never write here.
-  if (!isAdminRole(me.role)) {
+  // KID-2571: a custom role that granted the Staff-schedule page writes the
+  // schedule like a built-in admin.
+  if (!isAdminRole(me.role) && !(await customPageGranted(me.accountId, "staff-schedule"))) {
     const myStaffId = await staffIdForAccount(me.accountId);
     redirect(myStaffId ? `/portal/staff/${myStaffId}` : "/portal/staff");
   }
@@ -5730,7 +5875,8 @@ export async function deleteStaffScheduleAction(formData: FormData) {
   const { deleteStaffSchedule } = await import("@/lib/store");
   const id = String(formData.get("id") ?? "");
   // KID-2502: schedule management is admin-only now.
-  if (!isAdminRole(me.role)) {
+  // KID-2571: the same custom-role Staff-schedule grant writes here too.
+  if (!isAdminRole(me.role) && !(await customPageGranted(me.accountId, "staff-schedule"))) {
     const myStaffId = await staffIdForAccount(me.accountId);
     redirect(myStaffId ? `/portal/staff/${myStaffId}` : "/portal/staff");
   }
@@ -5837,6 +5983,13 @@ export async function logStaffStatusAction(formData: FormData) {
           const language = (await getAccount(me.accountId))?.language;
           return { error: await gatePolicyMessage(language, (dict) => checkInRefusalMessage(dict, policy)) };
         }
+        // KID-2568: only a daycare-wide closure blocks staff check-in; a
+        // classroom closing never does (staff are not room children).
+        const closing = await closingDayGateForDaycare(String(instituteId));
+        if (closing.closed) {
+          const language = (await getAccount(me.accountId))?.language;
+          return { error: await gatePolicyMessage(language, (dict) => closingRefusalMessage(dict, closing)) };
+        }
       }
     }
     // KID-2503: staff self check-in/out must happen on the premises. An admin
@@ -5849,7 +6002,10 @@ export async function logStaffStatusAction(formData: FormData) {
     if (kind === "checkin" || kind === "out") {
       const myStaffId = await staffIdForAccount(me.accountId);
       const actingOnOther = !myStaffId || myStaffId !== staffId;
-      const override = isAdminRole(me.role) && actingOnOther;
+      // KID-2571: a custom role that granted the Staff page may check a
+      // colleague in/out, exactly like a built-in admin.
+      const override =
+        (isAdminRole(me.role) || (await customPageGranted(me.accountId, "staff"))) && actingOnOther;
       const staffRow = await queryGet("SELECT institute_id FROM staff WHERE id = ?", staffId);
       const fenceInstituteId = staffRow?.institute_id
         ? String(staffRow.institute_id)
@@ -5894,7 +6050,7 @@ export async function logStaffStatusAction(formData: FormData) {
 
 // Staff profile edits (full name, role, contact, rooms, last date).
 export async function updateStaffInfoAction(formData: FormData) {
-  const me = await requireAdmin();
+  const me = await requireAdmin("staff");
   await ensureSchema();
   const { updateStaffInfo } = await import("@/lib/store");
   const staffId = String(formData.get("staffId") ?? "");
@@ -5980,7 +6136,9 @@ export async function createSmartListAction(formData: FormData) {
 // target address and per admin, with every attempt audit-logged.
 export async function resendActivationAction(formData: FormData) {
   const me = await authAccount();
-  if (!isAdminRole(me.role)) {
+  // KID-2571: a custom role that granted the Staff page may resend
+  // activations, exactly like a built-in admin.
+  if (!isAdminRole(me.role) && !(await customPageGranted(me.accountId, "staff"))) {
     return { error: await gateMessage("act.onlyAdminsResendActivation", null) };
   }
   await ensureSchema();
@@ -6156,4 +6314,119 @@ export async function createEnhancementRequestAction(formData: FormData) {
     throw err;
   }
   redirect("/portal/enhancements?submitted=1");
+}
+
+// ---- KID-2571: dynamic roles — role builder + staff assignment --------------
+//
+// Every action here is a built-in admin/owner surface ONLY (requireAdmin with
+// no page key). A custom role can never grant the role builder itself, so no
+// role can edit its own permissions — privilege escalation stays impossible.
+// The pages are gated the same way (app/portal/staff/roles).
+
+export async function createRoleAction(formData: FormData) {
+  await requireAdmin();
+  await ensureSchema();
+  const instituteId = await firstInstituteId();
+  if (!instituteId) redirect("/portal/staff/roles?error=no-center");
+  const name = String(formData.get("name") ?? "").trim();
+  if (!name) redirect("/portal/staff/roles?new=1&error=name");
+  const permissions = formData.getAll("permissions").map(String);
+  const role = await createRole(String(instituteId), name, permissions);
+  await recordAuditEvent({
+    instituteId: String(instituteId),
+    actorAccountId: (await authAccount()).accountId,
+    action: "create",
+    entityType: "role",
+    entityId: role.id,
+    summary: `Created role "${name}" (${role.permissions.length} pages)`,
+    metadata: { permissions: role.permissions },
+  });
+  redirect(`/portal/staff/roles?saved=${role.id}`);
+}
+
+export async function updateRoleAction(formData: FormData) {
+  await requireAdmin();
+  await ensureSchema();
+  const instituteId = await firstInstituteId();
+  const roleId = String(formData.get("roleId") ?? "").trim();
+  if (!instituteId || !roleId) redirect("/portal/staff/roles?error=invalid");
+  const name = String(formData.get("name") ?? "").trim();
+  if (!name) redirect(`/portal/staff/roles?edit=${roleId}&error=name`);
+  const permissions = formData.getAll("permissions").map(String);
+  try {
+    await updateRole(String(instituteId), roleId, name, permissions);
+  } catch (err) {
+    if (err instanceof Error && err.message === "role-system-locked") {
+      redirect("/portal/staff/roles?error=system-locked");
+    }
+    if (err instanceof Error && err.message === "role-not-found") {
+      redirect("/portal/staff/roles?error=not-found");
+    }
+    throw err;
+  }
+  await recordAuditEvent({
+    instituteId: String(instituteId),
+    actorAccountId: (await authAccount()).accountId,
+    action: "update",
+    entityType: "role",
+    entityId: roleId,
+    summary: `Updated role "${name}" (${permissions.length} pages)`,
+    metadata: { permissions: sanitizePermissionKeys(permissions) },
+  });
+  redirect(`/portal/staff/roles?saved=${roleId}`);
+}
+
+export async function deleteRoleAction(formData: FormData) {
+  await requireAdmin();
+  await ensureSchema();
+  const instituteId = await firstInstituteId();
+  const roleId = String(formData.get("roleId") ?? "").trim();
+  if (!instituteId || !roleId) redirect("/portal/staff/roles?error=invalid");
+  try {
+    await deleteRole(String(instituteId), roleId);
+  } catch (err) {
+    if (err instanceof Error && err.message === "role-system-locked") {
+      redirect("/portal/staff/roles?error=system-locked");
+    }
+    if (err instanceof Error && err.message === "role-not-found") {
+      redirect("/portal/staff/roles?error=not-found");
+    }
+    throw err;
+  }
+  await recordAuditEvent({
+    instituteId: String(instituteId),
+    actorAccountId: (await authAccount()).accountId,
+    action: "delete",
+    entityType: "role",
+    entityId: roleId,
+    summary: "Deleted a custom role",
+  });
+  redirect("/portal/staff/roles?deleted=1");
+}
+
+// Assign (roleId) or clear (empty value) a custom role on the account linked
+// to a staff record. Owner accounts are refused by the store — the owner is
+// implicitly all-access and can never be edited down.
+export async function assignStaffRoleAction(formData: FormData) {
+  await requireAdmin();
+  await ensureSchema();
+  const instituteId = await firstInstituteId();
+  const staffId = String(formData.get("staffId") ?? "").trim();
+  const back = staffId ? `/portal/staff/${staffId}` : "/portal/staff";
+  if (!instituteId || !staffId) redirect(`${back}?error=role`);
+  const rawRole = String(formData.get("roleId") ?? "").trim();
+  const outcome = await setStaffAccountRole(String(instituteId), staffId, rawRole || null);
+  if (outcome === "owner") redirect(`${back}?error=role-owner`);
+  if (outcome === "unknown-role") redirect(`${back}?error=role-unknown`);
+  if (outcome === "no-account") redirect(`${back}?error=role-no-account`);
+  await recordAuditEvent({
+    instituteId: String(instituteId),
+    actorAccountId: (await authAccount()).accountId,
+    action: "update",
+    entityType: "role_assignment",
+    entityId: staffId,
+    summary: rawRole ? "Assigned a custom role to the staff member's account" : "Cleared the custom role from the staff member's account",
+    metadata: { roleId: rawRole || null, outcome },
+  });
+  redirect(`${back}?saved=role`);
 }

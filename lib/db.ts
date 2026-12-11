@@ -7,6 +7,15 @@
 // engine is behind them.
 
 import { acquireClientWithRetry, dbRequestStore } from "./db-request";
+// KID-2571 follow-up: the Postgres migrations travel inside the bundle.
+// The OpenNext/Wrangler Cloudflare bundle does not include the raw
+// supabase/migrations files, so a runtime fs read there silently no-ops and
+// new migrations never reach the staging/production databases (the 2026-12-10
+// staging outage). The generated module is committed, and the unit test
+// tests/unit/kid2571-pg-migrations-embedded.test.ts fails if it drifts from
+// supabase/migrations/. Regenerate after adding a migration:
+//   node scripts/generate-pg-migrations.mjs
+import { pgMigrations } from "./pg-migrations.generated";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Row = Record<string, any>;
@@ -409,7 +418,8 @@ export async function withTransaction<T>(
   }
 }
 
-// Applies the Kiddy schema. Postgres mode reads supabase/migrations; SQLite
+// Applies the Kiddy schema. Postgres mode applies the embedded migration list
+// (lib/pg-migrations.generated.ts — a mirror of supabase/migrations); SQLite
 // mode keeps its inline migration so local dev stays self-contained.
 //
 // Postgres mode keeps a schema_migrations ledger so migrations run exactly once
@@ -429,11 +439,6 @@ let _pgMigrated: Set<string> | null = null;
 
 async function ensurePgSchema(): Promise<void> {
   if (_pgMigrated) return; // already applied in this process — warm fast-path
-  const fs = require("fs") as typeof import("fs");
-  const path = require("path") as typeof import("path");
-  const migrationDir = path.join(process.cwd(), "supabase", "migrations");
-  if (!fs.existsSync(migrationDir)) return;
-
   const pool = getPool();
   await pool.query(
     `CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -444,11 +449,11 @@ async function ensurePgSchema(): Promise<void> {
   const res = await pool.query("SELECT file FROM schema_migrations");
   const appliedSet = new Set(res.rows.map((r) => String(r.file)));
 
-  const files = fs.readdirSync(migrationDir).filter((f: string) => f.endsWith(".sql")).sort();
-  for (const file of files) {
-    if (appliedSet.has(file)) continue;
-    await pgExec(fs.readFileSync(path.join(migrationDir, file), "utf8"));
-    await pool.query("INSERT INTO schema_migrations (file) VALUES ($1)", [file]);
+  const files = pgMigrations.map((m) => m.file);
+  for (const migration of pgMigrations) {
+    if (appliedSet.has(migration.file)) continue;
+    await pgExec(migration.sql);
+    await pool.query("INSERT INTO schema_migrations (file) VALUES ($1)", [migration.file]);
   }
   _pgMigrated = new Set(files);
 }

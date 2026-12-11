@@ -3,14 +3,13 @@ import Link from "next/link";
 import { resolveTenantInstituteId } from "@/lib/tenant";
 import { requireSession } from "@/lib/require";
 import { isAdminRole } from "@/lib/role";
-import {getInstitute, getWorkingHours } from "@/lib/store";
+import { getInstitute } from "@/lib/store";
 import { saveBrandingAction, saveCenterDetailsAction, uploadBrandingImageAction } from "@/lib/actions";
 import { brandingFromInstitute } from "@/lib/theme";
 import { DEFAULT_CURRENCY, SUPPORTED_CURRENCIES } from "@/lib/currency";
 import Avatar from "@/components/Avatar";
 import { i18nForAccount } from "@/lib/i18n-session";
 import { tr } from "@/lib/i18n";
-import { WorkingHoursEditor } from "@/components/WorkingHoursEditor";
 import MediaUploadForm from "@/components/MediaUploadForm";
 import { mediaUploadLabels } from "@/lib/media-i18n";
 import { MAX_PHOTO_UPLOAD_BYTES } from "@/lib/media-limits";
@@ -38,7 +37,6 @@ export default async function PortalSettingsPage(
   const { dict } = await i18nForAccount(session.accountId);
   const iid = await resolveTenantInstituteId();
   const institute = iid ? await getInstitute(iid) : undefined;
-  const week = iid ? await getWorkingHours(iid) : {};
   const b = brandingFromInstitute(institute as any);
 
   // KID-493: every upload bounces back to this page — surface the reason as a
@@ -70,29 +68,6 @@ export default async function PortalSettingsPage(
         </Link>
         {tr(dict, "settings.subtitleTail")}
       </p>
-
-      <div className="card mb-4" id="working-hours">
-        <h3 className="subtitle">{tr(dict, "settings.workingHoursTitle")}</h3>
-        <p className="small muted">{tr(dict, "settings.workingHoursHint")}</p>
-        <WorkingHoursEditor
-          week={week}
-          t={{
-            day: tr(dict, "settings.day"),
-            open: tr(dict, "settings.open"),
-            close: tr(dict, "settings.close"),
-            closed: tr(dict, "settings.closed"),
-            save: tr(dict, "settings.saveWorkingHours"),
-            help: tr(dict, "settings.workingHoursHelp"),
-            saved: tr(dict, "settings.workingHoursSaved"),
-            // KID-221: localized day names (Sunday first, matching DAY_LABELS)
-            // + the "today" marker so the table follows the account locale.
-            dayLabels: [
-              "daySunday", "dayMonday", "dayTuesday", "dayWednesday", "dayThursday", "dayFriday", "daySaturday",
-            ].map((k) => tr(dict, `settings.${k}`)),
-            today: tr(dict, "settings.today"),
-          }}
-        />
-      </div>
 
       <form className="card mb-4" action={saveCenterDetailsAction}>
         <h3 className="subtitle">{tr(dict, "settings.centerDetails")}</h3>

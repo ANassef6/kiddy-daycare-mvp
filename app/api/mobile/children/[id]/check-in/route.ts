@@ -14,8 +14,9 @@ import {
   getCenterSchedule,
 } from "@/lib/store";
 import { evaluatePickupTime } from "@/lib/pickup-policy";
-import { geofenceRefusalMessage, pickupRefusalMessage } from "@/lib/policy-messages";
+import { closingRefusalMessage, geofenceRefusalMessage, pickupRefusalMessage } from "@/lib/policy-messages";
 import { evaluateGeofence, geofenceFromInstitute } from "@/lib/geofence";
+import { closingDayGateForChild } from "@/lib/store";
 import { i18nForAccount } from "@/lib/i18n-session";
 import { tr } from "@/lib/i18n";
 
@@ -52,6 +53,19 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   }
   const type = body.type === "out" ? "out" : body.type === "in" ? "in" : null;
   if (!type) return errorPayload('type must be "in" or "out"');
+
+  // KID-2568: a registered closing day blocks check-in for the affected
+  // children — daycare scope = every child, classroom scope = the room's
+  // children — through the same store gate helper the web action uses.
+  if (type === "in" && child.institute_id) {
+    const closing = await closingDayGateForChild(
+      String(child.institute_id),
+      child.room_id ? String(child.room_id) : null
+    );
+    if (closing.closed) {
+      return errorPayload(closingRefusalMessage(dict, closing), 422);
+    }
+  }
 
   // KID-1329: the center toggle. Parent-role accounts that are NOT a pickup
   // link (parents and family links share this parent-app flow) are rejected

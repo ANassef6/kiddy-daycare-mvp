@@ -8,6 +8,7 @@ import { tr, type Dict } from "./i18n";
 import { dayLabelKey, type CheckInGate } from "./working-hours";
 import type { PickupTimeDecision } from "./pickup-policy";
 import type { GeofenceRefusal } from "./geofence";
+import type { ClosingGate } from "./closing-days";
 
 type Refusal = { code?: string; dayIndex?: string; open?: string; close?: string };
 
@@ -22,6 +23,18 @@ export function checkInRefusalMessage(dict: Dict, gate: CheckInGate): string {
     return tr(dict, "policy.closedDayNoCheckIn", { day: dayName(dict, gate.dayIndex) });
   }
   return tr(dict, "policy.beforeOpenCheckIn", { time: gate.open ?? "" });
+}
+
+// KID-2568: the closing-day refusal. The daycare is named by its own brand
+// name, a classroom closing by "Class <room>" — the same wording the
+// notifications and the dashboard banner use.
+export function closingRefusalMessage(dict: Dict, gate: ClosingGate): string {
+  if (!gate.closed) return "";
+  const name =
+    gate.scope === "classroom"
+      ? tr(dict, "policy.closingClassScope", { room: gate.roomName ?? "" })
+      : gate.daycareName ?? "";
+  return tr(dict, "policy.centerClosedNoCheckIn", { name, dates: gate.dates ?? "" });
 }
 
 // KID-2503: the premises-fence refusal. Missing location points the user at

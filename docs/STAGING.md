@@ -39,6 +39,11 @@ fixture accounts work on both hosts.
 ## Flow
 
 1. Commit and push to `staging`.
+   - KID-2571 follow-up: if the change adds a Postgres migration, first run
+     `node scripts/generate-pg-migrations.mjs` so the committed embedded mirror
+     (`lib/pg-migrations.generated.ts`) includes it — the deployed Worker cannot
+     read `supabase/migrations` from disk, and the drift-guard unit test fails
+     without the regenerated mirror.
 2. Deploy the staging Worker from the `staging` head:
    ```sh
    # KID-2538: the Chatwoot widget is baked in at build time. Export both

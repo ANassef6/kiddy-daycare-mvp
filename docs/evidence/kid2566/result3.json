@@ -1,0 +1,11 @@
+{
+  "probeEmail": "kid2566-addstaff-1796902458206@staging.kiddy.test",
+  "roleDefault": "staff",
+  "roleOptions": [
+    "Staff",
+    "Admin"
+  ],
+  "landed": "https://staging.kiddyapp.net/portal/staff?added=1&email=kid2566-addstaff-1796902458206%40staging.kiddy.test",
+  "bodyHasProbe": false,
+  "consoleErrors": []
+}

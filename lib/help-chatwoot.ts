@@ -105,8 +105,8 @@ export function helpAudiencesForRole(role: string): HelpAudience[] {
   switch (role) {
     case "parent":
       return ["public", "parent"];
-    case "carer":
-      return ["public"];
+    // KID-2566: no `carer` account role any more — classroom staff fold into
+    // the default staff treatment below.
     case "owner":
       return ["public", "staff"];
     case "admin":
