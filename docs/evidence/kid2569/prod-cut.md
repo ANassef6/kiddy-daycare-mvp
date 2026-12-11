@@ -105,3 +105,15 @@ signed-in production click was made. This follows the standard production-cut
 method: the behaviour was verified with real sessions on staging, the founder
 accepted the staging card, and production now serves the same artifact. The
 safe default callout stands: owner/admin monitoring starts **OFF**.
+
+## Superseded by the concurrent KID-2571 cut (2026-12-11T23:34Z)
+
+One minute after this cut, the concurrently running KID-2571 production cut
+deployed version `f1ade816-a1a9-4e09-8614-c2bb5481dec7`
+(`production-cut-master-6f2812c-roles-communication`) from master `6f2812c`.
+That build contains merge `fe2afce`, so it carries KID-2569 as well. Re-checked
+against the current deployment: `/login` 200; the new settings routes, roles,
+and messages still 307 → `/login`; the same layout chunk
+`layout-cc0c16de177f04ac.js` is served; Chatwoot smoke still OK; the KID-2569
+feature chunk still returns 200 with all three feature strings. KID-2569 remains
+live; the Worker version now serving it is the newer KID-2571 master build.
