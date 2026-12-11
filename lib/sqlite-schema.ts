@@ -44,6 +44,12 @@ export function sqliteSchema(db: any): void {
     -- KID-1329: mirror of supabase/migrations/0042 — the center-level
     -- "Allow parents to check in/out" toggle. 0 = off, anything else = on.
     allow_parent_check_inout INTEGER NOT NULL DEFAULT 1,
+    -- KID-2570: the other three Parents settings toggles. Default ON so every
+    -- existing center keeps the behavior it had before the settings revamp.
+    -- 0 = off, anything else = on.
+    allow_parent_media_tagging INTEGER NOT NULL DEFAULT 1,
+    allow_parent_child_data INTEGER NOT NULL DEFAULT 1,
+    allow_parent_child_contacts INTEGER NOT NULL DEFAULT 1,
     default_currency TEXT NOT NULL DEFAULT 'EGP',
     instapay_url TEXT,
     -- KID-2503: premises latitude/longitude + radius. Both coordinates unset
@@ -1145,6 +1151,17 @@ export function sqliteSchema(db: any): void {
   // for databases created before the toggle existed.
   if (!instCols.some((c) => c.name === "allow_parent_check_inout")) {
     db.exec("ALTER TABLE institute ADD COLUMN allow_parent_check_inout INTEGER NOT NULL DEFAULT 1");
+  }
+  // KID-2570: mirror of supabase/migrations/0069 — the three new Parents
+  // settings toggles. Default ON for every existing center.
+  if (!instCols.some((c) => c.name === "allow_parent_media_tagging")) {
+    db.exec("ALTER TABLE institute ADD COLUMN allow_parent_media_tagging INTEGER NOT NULL DEFAULT 1");
+  }
+  if (!instCols.some((c) => c.name === "allow_parent_child_data")) {
+    db.exec("ALTER TABLE institute ADD COLUMN allow_parent_child_data INTEGER NOT NULL DEFAULT 1");
+  }
+  if (!instCols.some((c) => c.name === "allow_parent_child_contacts")) {
+    db.exec("ALTER TABLE institute ADD COLUMN allow_parent_child_contacts INTEGER NOT NULL DEFAULT 1");
   }
   // KID-2435 v3: mirror of supabase/migrations/0049. Billing no longer
   // hard-disables an account; record why a row is inactive and re-enable the
