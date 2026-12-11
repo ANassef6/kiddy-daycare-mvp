@@ -66,3 +66,42 @@ Production is on the last known-good version, not the blocked cut.
 
 All seven migrations are idempotent (`IF NOT EXISTS` / re-runnable updates), so
 a replay is safe.
+
+## Successful cut (2026-12-11T23:33Z)
+
+The founder confirmed on KID-215 at 14:52Z that migrations `0065`–`0070` were
+applied through the Supabase SQL Editor. A read-only Hyperdrive probe against
+the production database (temporary Worker `kid2569-db-probe`, deleted after
+use) then verified before deploying:
+
+| Check | Result |
+| --- | --- |
+| `schema_migrations` latest | `0070_kid2569_communication_settings.sql` (75 rows) |
+| `0065`–`0070` ledger rows | all seven present (including both `0065` files) |
+| `role`, `closing_day`, `message_thread_view_log` | all present in `public` |
+| `institute` new columns | `demo_exempt`, `allow_parent_media_tagging`, `allow_parent_child_data`, `allow_parent_child_contacts`, `newsfeed_comments_enabled`, `messaging_staff_parent_enabled`, `messaging_staff_staff_enabled`, `messaging_monitoring_enabled` — all present with the migration defaults (monitoring `0`, the rest `1`) |
+| `newsfeed_post.allow_comments` | present, `smallint`, default `1` |
+
+Deploy: promoted the prepared artifact `50094220-5463-46d0-9f6b-5a2b9dcb0935`
+to 100% of production traffic (deployment `006d9c11-e973-4e71-bc34-670dfc816e2d`,
+message `KID-2569-production-cut-master-fe2afce; prod DB ledger now at 0070`).
+The artifact was built from merge `fe2afce`; app code is identical to staging
+`17f879b`. Cron `*/5 * * * *` remains armed.
+
+Live verification after the cut:
+
+| Check | Result |
+| --- | --- |
+| `https://kiddyapp.net/login` | 200 |
+| `https://www.kiddyapp.net/login` | 200 |
+| `POST /api/attendance/sweep` unauthenticated | `401 {"ok":false}` (fail-closed, DB reachable) |
+| `/portal/settings/newsfeed`, `/portal/settings/messenger`, `/portal/settings/messenger/monitor`, `/portal/settings/closings`, `/portal/settings/parents`, `/portal/staff/roles`, `/portal/messages` | 307 → `/login` (routes exist; auth gate intact) |
+| Served layout chunk | `/_next/static/chunks/app/layout-cc0c16de177f04ac.js` |
+| Chatwoot smoke (`scripts/verify-chatwoot-bundle.mjs https://kiddyapp.net`) | OK — base URL inlined, token checked, exit 0 |
+| Feature chunk `/_next/static/chunks/9082-ac1e3a51bc913c1d.js` | 200; contains `Comments are turned off`, `messengerMonitoringViewOnly`, `newsfeedCommentsEnabled` |
+
+Production founder credentials are not available in this workspace, so no
+signed-in production click was made. This follows the standard production-cut
+method: the behaviour was verified with real sessions on staging, the founder
+accepted the staging card, and production now serves the same artifact. The
+safe default callout stands: owner/admin monitoring starts **OFF**.
