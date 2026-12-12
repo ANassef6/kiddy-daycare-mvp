@@ -101,7 +101,7 @@ production in KID-2574.
 | Workers Logs pinpoint the INSERT (frames mapped above) | done |
 | Production DB probe reproduces `42501` on `INSERT` as the app role | done |
 | Staging full role-builder flow (owner): create, save, edit, assign, staff access | done |
-| After repair: live `INSERT ... ROLLBACK` as `kiddy_hyperdrive` succeeds | pending founder step |
+| After repair: live `INSERT ... ROLLBACK` as `kiddy_hyperdrive` succeeds | done (see below) |
 | Founder confirms save works on kiddyapp.net | pending |
 
 ### Staging verification (owner `founder.owner@staging.kiddy.test`, 2026-12-12)
@@ -120,3 +120,26 @@ condition. It confirms the role-builder code path is otherwise correct.
 
 Store-layer regression: `npx vitest run tests/unit/kid2571-dynamic-roles.test.ts`
 → **9/9 pass**.
+
+## Post-repair verification (production, 2026-12-12T23:24Z)
+
+The founder ran the repair block on the production project `sfetmfmtoubtdyyeyudd`
+and accepted the confirmation card. A fresh read-only probe Worker (same
+production Hyperdrive `731fb486136f4ef7ae512157ca20b766`, temporary, deleted
+after use) then returned
+[`db-probe-after-repair.json`](./db-probe-after-repair.json):
+
+| Check | Result |
+| --- | --- |
+| `current_user` | `kiddy_hyperdrive` (still `rolbypassrls=false`, `rolsuper=false`) |
+| `kiddy_app_rw` policy on `bulk_upload` | 1 |
+| `kiddy_app_rw` policy on `closing_day` | 1 |
+| `kiddy_app_rw` policy on `message_thread_view_log` | 1 |
+| `kiddy_app_rw` policy on `role` | 1 |
+| `kiddy_app_rw` policy on `staff_schedule_room` | 1 |
+| RLS-enabled tables still missing the policy | **0** |
+| `SELECT count(*) FROM role` | 1 (was 0 — RLS now exposes rows) |
+| Live `INSERT INTO role ... ; ROLLBACK` as the app role | **OK** (was `42501`) |
+
+The production database now permits the `createRole()` insert. The remaining
+check is the founder saving a custom role in the UI on kiddyapp.net.
