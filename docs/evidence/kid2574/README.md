@@ -118,8 +118,9 @@ Deployed from `dc4d340` as Worker version
 | Full-text search for `permission denied` after cut | 0 events |
 | Founder's next `/portal/staff/roles` request logged | 307 (session not present at that moment); no server error event |
 | Cron `*/5 * * * *` | `[cron] attendance sweep ok {"ok":true}`, `GET /api/attendance/sweep` 200 |
+| Founder signed-in confirmation | accepted the `request_confirmation` card at 2026-12-12T12:37:59Z |
 
 The signed-in owner click on production was not made by the agent because no
-production owner credentials are available in this workspace. The founder is
-asked to confirm the page from their own owner session; the failure mechanism is
+production owner credentials are available in this workspace. The founder
+confirmed the page from their own owner session; the failure mechanism is
 already gone per the logs and the probe above.
