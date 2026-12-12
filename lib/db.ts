@@ -267,8 +267,9 @@ export function splitStatements(sql: string): string[] {
   return out;
 }
 
-async function pgExec(sql: string): Promise<void> {
-  const pool = getPool();
+type MigrationPool = Pick<import("pg").Pool, "query">;
+
+async function pgExec(sql: string, pool: MigrationPool = getPool()): Promise<void> {
   for (const statement of splitStatements(sql)) {
     await pool.query(statement);
   }
@@ -437,9 +438,61 @@ export async function ensureSchema(): Promise<void> {
 
 let _pgMigrated: Set<string> | null = null;
 
-async function ensurePgSchema(): Promise<void> {
-  if (_pgMigrated) return; // already applied in this process — warm fast-path
-  const pool = getPool();
+// KID-2574: a missing ledger (undefined_table, 42P01) is the only read failure
+// that the DDL path can repair. Any other error — a connection failure, a
+// privilege problem, anything unexpected — is real and must not be silently
+// converted into a CREATE attempt.
+function isMissingLedgerError(error: unknown): boolean {
+  const rec = (error ?? {}) as { code?: unknown; message?: unknown };
+  if (String(rec.code ?? "") === "42P01") return true;
+  return /relation .*schema_migrations.* does not exist/i.test(String(rec.message ?? ""));
+}
+
+// KID-2574: read the migration ledger without trying to create it. Production
+// serves requests through Hyperdrive as `kiddy_hyperdrive`, a least-privilege
+// role that can read/write the app tables but has no CREATE on `public`.
+// Returns null only when the ledger does not exist yet, which is the case the
+// DDL path below exists to repair.
+async function readAppliedMigrations(pool: MigrationPool): Promise<Set<string> | null> {
+  try {
+    const res = await pool.query("SELECT file FROM schema_migrations");
+    return new Set(res.rows.map((r) => String(r.file)));
+  } catch (error) {
+    if (isMissingLedgerError(error)) return null;
+    throw error;
+  }
+}
+
+/**
+ * KID-2574: apply the embedded migration list through the runtime DB role.
+ *
+ * The previous implementation ran `CREATE TABLE IF NOT EXISTS schema_migrations`
+ * on every call before looking at the ledger. Postgres requires CREATE on the
+ * schema even when the table already exists, so on production (Hyperdrive role
+ * `kiddy_hyperdrive`, which has no DDL) every ensureSchema() call threw
+ * `permission denied for schema public` — and the /portal/staff/roles page,
+ * which calls ensureSchema() directly, rendered the app error page. Staging
+ * hid the bug because it connects as the DDL-capable `postgres` role.
+ *
+ * Read the ledger first: when every embedded migration is already recorded,
+ * there is nothing to create or alter, so the request succeeds with the
+ * least-privilege role. Only a genuinely pending migration takes the DDL path,
+ * where a permission failure is real and must surface.
+ *
+ * Exported for the regression test; callers use ensureSchema().
+ */
+export async function ensurePgSchemaWith(
+  pool: MigrationPool,
+  migrations: { file: string; sql: string }[] = pgMigrations
+): Promise<void> {
+  const files = migrations.map((m) => m.file);
+  const appliedSet = await readAppliedMigrations(pool);
+  if (appliedSet && files.every((file) => appliedSet.has(file))) {
+    return;
+  }
+
+  // The ledger is missing or at least one migration is pending: this path
+  // needs DDL. A permission error here is a real, actionable failure.
   await pool.query(
     `CREATE TABLE IF NOT EXISTS schema_migrations (
       file TEXT PRIMARY KEY,
@@ -447,15 +500,19 @@ async function ensurePgSchema(): Promise<void> {
     )`
   );
   const res = await pool.query("SELECT file FROM schema_migrations");
-  const appliedSet = new Set(res.rows.map((r) => String(r.file)));
+  const applied = new Set(res.rows.map((r) => String(r.file)));
 
-  const files = pgMigrations.map((m) => m.file);
-  for (const migration of pgMigrations) {
-    if (appliedSet.has(migration.file)) continue;
-    await pgExec(migration.sql);
+  for (const migration of migrations) {
+    if (applied.has(migration.file)) continue;
+    await pgExec(migration.sql, pool);
     await pool.query("INSERT INTO schema_migrations (file) VALUES ($1)", [migration.file]);
   }
-  _pgMigrated = new Set(files);
+}
+
+async function ensurePgSchema(): Promise<void> {
+  if (_pgMigrated) return; // already applied in this process — warm fast-path
+  await ensurePgSchemaWith(getPool());
+  _pgMigrated = new Set(pgMigrations.map((m) => m.file));
 }
 
 export function uid(): string {
