@@ -210,3 +210,46 @@ export async function assignedRoleIdForStaff(staffId: string): Promise<string | 
   const row = await queryGet("SELECT role_id FROM account WHERE staff_id = ?", staffId);
   return row?.role_id ? String(row.role_id) : null;
 }
+
+// KID-2576: the assigned custom role (id + name) for one staff record. The
+// staff profile and the staff list both show this instead of the legacy job
+// title, so there is one source of truth for "what access does this person
+// have?".
+export async function assignedRoleForStaff(
+  staffId: string
+): Promise<{ id: string; name: string } | null> {
+  const row = await queryGet(
+    `SELECT r.id, r.name
+     FROM account a
+     JOIN role r ON r.id = a.role_id
+     WHERE a.staff_id = ?`,
+    staffId
+  );
+  return row?.id ? { id: String(row.id), name: String(row.name ?? "") } : null;
+}
+
+// KID-2576: every staff record's assignment in one query (id + role name) plus
+// the account role, so the staff list can render the Access column and the
+// assigned-role summary without an N+1 read.
+export type StaffAccessInfo = { roleId: string | null; roleName: string | null; accountRole: string | null };
+
+export async function staffAccessInfo(instituteId: string): Promise<Map<string, StaffAccessInfo>> {
+  const rows = (await queryAll(
+    `SELECT a.staff_id, a.role AS account_role, r.id AS role_id, r.name AS role_name
+     FROM account a
+     JOIN staff s ON s.id = a.staff_id
+     LEFT JOIN role r ON r.id = a.role_id AND r.institute_id = s.institute_id
+     WHERE s.institute_id = ? AND a.staff_id IS NOT NULL`,
+    instituteId
+  )) as any[];
+  return new Map(
+    rows.map((row) => [
+      String(row.staff_id),
+      {
+        roleId: row.role_id ? String(row.role_id) : null,
+        roleName: row.role_name ? String(row.role_name) : null,
+        accountRole: row.account_role ? String(row.account_role) : null,
+      },
+    ])
+  );
+}

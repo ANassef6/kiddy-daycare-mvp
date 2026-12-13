@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { requireSession } from "@/lib/require";
 import { staffIdForAccount } from "@/lib/auth";
 import { isAdminRole } from "@/lib/role";
-import { customPageGranted } from "@/lib/roles-store";
+import { customPageGranted, listRoles, staffAccessInfo } from "@/lib/roles-store";
 import { listStaff, listRooms,staffRooms } from "@/lib/store";
 import { queryAll } from "@/lib/db";
 import Avatar from "@/components/Avatar";
@@ -14,19 +14,10 @@ import AddStaffForm from "./AddStaffForm";
 import { recordToolUsage } from "@/lib/tool-usage";
 import { signedUrlsForRefs } from "@/lib/storage";
 import { i18nForAccount } from "@/lib/i18n-session";
-import { tr, type Dict } from "@/lib/i18n";
+import { tr } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
-const ROLES = ["Owner", "Admin", "Teacher", "Carer", "Caregiver"];
-const ROLE_LABEL_KEY: Record<string, string> = {
-  owner: "roles.owner",
-  admin: "roles.admin",
-  staff: "roles.staff",
-  teacher: "staff.roleTeacher",
-  carer: "roles.carer",
-  caregiver: "staff.roleCaregiver",
-};
 const STATUS_KIND_KEY: Record<string, string> = {
   checkin: "attendees.checkedIn",
   sick: "profile.sick",
@@ -34,11 +25,6 @@ const STATUS_KIND_KEY: Record<string, string> = {
   absent: "staff.statusAbsent",
   child_sick: "staff.statusChildSick",
 };
-
-function roleLabel(dict: Dict, role: unknown): string {
-  const key = ROLE_LABEL_KEY[String(role ?? "").toLowerCase()];
-  return key ? tr(dict, key) : String(role ?? "");
-}
 
 export default async function PortalStaffPage(
   props: {
@@ -50,9 +36,14 @@ export default async function PortalStaffPage(
   const { dict } = await i18nForAccount(session.accountId);
   const iid = await resolveTenantInstituteId();
   await recordToolUsage({ instituteId: String(iid ?? "") || null, accountId: session.accountId, toolKey: "staff", source: "portal", metadata: null });
-  const [staff, rooms] = await Promise.all([
+  // KID-2576: the Access column and the filter read the ASSIGNED custom role,
+  // not the legacy staff job title. One batch: staff, rooms, custom roles and
+  // the per-staff assignment map.
+  const [staff, rooms, customRoles, accessByStaff] = await Promise.all([
     iid ? listStaff(iid) : Promise.resolve([]),
     iid ? listRooms(iid) : Promise.resolve([]),
+    iid ? listRoles(String(iid)) : Promise.resolve([]),
+    iid ? staffAccessInfo(String(iid)) : Promise.resolve(new Map()),
   ]);
 
   // KID-105 #13: staff can only see their own profile, not the team list.
@@ -82,16 +73,27 @@ export default async function PortalStaffPage(
 
   const q = (searchParams?.q ?? "").toLowerCase();
   const roleFilter = searchParams?.role ?? "";
+  // KID-2576: "none" means the staff member has NO assigned custom role. The
+  // owner is not "unassigned" for access purposes (owner is always full
+  // access), so it is excluded from that bucket.
   const rows = staff.filter((s: any) => {
-    if (roleFilter && s.role !== roleFilter.toLowerCase()) return false;
+    const access = accessByStaff.get(String(s.id));
+    if (roleFilter === "none" && (access?.roleId || access?.accountRole === "owner")) return false;
+    if (roleFilter && roleFilter !== "none" && access?.roleId !== roleFilter) return false;
     if (q) {
-      const hay = `${s.full_name} ${emailByStaff[s.id] ?? ""} ${String(s.role)}`.toLowerCase();
+      const hay = `${s.full_name} ${emailByStaff[s.id] ?? ""} ${access?.roleName ?? ""}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
   });
 
-  const counts = Object.fromEntries(ROLES.map((r) => [r, staff.filter((s: any) => capital(s.role) === r).length]));
+  const staffRoles = customRoles.filter((r) => r.is_system === 0);
+  const countForRole = (roleId: string) =>
+    staff.filter((s: any) => accessByStaff.get(String(s.id))?.roleId === roleId).length;
+  const unassignedCount = staff.filter((s: any) => {
+    const access = accessByStaff.get(String(s.id));
+    return !access?.roleId && access?.accountRole !== "owner";
+  }).length;
   // KID-1177: photo refs resolve to signed URLs before the render loop.
   const staffAvatarSrcs = await signedUrlsForRefs(rows.map((s: any) => String(s.photo_url ?? "")));
 
@@ -136,15 +138,20 @@ export default async function PortalStaffPage(
         </div>
       ) : null}
 
-      {/* #8(c) "Access roles" panel: one chip per role with live member counts */}
+      {/* KID-2576: one chip per ASSIGNED custom role (the new model), plus the
+          locked "no role" bucket. Replaces the legacy fixed Owner/Admin/
+          Teacher/Carer/Caregiver chips. */}
       <div className="card mb-4">
         <h3 className="subtitle">{tr(dict, "staff.accessRoles")}</h3>
-        <div className="row" style={{ gap: 8 }}>
-          {ROLES.map((r) => (
-            <span key={r} className={roleFilter === r.toLowerCase() ? "badge badge-red" : "badge badge-gray"} style={{ padding: "6px 12px" }}>
-              {roleLabel(dict, r)} · {counts[r] ?? 0}
+        <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+          {staffRoles.map((role) => (
+            <span key={role.id} className={roleFilter === role.id ? "badge badge-red" : "badge badge-gray"} style={{ padding: "6px 12px" }}>
+              {role.name} · {countForRole(role.id)}
             </span>
           ))}
+          <span className={roleFilter === "none" ? "badge badge-red" : "badge badge-gray"} style={{ padding: "6px 12px" }}>
+            {tr(dict, "staff.noRole")} · {unassignedCount}
+          </span>
         </div>
       </div>
 
@@ -152,11 +159,12 @@ export default async function PortalStaffPage(
         <form method="get" className="row" style={{ gap: 10, alignItems: "center", justifyContent: "space-between" }}>
           <div className="row" style={{ gap: 8 }}>
             <input className="input" name="q" defaultValue={searchParams?.q ?? ""} placeholder={tr(dict, "staff.searchPlaceholder")} style={{ minWidth: 260 }} />
-            <select className="select" name="role" defaultValue={roleFilter} style={{ maxWidth: 150 }}>
+            <select className="select" name="role" defaultValue={roleFilter} style={{ maxWidth: 180 }}>
               <option value="">{tr(dict, "staff.allRoles")}</option>
-              {ROLES.map((r) => (
-                <option key={r} value={r.toLowerCase()}>{roleLabel(dict, r)}</option>
+              {staffRoles.map((role) => (
+                <option key={role.id} value={role.id}>{role.name}</option>
               ))}
+              <option value="none">{tr(dict, "staff.noRole")}</option>
             </select>
           </div>
           <div>
@@ -186,7 +194,7 @@ export default async function PortalStaffPage(
                   </div>
                 </td>
                 <td data-label={tr(dict, "staff.colAccess")}>
-                  <div>{roleLabel(dict, s.role)}</div>
+                  <div>{accessByStaff.get(String(s.id))?.roleName ?? (accessByStaff.get(String(s.id))?.accountRole === "owner" ? tr(dict, "roles.owner") : "—")}</div>
                   {unactivatedByStaff.has(String(s.id)) && emailByStaff[s.id] ? (
                     <ResendActivationButton email={emailByStaff[s.id]} />
                   ) : null}
@@ -234,4 +242,3 @@ function AddStaffButton({
   );
 }
 
-function capital(s: unknown) { const v = String(s ?? ""); return v.charAt(0).toUpperCase() + v.slice(1); }

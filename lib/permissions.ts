@@ -18,6 +18,12 @@
 
 export type PageKey = string;
 
+// KID-2576: the landing screen for a staff account with NO assigned custom
+// role. Strict access (founder decision) means no sidebar page is reachable;
+// this one path is the exception so the user can read "contact your admin"
+// instead of a redirect loop.
+export const NO_ACCESS_PATH = "/portal/no-access";
+
 export type CatalogPage = {
   key: PageKey;
   href: string;

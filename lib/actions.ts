@@ -6485,15 +6485,40 @@ export async function updateStaffInfoAction(formData: FormData) {
       "SELECT institute_id, full_name FROM staff WHERE id = ?",
       staffId
     );
+    // KID-2576: the Details Role field is a CUSTOM-ROLE assignment, not the
+    // legacy staff/owner job title. `role` is deliberately not read here:
+    // accepting it let an admin POST role=owner and promote the linked login
+    // (updateStaffInfo syncs account.role). Owner is applied only by the
+    // super-admin daycare-creation path.
     await updateStaffInfo(staffId, {
       fullName: String(formData.get("fullName") ?? "").trim() || undefined,
-      role: String(formData.get("role") ?? "").trim() || undefined,
       email: String(formData.get("email") ?? "").trim().toLowerCase() || undefined,
       phone: String(formData.get("phone") ?? "").trim() || undefined,
       bio: String(formData.get("bio") ?? "").trim() || undefined,
       roomIds: formData.getAll("roomIds").map(String),
       lastDate: String(formData.get("lastDate") ?? "") || null,
     });
+    // KID-2576: assignment rides the same Details save. Assigning access is
+    // privilege management, so only a built-in admin (the UI only renders the
+    // control for them) may do it — a custom role that merely granted the
+    // Staff page must not be able to widen another role or its own. The store
+    // also refuses an owner account and a role from another center.
+    if (formData.get("roleId") !== null && staffBefore && !isAdminRole(me.role)) {
+      console.error(
+        `KID-2576 refused a custom-role assignment POST from a non-admin (${me.accountId})`
+      );
+    } else if (formData.get("roleId") !== null && staffBefore) {
+      const rawRole = String(formData.get("roleId") ?? "").trim();
+      const outcome = await setStaffAccountRole(
+        String(staffBefore.institute_id ?? ""),
+        staffId,
+        rawRole || null
+      );
+      if (outcome === "owner") redirect(`/portal/staff/${staffId}?error=role-owner`);
+      if (outcome === "unknown-role" || outcome === "no-account") {
+        redirect(`/portal/staff/${staffId}?error=role`);
+      }
+    }
     // KID-477: staff profile edits join the audit trail (name only — never
     // phone/email/bio in the summary or metadata).
     if (staffBefore) {

@@ -5,8 +5,7 @@ import { notFound, redirect } from "next/navigation";
 import { requireSession } from "@/lib/require";
 import { staffIdForAccount } from "@/lib/auth";
 import { isAdminRole } from "@/lib/role";
-import { assignedRoleIdForStaff, customPageGranted, listRoles } from "@/lib/roles-store";
-import { assignStaffRoleAction } from "@/lib/actions";
+import { assignedRoleForStaff, assignedRoleIdForStaff, customPageGranted, listRoles } from "@/lib/roles-store";
 import { listStaff, staffRooms, listStaffSchedules, staffStatusLog, staffActivity, listRooms, getInstitute } from "@/lib/store";
 import { geofenceFromInstitute } from "@/lib/geofence";
 import { queryAll } from "@/lib/db";
@@ -24,11 +23,11 @@ import { tr, fmtDateFor, fmtDateTimeFor, type Dict, type Locale } from "@/lib/i1
 export const dynamic = "force-dynamic";
 
 const ROLE_LABEL_KEY: Record<string, string> = {
-  owner: "rolesMgmt.owner",
-  admin: "rolesMgmt.admin",
-  staff: "rolesMgmt.staff",
+  owner: "roles.owner",
+  admin: "roles.admin",
+  staff: "roles.staff",
   teacher: "staff.roleTeacher",
-  carer: "rolesMgmt.carer",
+  carer: "roles.carer",
   caregiver: "staff.roleCaregiver",
 };
 const STATUS_KIND_KEY: Record<string, string> = {
@@ -71,7 +70,7 @@ export default async function StaffProfilePage({ params, searchParams }: { param
 
   const staff = iid ? (await listStaff(iid)).find((s: any) => String(s.id) === staffIdParam) : undefined;
   if (!staff) notFound();
-  const [rooms, schedules, logins, statusLog, activity, customRoles, assignedRoleId] = await Promise.all([
+  const [rooms, schedules, logins, statusLog, activity, customRoles, assignedRoleId, assignedRole] = await Promise.all([
     staffRooms(staff.id),
     listStaffSchedules(staff.id),
     queryAll("SELECT email, email_confirmed FROM account WHERE staff_id = ?", staff.id),
@@ -80,6 +79,7 @@ export default async function StaffProfilePage({ params, searchParams }: { param
     // KID-2571: the role-assignment picker is a built-in admin surface.
     isAdminRole(session.role) && iid ? listRoles(String(iid)) : Promise.resolve([]),
     isAdminRole(session.role) ? assignedRoleIdForStaff(String(staff.id)) : Promise.resolve(null),
+    assignedRoleForStaff(String(staff.id)),
   ]);
   const email = staff.email ?? (logins[0] as any)?.email as string | undefined;
   // KID-171 (D2): `logins` is the account→staff link. No entry means this staff
@@ -106,7 +106,7 @@ export default async function StaffProfilePage({ params, searchParams }: { param
         linked: search.linked,
         existing: search.existing,
         error: search.error,
-      }, dict, locale, timeZone, requireStaffLocation),
+      }, dict, locale, timeZone, requireStaffLocation, isAdminRole(session.role), customRoles, assignedRoleId, assignedRole?.name ?? null),
     },
     { id: "calendar", label: tr(dict, "nav.calendar"), node: calendarTab(schedules, dict, locale, timeZone, isAdminRole(session.role)) },
   ];
@@ -140,31 +140,6 @@ export default async function StaffProfilePage({ params, searchParams }: { param
           <button className="btn btn-ghost small" type="submit">{tr(dict, "account.uploadPhoto")}</button>
         </MediaUploadForm>
       </div>
-
-      {/* KID-2571: the staff-record role assignment (built-in admins only —
-          assigning roles is privilege management, never grantable through a
-          custom role). A staff record without a linked login has nothing to
-          assign to. */}
-      {isAdminRole(session.role) && (
-        <form action={assignStaffRoleAction} className="card mt-3" style={{ padding: "10px 14px" }}>
-          <input type="hidden" name="staffId" value={String(staff.id)} />
-          <div className="row" style={{ gap: 8, alignItems: "flex-end" }}>
-            <div className="col field" style={{ flex: 1 }}>
-              <label className="label" htmlFor="role-assignment">{tr(dict, "rolesMgmt.assignLabel")}</label>
-              <select id="role-assignment" name="roleId" defaultValue={assignedRoleId ?? ""} className="input">
-                <option value="">{tr(dict, "rolesMgmt.assignNone")}</option>
-                {customRoles.filter((role) => role.is_system === 0).map((role) => (
-                  <option key={role.id} value={role.id}>{role.name}</option>
-                ))}
-              </select>
-            </div>
-            <button className="btn btn-primary small" type="submit">{tr(dict, "rolesMgmt.assignSave")}</button>
-          </div>
-          <p className="small muted" style={{ margin: "6px 0 0" }}>
-            {logins.length === 0 ? tr(dict, "rolesMgmt.assignNoLogin") : tr(dict, "rolesMgmt.assignHint")}
-          </p>
-        </form>
-      )}
 
       <div className="mt-3">
         <ChildProfileTabs tabs={tabs} />
@@ -238,11 +213,15 @@ function profileTab(
   dict: Dict,
   locale: Locale,
   timeZone: string,
-  requireLocation: boolean
+  requireLocation: boolean,
+  canAssignRole: boolean,
+  customRoles: Awaited<ReturnType<typeof listRoles>>,
+  assignedRoleId: string | null,
+  assignedRoleName: string | null
 ) {
   const infoRows: [string, any][] = [
     [tr(dict, "profile.fullName"), staff.full_name],
-    [tr(dict, "staff.roleLabel"), staff.role ? roleLabel(dict, staff.role) : "—"],
+    [tr(dict, "staff.roleLabel"), assignedRoleName ?? "—"],
     [tr(dict, "common.email"), email ?? "—"],
     [tr(dict, "common.phone"), staff.phone ?? "—"],
     [tr(dict, "staff.colClassrooms"), rooms.map((r) => r.name).join(", ") || "—"],
@@ -294,17 +273,22 @@ function profileTab(
               <input type="hidden" name="staffId" value={String(staff.id)} />
               <div className="row">
                 <div className="col field"><label className="label">{tr(dict, "profile.fullName")}</label><input className="input" name="fullName" defaultValue={staff.full_name} /></div>
-                <div className="col field"><label className="label">{tr(dict, "staff.roleLabel")}</label>
-                  {/* KID-2566: "staff" is the default job-title label for new
-                      rows; "carer" stays selectable so legacy rows keep their
-                      job title instead of silently relabeling. */}
-                  <select className="select" name="role" defaultValue={staff.role ?? "staff"}>
-                    <option value="staff">{tr(dict, "rolesMgmt.staff")}</option>
-                    <option value="carer">{tr(dict, "rolesMgmt.carer")}</option>
-                    <option value="admin">{tr(dict, "rolesMgmt.admin")}</option>
-                    <option value="owner">{tr(dict, "rolesMgmt.owner")}</option>
-                  </select>
-                </div>
+                {/* KID-2576: the Details Role field is the SINGLE assignment
+                    control. It lists only the center's custom roles; owner is
+                    never selectable and an empty value clears the assignment.
+                    Assigning access is privilege management, so only a
+                    built-in admin sees the control. */}
+                {canAssignRole ? (
+                  <div className="col field"><label className="label" htmlFor="staff-role">{tr(dict, "staff.roleLabel")}</label>
+                    <select id="staff-role" className="select" name="roleId" defaultValue={assignedRoleId ?? ""}>
+                      <option value="">{tr(dict, "rolesMgmt.assignNone")}</option>
+                      {customRoles.filter((role) => role.is_system === 0).map((role) => (
+                        <option key={role.id} value={role.id}>{role.name}</option>
+                      ))}
+                    </select>
+                    <p className="small muted" style={{ margin: "4px 0 0" }}>{tr(dict, "rolesMgmt.assignHint")}</p>
+                  </div>
+                ) : null}
               </div>
               <div className="row">
                 <div className="col field"><label className="label">{tr(dict, "common.email")}</label><input className="input" name="email" type="email" defaultValue={email ?? ""} /></div>

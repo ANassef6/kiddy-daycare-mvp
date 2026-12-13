@@ -20,6 +20,8 @@ import { unreadNotificationCount } from "@/lib/store";
 import { instituteNameForOperatorView } from "@/lib/operator-view";
 import { storageSrcFor } from "@/lib/storage";
 import { effectivePermissionsForAccount } from "@/lib/roles-store";
+import { isAdminRole } from "@/lib/role";
+import { isPlatformOperatorRole } from "@/lib/platform";
 import { PORTAL_PATH_HEADER } from "@/middleware";
 
 export const dynamic = "force-dynamic";
@@ -112,6 +114,29 @@ export default async function PortalLayout({ children }: { children: React.React
   const displayName = profile.fullName || session.email;
   const logoUrl: string | null = branding.logoUrl;
   const brandName: string = branding.name;
+
+  // KID-2576: strict access. A staff account with NO assigned custom role has
+  // no portal access at all (founder decision) — no sidebar, no page content,
+  // just the "contact your admin" screen. The owner is always all-access and
+  // the built-in admin keeps its mapped Administrator access; the internal
+  // platform operator is exempt (it is not a daycare role).
+  const noAccess =
+    !isAdminRole(session.role) &&
+    !isPlatformOperatorRole(session.role) &&
+    !pagePerms.custom;
+  if (noAccess) {
+    return (
+      <div className="shell">
+        <main className="shell-main">
+          <div className="card" style={{ maxWidth: 520, margin: "10vh auto" }}>
+            <h1 className="title" style={{ marginTop: 0 }}>{tr(dict, "noAccess.title")}</h1>
+            <p className="muted">{tr(dict, "noAccess.message")}</p>
+            <a className="btn btn-ghost small" href="/api/logout">{tr(dict, "topbar.logout")}</a>
+          </div>
+        </main>
+      </div>
+    );
+  }
   return (
     <div className="shell">
       <PortalSidebar
