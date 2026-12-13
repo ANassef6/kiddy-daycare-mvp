@@ -7,7 +7,7 @@ import {
   FAMILY_DENIED_PATHS,
   isPathAllowedForPickup,
 } from "@/lib/contact-relationship";
-import { customRoleAllowsPathname, type PageKey } from "@/lib/permissions";
+import { NO_ACCESS_PATH, customRoleAllowsPathname, type PageKey } from "@/lib/permissions";
 import { customPageGranted, effectivePermissionsForAccount } from "@/lib/roles-store";
 
 // Next 15: headers() is async, so the session guard is async too — every
@@ -71,33 +71,47 @@ export async function requireSessionWithWithdrawalCheck() {
   return session;
 }
 
-// KID-2571: the central page-level permission check for /portal surfaces.
+// KID-2576: the central page-level permission check for /portal surfaces.
 //
-// - A custom-role account (account.role_id set) may open exactly the granted
-//   catalog pages — sidebar and direct URL stay in sync; everything else is
-//   denied with a redirect to the dashboard.
-// - Built-in owner/admin/staff accounts pass straight through: their
-//   pre-KID-2571 gates (the admin-only page redirects, the owner-only
-//   account-billing/enhancements re-checks) remain the authoritative layer,
-//   so existing accounts behave byte-for-byte as before.
-// - Utility pages (messages, notifications, account, support, incidents,
-//   reports, inquiries) stay open to every staff-side session, exactly as
-//   before.
+// Strict access — the founder decision on KID-215:
+// - The OWNER is always all-access and is never asked for a role.
+// - A built-in admin keeps the pre-KID-2576 bypass (the migration maps every
+//   existing admin to the center's Administrator role; a newly-created admin
+//   keeps working before that row exists). This is the ONLY built-in bypass,
+//   together with the owner.
+// - Any other account (staff tier, anything else) MUST have an assigned
+//   custom role. With no role it gets the no-access screen, not the built-in
+//   staff defaults.
+// - With a custom role it may open exactly the granted catalog pages —
+//   sidebar and direct URL stay in sync — plus the always-open utility pages
+//   (messages, notifications, account, support, incidents, reports,
+//   inquiries).
 //
-// Every portal page calls this once with its own pathname, even the pages
-// that need no built-in gate — that is what gives custom roles a server-side
-// denial on direct URL access, not just a hidden sidebar link.
+// Every portal page calls this once with its own pathname, and the portal
+// layout calls it for every request, so the denial is server-side even for
+// routes that never call it themselves.
 export async function requirePortalPage(pathname: string) {
   const session = await requireSession();
-  if (session.role === "owner") return session;
+  // The internal platform-operator session is not a daycare role; it keeps its
+  // pre-existing operator-view pass-through.
+  if (session.role === "owner" || session.role === "admin" || isPlatformOperatorRole(session.role)) return session;
   const effective = await effectivePermissionsForAccount(session.accountId);
-  if (effective.custom && !customRoleAllowsPathname(effective.custom, pathname)) {
-    // The denial landing page is the dashboard (every role keeps it — the
-    // store forces the key onto every role row). If a legacy or forged row
-    // lost it anyway, fall back to /login instead of redirect-looping.
-    if (pathname === "/portal/dashboard") redirect("/login?error=role-denied");
-    redirect("/portal/dashboard");
+  if (effective.custom) {
+    // The no-access screen is only for accounts without a role; a granted
+    // account never needs it.
+    if (pathname === NO_ACCESS_PATH) redirect("/portal/dashboard");
+    if (!customRoleAllowsPathname(effective.custom, pathname)) {
+      // The denial landing page is the dashboard (every role keeps it — the
+      // store forces the key onto every role row). If a legacy or forged row
+      // lost it anyway, fall back to the login screen instead of looping.
+      if (pathname === "/portal/dashboard") redirect("/login?error=role-denied");
+      redirect("/portal/dashboard");
+    }
+    return session;
   }
+  // No assigned role and not an owner/admin: deny every page, including the
+  // dashboard, with the dedicated screen.
+  if (pathname !== NO_ACCESS_PATH) redirect(NO_ACCESS_PATH);
   return session;
 }
 

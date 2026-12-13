@@ -106,3 +106,28 @@ table (Child/Room/Status/Bus/Checked in/Checked out/Actions) unchanged.
   The desktop table (≥1024px) is unchanged.
 - Unlabeled 2-column key/value tables (`staff/[id]`, `children/[id]`
   profile cards) keep plain table layout; they fit at 460px.
+
+## Production cut (2026-12-09, founder-approved)
+
+Founder signed off on the staging verification (confirmation interaction
+`fd498baa-cf16-4fd8-adbd-9923e57adce3`, accepted 2026-12-09T14:04Z).
+
+- Merge: `master` `f144a2a` + `staging` head `55ff499` → merge commit
+  `97a6cc3` (no conflicts; master's only divergent commit was the KID-2564
+  evidence doc). The cut also carries KID-2543 (`f05dbb8`), which was already
+  part of the signed-off staging head. Master push = the cut.
+- Deploy: `npx opennextjs-cloudflare build` (Chatwoot values exported per
+  `docs/CHATWOOT_WIDGET.md`; CI SESSION_SECRET build placeholder — runtime
+  uses the Worker secret), then
+  `npx wrangler deploy --env="" --message KID-2565-production-cut-master-97a6cc3`.
+  Production Worker `kiddy-web` version
+  `98ea6681-e0ac-431b-aa39-647f5bff8dc9`. Bindings intact: HYPERDRIVE
+  `731fb486…`, WORKER_SELF_REFERENCE `kiddy-web`, ASSETS.
+- Live verification (2026-12-09T14:11Z): `https://kiddyapp.net/login` 200,
+  `https://www.kiddyapp.net/login` 200; Chatwoot bundle smoke OK, exit 0
+  (base URL + token inlined in `layout-634c3540d06baedc.js`); unauthenticated
+  `POST /api/attendance/sweep` → 401 `{"ok":false}`; CSP (report-only),
+  `X-Frame-Options: SAMEORIGIN` and HSTS present.
+- The responsive behavior itself was verified with the full 17-view ×
+  460/720/1023px matrix on staging (same bundle source `55ff499`); production
+  serves the identical app code plus the docs-only evidence commits.
