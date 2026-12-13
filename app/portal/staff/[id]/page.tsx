@@ -23,11 +23,11 @@ import { tr, fmtDateFor, fmtDateTimeFor, type Dict, type Locale } from "@/lib/i1
 export const dynamic = "force-dynamic";
 
 const ROLE_LABEL_KEY: Record<string, string> = {
-  owner: "rolesMgmt.owner",
-  admin: "rolesMgmt.admin",
-  staff: "rolesMgmt.staff",
+  owner: "roles.owner",
+  admin: "roles.admin",
+  staff: "roles.staff",
   teacher: "staff.roleTeacher",
-  carer: "rolesMgmt.carer",
+  carer: "roles.carer",
   caregiver: "staff.roleCaregiver",
 };
 const STATUS_KIND_KEY: Record<string, string> = {

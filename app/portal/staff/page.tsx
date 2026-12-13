@@ -194,7 +194,7 @@ export default async function PortalStaffPage(
                   </div>
                 </td>
                 <td data-label={tr(dict, "staff.colAccess")}>
-                  <div>{accessByStaff.get(String(s.id))?.roleName ?? (accessByStaff.get(String(s.id))?.accountRole === "owner" ? tr(dict, "rolesMgmt.owner") : "—")}</div>
+                  <div>{accessByStaff.get(String(s.id))?.roleName ?? (accessByStaff.get(String(s.id))?.accountRole === "owner" ? tr(dict, "roles.owner") : "—")}</div>
                   {unactivatedByStaff.has(String(s.id)) && emailByStaff[s.id] ? (
                     <ResendActivationButton email={emailByStaff[s.id]} />
                   ) : null}
