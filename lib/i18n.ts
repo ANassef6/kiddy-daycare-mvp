@@ -187,6 +187,10 @@ export const en = {
     assignNoLogin: "This staff member has no linked login yet — link one below before assigning a role.",
     assignHint: "The assigned role replaces the page set in the sidebar and on direct URL access. The owner is never editable.",
   },
+  noAccess: {
+    title: "No access yet",
+    message: "Your account has no role assigned, so the portal is locked. Ask your centre administrator to assign you a role.",
+  },
   topbar: {
     messages: "Messages",
     notifications: "Notifications",
@@ -2466,6 +2470,7 @@ export const en = {
     addedBannerWithLogin: "Login created for {email}. Share the email and password you set with them.",
     addedBannerNoLogin: "No login email was provided — add one to let this staff member sign in.",
     accessRoles: "Access roles",
+    noRole: "No role",
     searchPlaceholder: "Search staff by name, email, or role…",
     allRoles: "All roles",
     apply: "Apply",
@@ -3041,6 +3046,10 @@ export const ar = {
     assignSave: "حفظ",
     assignNoLogin: "لا يوجد لهذا الموظف حساب مرتبط بعد — أنشئ الحساب أولًا قبل إسناد الدور.",
     assignHint: "الدور المسند يحدّد الصفحات الظاهرة في القائمة الجانبية والمتاحة بالرابط المباشر. لا يمكن تعديل صلاحيات المالك.",
+  },
+  noAccess: {
+    title: "لا يوجد وصول بعد",
+    message: "لا يوجد دور مسند لحسابك، لذلك البوابة مقفلة. اطلب من مدير المركز إسناد دور لك.",
   },
   topbar: {
     messages: "الرسائل",
@@ -5228,6 +5237,7 @@ export const ar = {
     addedBannerWithLogin: "تم إنشاء تسجيل دخول لـ{email}. شارِكه البريد وكلمة المرور التي حددتها.",
     addedBannerNoLogin: "لم يُدخَل بريد إلكتروني — أضِف واحدًا ليسجل هذا الموظف الدخول.",
     accessRoles: "أدوار الوصول",
+    noRole: "بدون دور",
     searchPlaceholder: "ابحث في الموظفين بالاسم أو البريد أو الدور…",
     allRoles: "كل الأدوار",
     apply: "تطبيق",

@@ -6388,6 +6388,12 @@ export async function updateStaffInfo(
   staffId: string,
   patch: { fullName?: string; role?: string; email?: string; phone?: string; bio?: string; roomIds?: string[]; lastDate?: string | null }
 ): Promise<void> {
+  // KID-2576: the owner account role is applied ONLY by the super-admin
+  // daycare-creation path (createDaycare). Refuse an owner promotion before
+  // any write so a forged staff edit cannot half-apply.
+  if (patch.role !== undefined && String(patch.role).trim().toLowerCase() === "owner") {
+    throw new Error("staff-role-owner-not-assignable");
+  }
   // KID-2531: every access gate reads account.role, so a staff role change must
   // also move the linked login. Read the old role first so an edit that posts
   // the unchanged role never rewrites (or demotes) the account.
@@ -6432,7 +6438,12 @@ export async function updateStaffInfo(
   }
   if (patch.role !== undefined && String(before?.role ?? "") !== patch.role) {
     const { accountRoleForStaffRole } = await import("./role");
-    await queryRun("UPDATE account SET role = ? WHERE staff_id = ?", accountRoleForStaffRole(patch.role), staffId);
+    const accountRole = accountRoleForStaffRole(patch.role);
+    // KID-2576: the owner account role is applied ONLY by the super-admin
+    // daycare-creation path (createDaycare). No staff-edit path may promote a
+    // linked login to owner, so this fails loudly instead of silently writing.
+    if (accountRole === "owner") throw new Error("staff-role-owner-not-assignable");
+    await queryRun("UPDATE account SET role = ? WHERE staff_id = ?", accountRole, staffId);
   }
 }
 

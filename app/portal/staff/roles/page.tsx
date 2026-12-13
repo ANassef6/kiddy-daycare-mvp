@@ -14,7 +14,6 @@ import {
 import {
   PAGE_CATALOG,
   OWNER_EXCLUSIVE_PAGES,
-  builtInDefaultPages,
 } from "@/lib/permissions";
 import {
   createRoleAction,
@@ -114,20 +113,6 @@ export default async function PortalRolesPage(
         <>
           <div className="row mb-3" style={{ gap: 8 }}>
             <Link className="btn btn-primary" href="/portal/staff/roles?new=1">{t("rolesMgmt.newRole")}</Link>
-          </div>
-
-          <div className="card mb-3">
-            <div className="small" style={{ fontWeight: 700 }}>{t("rolesMgmt.builtInHeading")}</div>
-            <p className="small muted" style={{ margin: "4px 0 8px" }}>{t("rolesMgmt.builtInNote")}</p>
-            {(["admin", "staff"] as const).map((roleKey) => (
-              <div key={roleKey} className="row" style={{ justifyContent: "space-between", borderTop: "1px solid #e5e7eb", padding: "8px 0" }}>
-                <div>
-                  <div>{roleKey === "admin" ? t("rolesMgmt.builtInAdmin") : t("rolesMgmt.builtInStaff")}</div>
-                  <div className="small muted">{t("rolesMgmt.pageCount", { n: builtInDefaultPages(roleKey).size })}</div>
-                </div>
-                <span className="badge badge-gray">{t("rolesMgmt.builtInBadge")}</span>
-              </div>
-            ))}
           </div>
 
           {roles.length === 0 ? (

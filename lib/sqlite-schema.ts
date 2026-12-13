@@ -1737,6 +1737,31 @@ export function sqliteSchema(db: any): void {
         WHERE staff_id IS NULL AND role <> 'parent'`);
     } catch {}
 
+  // KID-2576: mirror of supabase/migrations/0071. One "Administrator" custom
+  // role per center with the full page checklist minus the owner-exclusive
+  // pages, assigned to every existing admin-tier account that has no role yet.
+  // Idempotent through the NOT EXISTS / role_id IS NULL guards.
+  try {
+    db.exec(`INSERT INTO role (id, institute_id, name, is_system, permissions)
+      SELECT lower(hex(randomblob(16))), i.id, 'Administrator', 0,
+        '["dashboard","newsfeed","calendar","events","drive","children","attendance","consents","supplies","rooms","learning","learning-activities","learning-homework","staff","staff-schedule","staff-hours","report-center","tags","forms","surveys","performance","finance"]'
+      FROM institute i
+      WHERE NOT EXISTS (
+        SELECT 1 FROM role r WHERE r.institute_id = i.id AND r.name = 'Administrator'
+      )`);
+    db.exec(`UPDATE account
+      SET role_id = (
+        SELECT r.id FROM role r
+        JOIN staff s ON s.institute_id = r.institute_id
+        WHERE s.id = account.staff_id
+          AND r.name = 'Administrator'
+        LIMIT 1
+      )
+      WHERE role = 'admin' AND role_id IS NULL AND staff_id IS NOT NULL`);
+  } catch (err) {
+    console.error("KID-2576 Administrator role backfill failed:", err);
+  }
+
   // KID-2543: indexes that reference a column added by an ALTER TABLE in this
   // function. They run last so a pre-existing database (where the first block's
   // CREATE TABLE IF NOT EXISTS was a no-op) has every column before the index
