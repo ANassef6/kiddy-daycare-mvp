@@ -102,7 +102,7 @@ production in KID-2574.
 | Production DB probe reproduces `42501` on `INSERT` as the app role | done |
 | Staging full role-builder flow (owner): create, save, edit, assign, staff access | done |
 | After repair: live `INSERT ... ROLLBACK` as `kiddy_hyperdrive` succeeds | done (see below) |
-| Founder confirms save works on kiddyapp.net | pending |
+| Founder confirms save works on kiddyapp.net | **done** — card accepted 2026-12-13T13:42:46Z |
 
 ### Staging verification (owner `founder.owner@staging.kiddy.test`, 2026-12-12)
 
@@ -141,5 +141,7 @@ after use) then returned
 | `SELECT count(*) FROM role` | 1 (was 0 — RLS now exposes rows) |
 | Live `INSERT INTO role ... ; ROLLBACK` as the app role | **OK** (was `42501`) |
 
-The production database now permits the `createRole()` insert. The remaining
-check is the founder saving a custom role in the UI on kiddyapp.net.
+The production database now permits the `createRole()` insert. The founder then
+saved a custom role in the UI on kiddyapp.net and accepted the confirmation card
+(`5b7edd33-4fc6-4b01-81b0-7e214381e953`, 2026-12-13T13:42:46Z) — the reported
+save-path crash no longer occurs.
