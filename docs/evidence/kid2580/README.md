@@ -142,6 +142,19 @@ If the answer is **keep Free**, no change is made. The accepted risk remains:
 intermittent 1102s under sustained bursts, with retries succeeding. This item
 is parked on that decision.
 
+### Decision — Keep Workers Free (2026-12-14T06:21Z)
+
+The founder answered the F-6 decision card (`082cfaf6`) with **Keep Workers
+Free**. No Cloudflare plan change was made and no `wrangler.jsonc` change was
+made. The accepted risk is recorded here as the standing disposition:
+intermittent Worker 1102s on staging under sustained CPU bursts (Free plan 10 ms
+limit), with retries succeeding; production traffic stays below the threshold.
+F-6 is closed on this accepted-risk decision and can be reopened if the founder
+later activates Workers Paid.
+
+The Workers Paid steps above remain the reference procedure if the plan is
+changed later.
+
 ## Fixtures / cleanup
 
 - New role `KID-2580 Settings` in Founder Test Daycare, assigned to Nour
