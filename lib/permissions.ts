@@ -31,6 +31,11 @@ export type CatalogPage = {
   // Owner-exclusive surfaces (Account billing, Enhancement requests) are never
   // grantable to a role — only the exact owner role reaches them (KID-246).
   ownerOnly?: boolean;
+  // KID-2580: grantable to custom roles, but not part of the built-in admin
+  // default set. Built-in admins still reach these pages through the admin
+  // role bypass; excluding them here keeps the KID-2576 Administrator role
+  // backfill byte-for-byte stable (no data migration for an additive grant).
+  customGrantOnly?: boolean;
 };
 
 export type CatalogGroup = {
@@ -105,9 +110,48 @@ export const PAGE_CATALOG: CatalogGroup[] = [
       { key: "enhancements", href: "/portal/enhancements", labelKey: "nav.enhancements", ownerOnly: true },
     ],
   },
+  {
+    key: "settings",
+    labelKey: "nav.settings",
+    href: "/portal/settings/closings",
+    pages: [
+      // KID-2580: Settings pages whose save actions are page-authorized. The
+      // General and Opening pages stay built-in-admin-only surfaces: their
+      // actions (center profile, branding/logo, working hours) keep
+      // requireAdmin() with no page key, so they are deliberately NOT in the
+      // grantable matrix.
+      { key: "settings-closings", href: "/portal/settings/closings", labelKey: "nav.settingsClosings", customGrantOnly: true },
+      { key: "settings-parents", href: "/portal/settings/parents", labelKey: "nav.settingsParents", customGrantOnly: true },
+      { key: "settings-newsfeed", href: "/portal/settings/newsfeed", labelKey: "nav.settingsNewsfeed", customGrantOnly: true },
+      { key: "settings-messenger", href: "/portal/settings/messenger", labelKey: "nav.settingsMessenger", customGrantOnly: true },
+    ],
+  },
 ];
 
 export const OWNER_EXCLUSIVE_PAGES: ReadonlySet<PageKey> = new Set(["account-billing", "enhancements"]);
+
+// KID-2580: the F-5 authorization table. A settings save action may pass the
+// page key of the page that owns it, so a custom role granted that page can
+// save it. `null` means built-in admin/owner only (privilege management).
+// This table is the single source of truth for the server actions and the
+// unit test that pins the boundary.
+export const SETTINGS_SAVE_ACTION_KEYS = {
+  saveClosingDayAction: "settings-closings",
+  cancelClosingDayAction: "settings-closings",
+  saveParentSettingsAction: "settings-parents",
+  saveMessengerSettingsAction: "settings-messenger",
+  saveNewsfeedSettingsAction: "settings-newsfeed",
+  createRoleAction: null,
+  updateRoleAction: null,
+  deleteRoleAction: null,
+  assignStaffRoleAction: null,
+} as const satisfies Record<string, PageKey | null>;
+
+export type SettingsSaveAction = keyof typeof SETTINGS_SAVE_ACTION_KEYS;
+
+export function settingsSavePageKey(action: SettingsSaveAction): PageKey | undefined {
+  return SETTINGS_SAVE_ACTION_KEYS[action] ?? undefined;
+}
 
 // Pages that are not part of the grantable matrix but exist under /portal.
 // They are utility surfaces every staff-side session could always reach
@@ -143,7 +187,12 @@ export function catalogPageKeys(): PageKey[] {
 export function builtInDefaultPages(role: string): Set<PageKey> {
   if (role === "owner") return new Set(catalogPageKeys());
   if (role === "admin") {
-    return new Set(catalogPageKeys().filter((k) => !OWNER_EXCLUSIVE_PAGES.has(k)));
+    const customGrantOnly = new Set(
+      catalogPages().filter((p) => p.customGrantOnly).map((p) => p.key)
+    );
+    return new Set(
+      catalogPageKeys().filter((k) => !OWNER_EXCLUSIVE_PAGES.has(k) && !customGrantOnly.has(k))
+    );
   }
   if (role === "staff") {
     return new Set([
