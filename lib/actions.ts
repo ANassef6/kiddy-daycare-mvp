@@ -172,7 +172,7 @@ import { sendContactInvite, contactNameForInvite } from "@/lib/contact-invite";
 import { PLATFORM_CONTACT_EMAIL } from "@/lib/site";
 import { accountRoleForStaffRole, isAdminRole, isOwnerRole } from "@/lib/role";
 import { customPageGranted, createRole, updateRole, deleteRole, setStaffAccountRole } from "@/lib/roles-store";
-import { sanitizePermissionKeys } from "@/lib/permissions";
+import { sanitizePermissionKeys, settingsSavePageKey } from "@/lib/permissions";
 import { requireSession } from "@/lib/require";
 import { recordAuditEvent } from "@/lib/audit";
 import { createEnhancementRequest } from "@/lib/enhancements";
@@ -3501,7 +3501,7 @@ export async function saveCenterDetailsAction(formData: FormData) {
 // same contract KID-1329 used. Enforcement lives in the write paths that can
 // act for a parent (check-in/out, newsfeed tagging, child data, contacts).
 export async function saveParentSettingsAction(formData: FormData) {
-  const me = await requireAdmin();
+  const me = await requireAdmin(settingsSavePageKey("saveParentSettingsAction"));
   await ensureSchema();
   const instituteId = await firstInstituteId();
   if (instituteId) {
@@ -3563,7 +3563,7 @@ export async function saveWorkingHoursAction(formData: FormData) {
 // the default for NEW posts; a poster can still override per post. The hidden
 // "0" + checkbox "1" pattern makes an unchecked save an explicit OFF.
 export async function saveNewsfeedSettingsAction(formData: FormData) {
-  const me = await requireAdmin();
+  const me = await requireAdmin(settingsSavePageKey("saveNewsfeedSettingsAction"));
   await ensureSchema();
   const instituteId = await firstInstituteId();
   if (!instituteId) redirect("/portal/dashboard");
@@ -3587,7 +3587,7 @@ export async function saveNewsfeedSettingsAction(formData: FormData) {
 // staff<->staff messaging plus owner/admin monitoring. Defaults are ON, ON and
 // OFF respectively; a save posts every field so the state is explicit.
 export async function saveMessengerSettingsAction(formData: FormData) {
-  const me = await requireAdmin();
+  const me = await requireAdmin(settingsSavePageKey("saveMessengerSettingsAction"));
   await ensureSchema();
   const instituteId = await firstInstituteId();
   if (!instituteId) redirect("/portal/dashboard");
@@ -3624,7 +3624,7 @@ export async function saveMessengerSettingsAction(formData: FormData) {
 // Create and edit fan out a notice to all parents + all staff and are
 // attributed on the audit trail.
 export async function saveClosingDayAction(formData: FormData) {
-  const me = await requireAdmin();
+  const me = await requireAdmin(settingsSavePageKey("saveClosingDayAction"));
   await ensureSchema();
   const instituteId = await firstInstituteId();
   if (!instituteId) return { ok: false, error: await gateMessage("act.noCenterConfigured", null) };
@@ -3697,7 +3697,7 @@ export async function saveClosingDayAction(formData: FormData) {
 // KID-2568: cancel a registered closing day (remove) — the audit trail keeps
 // the deletion attributed, and everyone gets a re-notice.
 export async function cancelClosingDayAction(formData: FormData) {
-  const me = await requireAdmin();
+  const me = await requireAdmin(settingsSavePageKey("cancelClosingDayAction"));
   await ensureSchema();
   const instituteId = await firstInstituteId();
   if (!instituteId) redirect("/portal/dashboard");
@@ -6816,7 +6816,7 @@ export async function createEnhancementRequestAction(formData: FormData) {
 // The pages are gated the same way (app/portal/staff/roles).
 
 export async function createRoleAction(formData: FormData) {
-  await requireAdmin();
+  await requireAdmin(settingsSavePageKey("createRoleAction"));
   await ensureSchema();
   const instituteId = await firstInstituteId();
   if (!instituteId) redirect("/portal/staff/roles?error=no-center");
@@ -6837,7 +6837,7 @@ export async function createRoleAction(formData: FormData) {
 }
 
 export async function updateRoleAction(formData: FormData) {
-  await requireAdmin();
+  await requireAdmin(settingsSavePageKey("updateRoleAction"));
   await ensureSchema();
   const instituteId = await firstInstituteId();
   const roleId = String(formData.get("roleId") ?? "").trim();
@@ -6869,7 +6869,7 @@ export async function updateRoleAction(formData: FormData) {
 }
 
 export async function deleteRoleAction(formData: FormData) {
-  await requireAdmin();
+  await requireAdmin(settingsSavePageKey("deleteRoleAction"));
   await ensureSchema();
   const instituteId = await firstInstituteId();
   const roleId = String(formData.get("roleId") ?? "").trim();
@@ -6900,7 +6900,7 @@ export async function deleteRoleAction(formData: FormData) {
 // to a staff record. Owner accounts are refused by the store — the owner is
 // implicitly all-access and can never be edited down.
 export async function assignStaffRoleAction(formData: FormData) {
-  await requireAdmin();
+  await requireAdmin(settingsSavePageKey("assignStaffRoleAction"));
   await ensureSchema();
   const instituteId = await firstInstituteId();
   const staffId = String(formData.get("staffId") ?? "").trim();
