@@ -54,5 +54,11 @@ guard (not a code error); the production build ran with both Chatwoot values.
 | `/login` | HTTP 200 |
 | Chatwoot bundle check | `verify-chatwoot-bundle.mjs` exit 0 (base URL inlined, token present) |
 
-Production cut waits for founder sign-off on staging, per the standing
-release flow.
+## Production
+
+The founder accepted the staging sign-off (interaction `6a42e585`,
+2026-12-14T06:22:24Z). `staging` was merged into `master` (PR #232, merge
+`09201f7`) and the `kiddy-web` Worker was deployed as version
+`c39caaa7-93dc-42e4-9276-0bbb1dc09726`. The cut also carries KID-2580 F-5,
+which was already staged. No database migration. See
+[`prod-cut.md`](./prod-cut.md) for the live checks and the rollback target.
