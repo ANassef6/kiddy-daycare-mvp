@@ -7,6 +7,7 @@ import Link from "next/link";
 import { resolveTenantInstituteId } from "@/lib/tenant";
 import { requireSession } from "@/lib/require";
 import { isAdminRole } from "@/lib/role";
+import { customPageGranted } from "@/lib/roles-store";
 import { listClosingDays, listRooms } from "@/lib/store";
 import { cancelClosingDayAction } from "@/lib/actions";
 import { i18nForAccount } from "@/lib/i18n-session";
@@ -22,7 +23,7 @@ export default async function PortalSettingsClosingsPage(
 ) {
   const searchParams = await props.searchParams;
   const session = await requireSession();
-  if (!isAdminRole(session.role)) {
+  if (!isAdminRole(session.role) && !(await customPageGranted(session.accountId, "settings-closings"))) {
     redirect("/portal/dashboard");
   }
   const { dict, locale, timeZone } = await i18nForAccount(session.accountId);

@@ -130,11 +130,14 @@ export function portalNav(dict: Dict, role?: string, customPages?: string[] | nu
       href: "/portal/report-center",
       items: tools,
     });
-    // KID-2568: the sixth group — center settings, owner + admin only (the
-    // same isAdminRole gate as Tools), placed after Tools. Every sub-item
-    // maps to a real route: General (the existing center profile/details
-    // page), Opening (the working-hours editor page), Closings (the new
-    // closing-days registry), Parents (KID-2570 parent permissions).
+  }
+
+  // KID-2568: the sixth group — center settings. Built-in owner/admin see the
+  // full set. KID-2580: a custom-role account also gets this group, and the
+  // custom-role filter below keeps only the Settings pages its role granted,
+  // so a granted page is visible and usable. Built-in staff (customPages
+  // null) still see no Settings group, exactly as before.
+  if (adminNav || customPages) {
     groups.push({
       label: t("nav.settings"),
       href: "/portal/settings",
