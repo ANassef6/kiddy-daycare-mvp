@@ -119,8 +119,9 @@ export const en = {
     enhancements: "Enhancements requests",
     supplies: "Supplies",
     settings: "Settings",
-    // KID-2568: the sidebar Settings group (owner + admin only) after Tools,
-    // with the Center submenu (General / Opening / Closings).
+    // KID-2568: the sidebar Settings group (owner + admin only) after Tools.
+    // KID-2585: the "Center" section caption was removed from the sidebar;
+    // the key stays for callers that still reference it.
     center: "Center",
     settingsGeneral: "General",
     settingsOpening: "Opening",
