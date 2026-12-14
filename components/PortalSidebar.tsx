@@ -8,10 +8,11 @@ import { isAdminRole } from "@/lib/role";
 import { PAGE_CATALOG, type PageKey } from "@/lib/permissions";
 
 export type NavItem = { label: string; href: string; section?: string };
-// KID-2568: a group can carry one section caption above its items (the
-// Settings group's "Center" submenu heading).
-// KID-2569: an item may start a new section (Settings also has a
+// KID-2568: a group can carry one section caption above its items.
+// KID-2569: an item may start a new section (Settings has a
 // "Communication" section); the caption renders whenever the section changes.
+// KID-2585: the Settings group's "Center" caption is removed — General,
+// Opening, Closings and Parents sit directly under the group label.
 export type NavGroup = { label: string; href: string; items: NavItem[]; sectionLabel?: string };
 
 // Confirmed menu tree (founder, 2026-09-13): five top-level menus. Every
@@ -20,8 +21,9 @@ export type NavGroup = { label: string; href: string; items: NavItem[]; sectionL
 // KID-179: the sidebar Settings (gear) group was gone — account settings
 // (/portal/account) live in the top-right user menu (app/portal/layout.tsx).
 // KID-2568: center settings return to the sidebar as a sixth, admin-only
-// "Settings" group after Tools, with the Center submenu (General / Opening /
-// Closings). The old top-right Center settings entry point is removed.
+// "Settings" group after Tools (General / Opening / Closings). KID-2585:
+// the "Center" section caption is gone; the Communication section stays.
+// The old top-right Center settings entry point is removed.
 // KID-478 item 8: Supplies and Rooms left the Tools group and sit inside the
 // Children group for admin roles (child-linked center operations); the
 // admin-only gating is unchanged.
@@ -141,7 +143,6 @@ export function portalNav(dict: Dict, role?: string, customPages?: string[] | nu
     groups.push({
       label: t("nav.settings"),
       href: "/portal/settings",
-      sectionLabel: t("nav.center"),
       items: [
         { label: t("nav.settingsGeneral"), href: "/portal/settings" },
         { label: t("nav.settingsOpening"), href: "/portal/settings/opening" },
