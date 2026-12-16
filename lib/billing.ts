@@ -1030,17 +1030,60 @@ export async function hasOverdueInvoice(instituteId: string): Promise<boolean> {
 
 // ----- generation -----
 
-/** Every invoice the current date requires but the ledger does not have yet.
- *  Idempotent: the (branch_id, cycle_month) unique index turns a re-run
- *  (another warm instance, a retry) into a no-op. Returns the count of
- *  invoices actually inserted.
- *
- *  KID-2435 v3: the BRANCH is the subscription record. Each branch resolves
- *  its own band from its own cycle peak and is invoiced separately. A branch
- *  with no active children is billed 0 — it is not invoiced until its first
- *  active child. The amount comes from the operator-editable bands and
- *  founding-cohort policy, never from the legacy per-daycare columns. */
-export async function generateDueInvoices(now: Date = new Date()): Promise<number> {
+/** KID-2544: one invoice the sweep writes (or, on a dry run, would write)
+ *  for a cycle that has ended. It carries the same snapshot the ledger INSERT
+ *  stores plus the resolved daycare/branch names for the run report. */
+export type InvoicePreview = {
+  instituteId: string;
+  daycareName: string;
+  branchId: string;
+  branchName: string;
+  plan: BillingPlan;
+  cycleMonth: string;
+  /** The measured peak of active children during the cycle. */
+  peakActiveChildren: number;
+  billableChildren: number;
+  flatRateAmount: number;
+  incrementalRate: number;
+  incrementalAmount: number;
+  /** The band amount before the pilot credit. */
+  grossAmount: number;
+  pilotCreditEgp: number;
+  totalAmount: number;
+  currency: "EGP";
+  dueDate: string;
+  bandKey: string;
+  bandName: string;
+  standardMonthlyEgp: number;
+  standardAmountEgp: number;
+  appliedMonthlyRateExact: number;
+  appliedMonthlyRate: number;
+  foundingApplied: boolean;
+  foundingTermIndex: number;
+  glideCapped: boolean;
+};
+
+export type BillingSweepResult = {
+  /** true when nothing was persisted: no invoice INSERT, no owner email,
+   *  and no overdue enforcement. */
+  dryRun: boolean;
+  /** Invoices actually inserted (0 on a dry run). */
+  generated: number;
+  /** Invoices moved to overdue by this pass (0 on a dry run). */
+  overdue: number;
+  /** On a dry run, the pending invoices that WOULD cross into overdue now;
+   *  0 on a real run (see `overdue`). */
+  overdueWouldApply: number;
+  /** The invoices written, or — on a dry run — the ones that would be. */
+  invoices: InvoicePreview[];
+};
+
+/** Resolve every invoice the current date requires WITHOUT writing it. Pure
+ *  read: branch billing rows, bands, existing ledger history, cycle peaks and
+ *  pricing. `generateDueInvoices` persists the result; a dry-run sweep returns
+ *  it as the report. The (branch_id, cycle_month) unique index still makes a
+ *  real insert idempotent, so a concurrent warm instance cannot double-bill. */
+async function planDueInvoices(now: Date): Promise<InvoicePreview[]> {
   const today = todayIso(now);
   await ensureBranchBillingRows();
   const [bands, pricingSettings] = await Promise.all([
@@ -1061,12 +1104,13 @@ export async function generateDueInvoices(now: Date = new Date()): Promise<numbe
      JOIN branch br ON br.id = bb.branch_id
      JOIN institute i ON i.id = bb.institute_id`
   );
-  let generated = 0;
+  const planned: InvoicePreview[] = [];
   for (const cfg of configs) {
     const billing = rowToBranchBilling(cfg);
     const branchId = billing.branchId;
     const instituteId = String(cfg.institute_id);
     const daycareName = String(cfg.institute_name ?? "");
+    const branchName = String(cfg.branch_name ?? "");
     // Demo never bills (KID-244); a subscription without a first cycle cannot
     // define a billing calendar.
     if (billing.plan === "demo" || !billing.firstCycleStart || !branchId) continue;
@@ -1150,59 +1194,111 @@ export async function generateDueInvoices(now: Date = new Date()): Promise<numbe
       }
       if (invoiceOrdinal === 1) creditRemaining = 0;
       const totalAmount = Math.max(0, pricing.grossAmount - pilotCredit);
-
       const dueDate = dueDateForCycleEnd(end);
-      const res = await queryRun(
-        `INSERT INTO daycare_invoice
-           (id, institute_id, branch_id, cycle_month, plan, max_active_children,
-            billable_children, flat_rate_amount, incremental_rate, incremental_amount,
-            total_amount, currency, due_date, status, band_key, band_name,
-            standard_monthly_egp, standard_amount_egp, applied_monthly_rate_exact,
-            applied_monthly_rate, founding_applied, founding_term_index,
-            glide_capped, pilot_credit_egp)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'EGP', ?, 'pending',
-                 ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT (branch_id, cycle_month) DO NOTHING`,
-        uid(),
+
+      planned.push({
         instituteId,
+        daycareName,
         branchId,
+        branchName,
+        plan: billing.plan,
         cycleMonth,
-        billing.plan,
-        pricing.maxActiveChildren,
-        pricing.billableChildren,
-        pricing.flatRateAmount,
-        pricing.incrementalRate,
-        pricing.incrementalAmount,
+        peakActiveChildren: pricing.maxActiveChildren,
+        billableChildren: pricing.billableChildren,
+        flatRateAmount: pricing.flatRateAmount,
+        incrementalRate: pricing.incrementalRate,
+        incrementalAmount: pricing.incrementalAmount,
+        grossAmount: pricing.grossAmount,
+        pilotCreditEgp: pilotCredit,
         totalAmount,
+        currency: "EGP",
         dueDate,
-        pricing.band.key,
-        pricing.band.name,
-        pricing.standardMonthlyEgp,
-        pricing.standardAmountEgp,
-        pricing.appliedMonthlyRateExact,
-        pricing.appliedMonthlyRate,
-        pricing.foundingApplied ? 1 : 0,
-        pricing.foundingTermIndex,
-        pricing.glideCapped ? 1 : 0,
-        pilotCredit
-      );
-      if (res.rowCount > 0) {
-        generated += 1;
-        invoiceOrdinal += 1;
-        // KID-246: the creation notification — the in-app slice is derived by
-        // recentActivityFeed (ownerBillingFeedForInstance, lib/store.ts) from
-        // the ledger itself; email is this one best-effort, pref-honoring
-        // attempt through the existing Supabase GoTrue path (no SMTP).
-        await emailInvoiceOwners(instituteId, daycareName, {
-          cycleMonth,
-          totalAmount,
-          currency: "EGP",
-          dueDate,
-        });
-      }
+        bandKey: pricing.band.key,
+        bandName: pricing.band.name,
+        standardMonthlyEgp: pricing.standardMonthlyEgp,
+        standardAmountEgp: pricing.standardAmountEgp,
+        appliedMonthlyRateExact: pricing.appliedMonthlyRateExact,
+        appliedMonthlyRate: pricing.appliedMonthlyRate,
+        foundingApplied: pricing.foundingApplied,
+        foundingTermIndex: pricing.foundingTermIndex,
+        glideCapped: pricing.glideCapped,
+      });
+      // A planned cycle counts as issued for the next cycle's credit/term
+      // rules, exactly as a successful INSERT did before the split.
+      invoiceOrdinal += 1;
+    }
+  }
+  return planned;
+}
+
+/** Persist the planned invoices. Returns how many rows were actually inserted
+ *  — the ON CONFLICT guard can turn a concurrent re-plan into a no-op. */
+async function persistPlannedInvoices(planned: InvoicePreview[]): Promise<number> {
+  let generated = 0;
+  for (const invoice of planned) {
+    const res = await queryRun(
+      `INSERT INTO daycare_invoice
+         (id, institute_id, branch_id, cycle_month, plan, max_active_children,
+          billable_children, flat_rate_amount, incremental_rate, incremental_amount,
+          total_amount, currency, due_date, status, band_key, band_name,
+          standard_monthly_egp, standard_amount_egp, applied_monthly_rate_exact,
+          applied_monthly_rate, founding_applied, founding_term_index,
+          glide_capped, pilot_credit_egp)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'EGP', ?, 'pending',
+               ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (branch_id, cycle_month) DO NOTHING`,
+      uid(),
+      invoice.instituteId,
+      invoice.branchId,
+      invoice.cycleMonth,
+      invoice.plan,
+      invoice.peakActiveChildren,
+      invoice.billableChildren,
+      invoice.flatRateAmount,
+      invoice.incrementalRate,
+      invoice.incrementalAmount,
+      invoice.totalAmount,
+      invoice.dueDate,
+      invoice.bandKey,
+      invoice.bandName,
+      invoice.standardMonthlyEgp,
+      invoice.standardAmountEgp,
+      invoice.appliedMonthlyRateExact,
+      invoice.appliedMonthlyRate,
+      invoice.foundingApplied ? 1 : 0,
+      invoice.foundingTermIndex,
+      invoice.glideCapped ? 1 : 0,
+      invoice.pilotCreditEgp
+    );
+    if (res.rowCount > 0) {
+      generated += 1;
+      // KID-246: the creation notification — the in-app slice is derived by
+      // recentActivityFeed (ownerBillingFeedForInstance, lib/store.ts) from
+      // the ledger itself; email is this one best-effort, pref-honoring
+      // attempt through the existing Supabase GoTrue path (no SMTP).
+      await emailInvoiceOwners(invoice.instituteId, invoice.daycareName, {
+        cycleMonth: invoice.cycleMonth,
+        totalAmount: invoice.totalAmount,
+        currency: invoice.currency,
+        dueDate: invoice.dueDate,
+      });
     }
   }
   return generated;
+}
+
+/** Every invoice the current date requires but the ledger does not have yet.
+ *  Idempotent: the (branch_id, cycle_month) unique index turns a re-run
+ *  (another warm instance, a retry) into a no-op. Returns the count of
+ *  invoices actually inserted.
+ *
+ *  KID-2435 v3: the BRANCH is the subscription record. Each branch resolves
+ *  its own band from its own cycle peak and is invoiced separately. A branch
+ *  with no active children is billed 0 — it is not invoiced until its first
+ *  active child. The amount comes from the operator-editable bands and
+ *  founding-cohort policy, never from the legacy per-daycare columns. */
+export async function generateDueInvoices(now: Date = new Date()): Promise<number> {
+  return persistPlannedInvoices(await planDueInvoices(now));
 }
 
 /** KID-246: best-effort creation email to the daycare's owner accounts. The
@@ -1262,6 +1358,19 @@ export async function applyOverdueEnforcement(now: Date = new Date()): Promise<n
     graceCutoff
   );
   return res.rowCount;
+}
+
+/** KID-2544: the read-only twin of applyOverdueEnforcement — how many pending
+ *  invoices WOULD become overdue at `now`, without writing any status. A dry
+ *  run reports this so the operator sees the overdue effect it is skipping. */
+export async function countOverdueWouldApply(now: Date = new Date()): Promise<number> {
+  const { billingGraceDays } = await getPricingSettings();
+  const graceCutoff = addDaysIso(todayIso(now), -Math.max(0, billingGraceDays));
+  const row = await queryGet(
+    "SELECT COUNT(*) AS c FROM daycare_invoice WHERE status = 'pending' AND due_date < ?",
+    graceCutoff
+  );
+  return Number(row?.c ?? 0);
 }
 
 /** KID-2435 v3: true when the daycare's subscription is in its read-only
@@ -1392,11 +1501,22 @@ export async function setDaycareInvoicePaymentProof(
 
 /** The one entry point the bootstrap pass calls (lib/bootstrap.ts): generate
  *  the invoices the date requires, then enforce the overdue rule. Failures
- *  are the caller's concern — the sweep itself throws loudly. */
+ *  are the caller's concern — the sweep itself throws loudly.
+ *
+ *  KID-2544: `{ dryRun: true }` computes and returns the same invoices (with
+ *  real cycle peaks and amounts) but writes nothing — no daycare_invoice row,
+ *  no owner email, and no overdue enforcement. It is the manual-trigger report
+ *  path; the default (`dryRun` omitted/false) is unchanged. */
 export async function runBillingSweep(
-  now: Date = new Date()
-): Promise<{ generated: number; overdue: number }> {
-  const generated = await generateDueInvoices(now);
+  now: Date = new Date(),
+  opts: { dryRun?: boolean } = {}
+): Promise<BillingSweepResult> {
+  const invoices = await planDueInvoices(now);
+  if (opts.dryRun) {
+    const overdueWouldApply = await countOverdueWouldApply(now);
+    return { dryRun: true, generated: 0, overdue: 0, overdueWouldApply, invoices };
+  }
+  const generated = await persistPlannedInvoices(invoices);
   const overdue = await applyOverdueEnforcement(now);
-  return { generated, overdue };
+  return { dryRun: false, generated, overdue, overdueWouldApply: 0, invoices };
 }
