@@ -116,6 +116,7 @@ Owner regression (existing staging owner):
 | Sidebar groups | `Home, Children, Learning, Staff, Tools, Settings` (unchanged) |
 | Tools items on expanded group | `Report center, Smart list, Smart form, Surveys, Performance, Finance, Account billing, Enhancements requests` (unchanged) |
 
-The production cut is not performed here: per the staging-first flow the
-founder tests this on staging first; after sign-off the production cut includes
-the Chatwoot bundle check.
+This document covers the staging cut and verification. After founder sign-off
+(interaction `145ed387`, accepted 2026-12-16T09:58:19Z), the production cut
+including the Chatwoot bundle check was completed; see
+[`prod-cut.md`](prod-cut.md).
