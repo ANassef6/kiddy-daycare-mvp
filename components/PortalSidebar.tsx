@@ -98,10 +98,14 @@ export function portalNav(dict: Dict, role?: string, customPages?: string[] | nu
   ];
 
   // KID-105 #14: the Tools menu exposes center-wide admin surfaces (staff
-  // accounts, all children, finance, etc.). Keep it visible only to admins.
+  // accounts, all children, finance, etc.). KID-2586: a custom-role account
+  // must also assemble this group so the customPages filter below can keep
+  // the Tools pages its role granted — a custom role has adminNav=false, so
+  // gating assembly on adminNav alone hid the whole group. Built-in admin /
+  // owner output is unchanged (customPages is null for built-in roles).
   // KID-478 item 8: Supplies and Rooms no longer ride Tools — they live in
   // the Children group above, still admin-only.
-  if (adminNav) {
+  if (adminNav || customPages) {
     const tools: NavItem[] = [
       { label: t("nav.reportCenter"), href: "/portal/report-center" },
       // KID-86 #10: Inquiries moved under Smart Forms — no standalone entry.
