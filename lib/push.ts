@@ -100,6 +100,17 @@ export function pushDeepUrl(kind: string, payload: Record<string, unknown>): str
     return deepLink || "/platform";
   }
   if (kind === "auto_checkout") return "/portal/attendance";
+  // KID-2555: staff-side consent response / incident acknowledgement.
+  if (kind === "consent_response") {
+    const batchId = String(payload.batchId ?? "");
+    return batchId
+      ? `/portal/consents/${encodeURIComponent(batchId)}`
+      : "/portal/consents";
+  }
+  if (kind === "incident_acknowledged") {
+    const incidentId = String(payload.incidentId ?? "");
+    return incidentId ? `/portal/incidents#incident-${incidentId}` : "/portal/incidents";
+  }
   // KID-2502: staff check-in / check-out pushes open the staff profile in the
   // portal (the recipients are owner/admin accounts, never the parent surface).
   if (kind === "staff_checkin" || kind === "staff_checkout") {

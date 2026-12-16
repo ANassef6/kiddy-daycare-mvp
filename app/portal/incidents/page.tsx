@@ -18,7 +18,7 @@ export default async function PortalIncidentsPage() {
     <div>
       <h1 className="title">{tr(dict, "child.incidentReports")}</h1>
       {incidents.map((i: any) => (
-        <div className="card mb-4" key={i.id}>
+        <div className="card mb-4" key={i.id} id={`incident-${i.id}`}>
           <div className="row" style={{ justifyContent: "space-between" }}>
             <div className="small muted">
               {tr(dict, i.type === "accident" ? "profile.accident" : "profile.incident")} · {i.first_name} {i.last_name} · {fmtDateTimeFor(locale, i.created_at, timeZone)} ·{" "}

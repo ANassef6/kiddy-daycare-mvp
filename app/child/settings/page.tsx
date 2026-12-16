@@ -21,6 +21,7 @@ const PARENT_ACTIVITY_LABEL_KEYS: Record<string, string> = {
   events: "parent.prefEvents",
   attendance: "parent.prefAttendance",
   incidents: "parent.prefIncidents",
+  consents: "parent.prefConsents",
   billing: "parent.prefBilling",
 };
 
