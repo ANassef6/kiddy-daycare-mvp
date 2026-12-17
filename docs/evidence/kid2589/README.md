@@ -149,6 +149,8 @@ Across all runs: **0 console errors, 0 page errors, 0 non-2xx/4xx/5xx responses.
 
 ## Founder test and production cut
 
-Staging is deployed and verified. The production cut is pending the founder's
-staging test and sign-off; no production deploy or database migration has been
-performed from this change.
+The founder accepted the staging sign-off card
+`aa775a46-2aff-4a1b-8814-0446eb15e0ca` at 2026-12-17T10:51:21Z. Production cut
+completed on 2026-12-17 (release PR #242, merge commit `f7dc694`, Worker version
+`051a15a0-1dd1-449d-a8f4-5de2281010b0`); see [`prod-cut.md`](prod-cut.md). No
+database migration is part of this change.
