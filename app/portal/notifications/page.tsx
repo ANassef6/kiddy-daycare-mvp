@@ -10,7 +10,7 @@ import {
   type ActivityItem,
   type NotificationPayload,
 } from "@/lib/store";
-import { markNotificationReadAction } from "@/lib/actions";
+import NotificationsCenter from "@/components/NotificationsCenter";
 
 export const dynamic = "force-dynamic";
 
@@ -106,6 +106,27 @@ export default async function PortalNotificationsPage() {
   ]);
   const filtered = rows.filter((r) => !r.institute_id || String(r.institute_id) === String(iid ?? ""));
   const copy = feedCopyFor(locale, timeZone);
+  const viewRows = filtered.map((row) => {
+    const unread = row.read_at === null || row.read_at === undefined;
+    let parsed: NotificationPayload = {};
+    try {
+      parsed = JSON.parse(String(row.payload ?? "{}"));
+    } catch (err) {
+      console.error("KID-685 malformed notification payload:", err, String(row.id ?? ""));
+    }
+    const kind = String(row.kind ?? "");
+    const view = notificationViewCopy(kind, parsed, copy);
+    return {
+      id: String(row.id),
+      unread,
+      title: view.title,
+      body: view.body ?? "",
+      meta: view.meta ?? "",
+      href: staffHrefFor(kind, parsed),
+      fullTime: fmtDateTimeFor(locale, String(row.created_at), timeZone),
+      timeAgo: timeAgo(locale, dict, new Date(String(row.created_at)), timeZone),
+    };
+  });
 
   return (
     <div>
@@ -115,77 +136,7 @@ export default async function PortalNotificationsPage() {
       </div>
       <p className="subtitle">{t("notifications.subtitle")}</p>
 
-      {filtered.length > 0 && (
-        <form action={markNotificationReadAction} className="mb-4">
-          <input type="hidden" name="id" value="all" />
-          <button className="btn btn-primary small" type="submit">
-            {t("parent.notificationsMarkAll")}
-          </button>
-        </form>
-      )}
-
-      <div className="card">
-        {filtered.length === 0 ? (
-          <p className="muted">{t("parent.notificationsEmpty")}</p>
-        ) : (
-          <div>
-            {filtered.map((row) => {
-              const unread = row.read_at === null || row.read_at === undefined;
-              let parsed: NotificationPayload = {};
-              try {
-                parsed = JSON.parse(String(row.payload ?? "{}"));
-              } catch (err) {
-                console.error("KID-685 malformed notification payload:", err, String(row.id ?? ""));
-              }
-              const kind = String(row.kind ?? "");
-              const view = notificationViewCopy(kind, parsed, copy);
-              const href = staffHrefFor(kind, parsed);
-              const when = new Date(String(row.created_at));
-              return (
-                <div
-                  key={String(row.id)}
-                  className="list-item"
-                  style={{
-                    alignItems: "flex-start",
-                    gap: 12,
-                    borderLeft: unread ? "3px solid var(--brand-primary)" : undefined,
-                    paddingLeft: unread ? 10 : 13,
-                  }}
-                >
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div className="row" style={{ justifyContent: "space-between", gap: 8 }}>
-                      {href ? (
-                        <Link
-                          href={href}
-                          className="small"
-                          style={{ fontWeight: unread ? 700 : 500, color: "var(--brand-primary)" }}
-                        >
-                          {view.title}
-                        </Link>
-                      ) : (
-                        <span className="small" style={{ fontWeight: unread ? 700 : 500 }}>{view.title}</span>
-                      )}
-                      <span className="small muted" title={fmtDateTimeFor(locale, String(row.created_at), timeZone)}>
-                        {timeAgo(locale, dict, when, timeZone)}
-                      </span>
-                    </div>
-                    {view.body && <p className="small muted" style={{ margin: "4px 0 0", whiteSpace: "pre-line" }}>{view.body}</p>}
-                    {view.meta && <div className="small muted mt-1">{view.meta}</div>}
-                  </div>
-                  {unread && (
-                    <form action={markNotificationReadAction} style={{ margin: 0 }}>
-                      <input type="hidden" name="id" value={String(row.id)} />
-                      <button className="btn btn-ghost small" type="submit" aria-label={t("parent.notificationsUnreadAria")}>
-                        {t("parent.notificationsMarkOne")}
-                      </button>
-                    </form>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
+      <NotificationsCenter rows={viewRows} dict={dict} internalLinks />
 
       <h2 className="title mt-4" style={{ fontSize: 20 }}>{t("notifications.activityTitle")}</h2>
       <div className="card">

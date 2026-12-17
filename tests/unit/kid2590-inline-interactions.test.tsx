@@ -59,6 +59,7 @@ import * as store from "@/lib/store";
 import { dictionaries, tr } from "@/lib/i18n";
 import PortalNewsfeedPage from "@/app/portal/newsfeed/page";
 import ChildPage from "@/app/portal/children/[id]/page";
+import ParentChildPage from "@/app/child/[id]/page";
 import { seedFixture } from "../helpers";
 
 let iid: string;
@@ -344,6 +345,264 @@ describe("KID-2590 inline child status save/delete", () => {
   });
 });
 
+describe("KID-2590 fix: inline bus transitions", () => {
+  it("returns the next phase, count and side effect without redirecting", async () => {
+    const child = await store.createChild({
+      instituteId: iid,
+      firstName: "Bus",
+      lastName: "Kid2590",
+      roomId,
+    });
+    signIn(ownerId, "owner", ownerEmail);
+    const { busStatusAction } = await import("@/lib/actions");
+    const on = new FormData();
+    on.set("childId", String(child.id));
+    on.set("type", "on");
+    on.set("inline", "1");
+    const onRes = (await busStatusAction(on)) as {
+      ok: boolean;
+      phase: string;
+      dayCount: number;
+      sideEffect: string | null;
+      recordedAt: string;
+    };
+    expect(onRes).toMatchObject({ ok: true, phase: "morning_on", dayCount: 1, sideEffect: null });
+    expect(onRes.recordedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+
+    const off = new FormData();
+    off.set("childId", String(child.id));
+    off.set("type", "off");
+    off.set("inline", "1");
+    const offRes = (await busStatusAction(off)) as {
+      ok: boolean;
+      phase: string;
+      dayCount: number;
+      sideEffect: string | null;
+    };
+    expect(offRes).toMatchObject({ ok: true, phase: "morning_off", dayCount: 2, sideEffect: "check_in" });
+    expect(await count("bus_event", "child_id = ?", String(child.id))).toBe(2);
+    expect(await count("check_in", "child_id = ? AND type = 'in' AND source = 'bus'", String(child.id))).toBe(1);
+  });
+
+  it("returns a cycle refusal inline and writes nothing", async () => {
+    const child = await store.createChild({
+      instituteId: iid,
+      firstName: "Cycle",
+      lastName: "Kid2590",
+      roomId,
+    });
+    signIn(ownerId, "owner", ownerEmail);
+    const { busStatusAction } = await import("@/lib/actions");
+    const off = new FormData();
+    off.set("childId", String(child.id));
+    off.set("type", "off");
+    off.set("inline", "1");
+    expect(await busStatusAction(off)).toEqual({ ok: false, code: "off_without_on", phase: null });
+    expect(await count("bus_event", "child_id = ?", String(child.id))).toBe(0);
+  });
+});
+
+describe("KID-2590 fix: collapsible comments on every feed", () => {
+  it("renders existing comments with a collapse toggle and composer on the parent newsfeed", async () => {
+    const post = await store.createNewsfeedPost({
+      instituteId: iid,
+      accountId: ownerId,
+      body: "Feed comment post",
+      tagChildIds: [ellaId],
+    });
+    await store.addComment(String(post.id), parentId, "Visible parent comment", iid);
+    signIn(parentId, "parent", parentEmail);
+    const page = await import("@/app/child/newsfeed/page");
+    const html = renderToStaticMarkup(await page.default());
+    expect(html).toContain("Visible parent comment");
+    expect(html).toContain(tr(dictionaries.en, "newsfeed.hideComments"));
+    expect(html).toContain('aria-expanded="true"');
+    expect(html).toContain('placeholder="Add a comment…"');
+  });
+
+  it("renders comments and the inline composer beneath the child profile feed post", async () => {
+    const post = await store.createNewsfeedPost({
+      instituteId: iid,
+      accountId: ownerId,
+      body: "Child profile comment post",
+      tagChildIds: [ellaId],
+    });
+    await store.addComment(String(post.id), parentId, "Visible profile comment", iid);
+    signIn(parentId, "parent", parentEmail);
+    const html = renderToStaticMarkup(
+      await ParentChildPage({ params: Promise.resolve({ id: ellaId }), searchParams: Promise.resolve({}) })
+    );
+    expect(html).toContain("Child profile comment post");
+    expect(html).toContain("Visible profile comment");
+    expect(html).toContain(tr(dictionaries.en, "newsfeed.hideComments"));
+    expect(html).toContain(tr(dictionaries.en, "newsfeed.addCommentPlaceholder"));
+  });
+
+  it("keeps the comments-off gate on the child profile feed read", async () => {
+    const post = await store.createNewsfeedPost({
+      instituteId: iid,
+      accountId: ownerId,
+      body: "Child profile closed post",
+      tagChildIds: [ellaId],
+      allowComments: false,
+    });
+    await store.addComment(String(post.id), parentId, "Hidden profile comment", iid);
+    const feed = await store.newsfeedForChild(ellaId, parentId);
+    const row = feed.find((p: any) => String(p.id) === String(post.id));
+    expect(row).toBeTruthy();
+    expect(Number(row?.comment_count ?? 0)).toBe(0);
+    expect((row?.comments as unknown[]) ?? []).toEqual([]);
+  });
+});
+
+describe("KID-2590 fix: other screen activities update in place", () => {
+  it("marks notifications read inline and returns the remaining unread count", async () => {
+    await store.sendMessage({
+      instituteId: iid,
+      senderAccountId: ownerId,
+      recipientAccountId: parentId,
+      body: "Inline notification test",
+    });
+    signIn(parentId, "parent", parentEmail);
+    const { markNotificationReadAction } = await import("@/lib/actions");
+    const fd = new FormData();
+    fd.set("id", "all");
+    fd.set("inline", "1");
+    const res = (await markNotificationReadAction(fd)) as { ok: boolean; unread: number };
+    expect(res).toEqual({ ok: true, unread: 0 });
+    expect(await store.unreadNotificationCount(parentId)).toBe(0);
+  });
+
+  it("acknowledges an incident inline and writes the audit row", async () => {
+    const incident = await store.createIncident({
+      instituteId: iid,
+      childId: ellaId,
+      accountId: ownerId,
+      type: "incident",
+      description: "Inline acknowledgement incident",
+    });
+    signIn(parentId, "parent", parentEmail);
+    const { acknowledgeIncidentAction } = await import("@/lib/actions");
+    const fd = new FormData();
+    fd.set("id", String(incident.id));
+    fd.set("inline", "1");
+    expect(await acknowledgeIncidentAction(fd)).toEqual({ ok: true, id: String(incident.id) });
+    const row = await queryGet("SELECT acknowledged FROM incident_report WHERE id = ?", String(incident.id));
+    expect(Number(row?.acknowledged ?? 0)).toBe(1);
+    expect(await count("audit_event", "entity_type = 'incident_report' AND entity_id = ? AND action = 'acknowledge'", String(incident.id))).toBe(1);
+  });
+
+  it("responds to a consent inline and updates the status", async () => {
+    const consent = await store.createConsent({
+      instituteId: iid,
+      title: "Inline consent",
+      body: "Consent body",
+      childId: ellaId,
+    });
+    signIn(parentId, "parent", parentEmail);
+    const { respondConsentAction } = await import("@/lib/actions");
+    const fd = new FormData();
+    fd.set("id", String(consent.id));
+    fd.set("status", "approved");
+    fd.set("inline", "1");
+    expect(await respondConsentAction(fd)).toEqual({ ok: true, status: "approved" });
+    const row = await queryGet("SELECT status FROM consent_request WHERE id = ?", String(consent.id));
+    expect(String(row?.status)).toBe("approved");
+  });
+
+  it("submits a parent form inline and refuses a duplicate inline", async () => {
+    const form = await store.createForm({
+      instituteId: iid,
+      kind: "form",
+      title: "Inline form",
+      fieldsJson: JSON.stringify([{ id: "q1", label: "Comment", type: "text", required: false }]),
+    });
+    signIn(parentId, "parent", parentEmail);
+    const { submitFormAction } = await import("@/lib/actions");
+    const fd = new FormData();
+    fd.set("formId", String(form.id));
+    fd.set("field_0_key", "q1");
+    fd.set("field_0_label", "Comment");
+    fd.set("field_0", "Inline answer");
+    fd.set("inline", "1");
+    expect(await submitFormAction(fd)).toEqual({ ok: true, formId: String(form.id) });
+    expect(await count("form_response", "form_id = ? AND account_id = ?", String(form.id), parentId)).toBe(1);
+    const retry = new FormData();
+    retry.set("formId", String(form.id));
+    retry.set("inline", "1");
+    expect(await submitFormAction(retry)).toEqual({ ok: false, error: "already" });
+  });
+
+  it("saves the daily report inline without redirecting", async () => {
+    signIn(ownerId, "owner", ownerEmail);
+    const { saveDailyReportAction } = await import("@/lib/actions");
+    const fd = new FormData();
+    fd.set("childId", ellaId);
+    const day = new Date().toISOString().slice(0, 10);
+    fd.set("reportDate", day);
+    fd.set("summary", "Inline daily report");
+    fd.set("inline", "1");
+    const res = (await saveDailyReportAction(fd)) as { ok: boolean; reportId: string | null };
+    expect(res.ok).toBe(true);
+    expect(res.reportId).toBeTruthy();
+    const row = await queryGet("SELECT summary FROM daily_report WHERE child_id = ? AND report_date = ?", ellaId, day);
+    expect(String(row?.summary)).toBe("Inline daily report");
+  });
+
+  it("deletes an attendance record inline and removes the row", async () => {
+    const child = await store.createChild({
+      instituteId: iid,
+      firstName: "Att",
+      lastName: "Kid2590",
+      roomId,
+    });
+    signIn(ownerId, "owner", ownerEmail);
+    await store.registerCheckInOut({ childId: String(child.id), accountId: ownerId, type: "in" });
+    const entry = await queryGet("SELECT id FROM check_in WHERE child_id = ? AND type = 'in' ORDER BY recorded_at DESC LIMIT 1", String(child.id));
+    const { deleteCheckInRecordAction } = await import("@/lib/actions");
+    const fd = new FormData();
+    fd.set("childId", String(child.id));
+    fd.set("attendanceId", String(entry!.id));
+    fd.set("day", new Date().toISOString().slice(0, 10));
+    fd.set("inline", "1");
+    expect(await deleteCheckInRecordAction(fd)).toEqual({ ok: true, deletedId: String(entry!.id) });
+    expect(await count("check_in", "id = ?", String(entry!.id))).toBe(0);
+  });
+
+  it("generates a form share link inline", async () => {
+    const form = await store.createForm({ instituteId: iid, kind: "form", title: "Share inline" });
+    signIn(ownerId, "owner", ownerEmail);
+    const { generateFormShareLinkAction } = await import("@/lib/actions");
+    const fd = new FormData();
+    fd.set("formId", String(form.id));
+    fd.set("inline", "1");
+    const res = (await generateFormShareLinkAction(fd)) as { ok: boolean; token: string };
+    expect(res.ok).toBe(true);
+    expect(res.token).toBeTruthy();
+    expect(await store.getFormByShareToken(res.token)).toBeTruthy();
+  });
+
+  it("updates a supply status inline and returns the saved status", async () => {
+    signIn(ownerId, "owner", ownerEmail);
+    const supply = await store.createSupply({
+      instituteId: iid,
+      title: "Wipes",
+      quantity: 2,
+      unit: "pcs",
+      accountId: ownerId,
+    });
+    const supplyId = String(supply.id);
+    const { updateSupplyStatusAction } = await import("@/lib/actions");
+    const fd = new FormData();
+    fd.set("id", supplyId);
+    fd.set("status", "fulfilled");
+    fd.set("inline", "1");
+    expect(await updateSupplyStatusAction(fd)).toEqual({ ok: true, status: "fulfilled" });
+    const row = await queryGet("SELECT status FROM supply_request WHERE id = ?", supplyId);
+    expect(String(row?.status)).toBe("fulfilled");
+  });
+});
+
 describe("KID-2590 client wiring and markup", () => {
   it("renders the newsfeed like button, live likers and inline comment composer", async () => {
     await store.createNewsfeedPost({
@@ -434,6 +693,15 @@ describe("KID-2590 client wiring and markup", () => {
     expect(daily).not.toContain("action={saveChildStatusAction}");
     expect(daily).not.toContain("action={deleteChildStatusAction}");
     expect(daily).toContain("ChildStatusLog");
+
+    const bus = readFileSync("components/BusStatusButtons.tsx", "utf8");
+    expect(bus).toContain('fd.set("inline", "1")');
+    expect(bus).toContain("emitBusLive");
+    expect(bus).toContain('source: "bus"');
+    expect(bus).not.toContain("router.refresh");
+    expect(bus).not.toContain("window.location");
+    expect(bus).not.toContain("revalidatePath");
+    expect(readFileSync("app/portal/attendance/page.tsx", "utf8")).toContain("phase={phase}");
   });
 
   it("ships localized inline refusal messages in both locales", () => {

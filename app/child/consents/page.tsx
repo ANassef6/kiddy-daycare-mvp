@@ -1,7 +1,7 @@
 import { requireFamilyPage } from "@/lib/require";
 import { familiesForAccount } from "@/lib/store";
 import { queryAll } from "@/lib/db";
-import { respondConsentAction } from "@/lib/actions";
+import ConsentDecision from "@/components/ConsentDecision";
 import { i18nForAccount } from "@/lib/i18n-session";
 import { tr } from "@/lib/i18n";
 import { recordToolUsage } from "@/lib/tool-usage";
@@ -11,11 +11,6 @@ export const dynamic = "force-dynamic";
 
 // KID-368 (DEF-004): consent status comes from the DB as the bare enum
 // (pending | approved | denied); localize the badge for each state.
-function consentStatusBadge(status: string, t: (key: string) => string): { css: string; label: string } {
-  if (status === "approved") return { css: "badge badge-green", label: t("consents.statusApproved") };
-  if (status === "denied") return { css: "badge badge-red", label: t("consents.statusDenied") };
-  return { css: "badge", label: t("consents.statusPending") };
-}
 
 export default async function ParentConsentsPage() {
   const session = await requireFamilyPage("/child/consents");
@@ -42,24 +37,27 @@ export default async function ParentConsentsPage() {
         <p className="muted">{t("consents.empty")}</p>
       ) : (
         consents.map((c: any) => {
-          const badge = consentStatusBadge(String(c.status ?? "pending"), t);
           return (
             <div className="card mb-4" key={c.id} id={`consent-${c.id}`}>
-              <div className="row" style={{ justifyContent: "space-between" }}>
+              <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
                 <div>
                   <div style={{ fontWeight: 700 }}>{c.title}</div>
                   <div className="muted small">{c.first_name}</div>
                 </div>
-                <span className={badge.css}>{badge.label}</span>
+                <ConsentDecision
+                  consentId={String(c.id)}
+                  initialStatus={String(c.status ?? "pending")}
+                  dict={dict}
+                  labels={{
+                    approved: t("consents.statusApproved"),
+                    denied: t("consents.statusDenied"),
+                    pending: t("consents.statusPending"),
+                    approve: t("consents.approve"),
+                    deny: t("consents.deny"),
+                  }}
+                />
               </div>
               {c.body && <p className="mt-2" dir="auto">{c.body}</p>}
-              {c.status === "pending" && (
-                <form className="row mt-3" action={respondConsentAction}>
-                  <input type="hidden" name="id" value={c.id} />
-                  <button className="btn btn-accent" name="status" value="approved" type="submit">{t("consents.approve")}</button>
-                  <button className="btn btn-ghost" name="status" value="denied" type="submit">{t("consents.deny")}</button>
-                </form>
-              )}
             </div>
           );
         })

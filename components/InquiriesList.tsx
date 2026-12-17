@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { setFormResponseStatusAction } from "@/lib/actions";
+import InlineSelectForm from "@/components/InlineSelectForm";
 import { tr, type Dict } from "@/lib/i18n";
 import type { FormSubmissionView } from "@/lib/form-submission-view";
 import { FormSubmissionsPanel } from "@/components/FormSubmissionsPanel";
@@ -90,16 +91,17 @@ export function InquiriesList({
                 </div>
                 {r.snippet && <div className="muted mt-1">{r.snippet}</div>}
               </div>
-              <form action={setFormResponseStatusAction} className="row" style={{ gap: 6, alignItems: "center" }}>
-                <input type="hidden" name="responseId" value={r.id} />
-                <input type="hidden" name="formId" value={r.formId} />
-                <select className="select small" name="status" defaultValue={r.status} style={{ maxWidth: 140 }}>
-                  {FORM_RESPONSE_STATUSES.map((s) => (
-                    <option key={s} value={s}>{statusLabelFor(dict, s)}</option>
-                  ))}
-                </select>
-                <button className="btn btn-ghost small" type="submit">{tr(dict, "formsAdmin.set")}</button>
-              </form>
+              <InlineSelectForm
+                action={setFormResponseStatusAction}
+                hiddenFields={{ responseId: r.id, formId: r.formId }}
+                options={FORM_RESPONSE_STATUSES.map((s) => ({ value: s, label: statusLabelFor(dict, s) }))}
+                defaultValue={r.status}
+                submitLabel={tr(dict, "formsAdmin.set")}
+                dict={dict}
+                className="row"
+                style={{ gap: 6, alignItems: "center" }}
+                selectStyle={{ maxWidth: 140 }}
+              />
             </div>
             {open && form && (
               <div className="mb-3">

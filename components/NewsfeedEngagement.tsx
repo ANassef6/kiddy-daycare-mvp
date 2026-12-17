@@ -67,6 +67,8 @@ export default function NewsfeedEngagement({
   const [body, setBody] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  // KID-2590 fix: comments render beneath every post, with a collapse toggle.
+  const [commentsOpen, setCommentsOpen] = useState(true);
 
   useEffect(() => {
     setComments(initialComments);
@@ -83,11 +85,24 @@ export default function NewsfeedEngagement({
       >
         <NewsfeedLikersLive postId={postId} initialLikers={initialLikers} dict={dict} />
         {allowComments && (
-          <span>· {tr(dict, "newsfeed.commentsCount", { count: commentCount })}</span>
+          <>
+            <span>· {tr(dict, "newsfeed.commentsCount", { count: commentCount })}</span>
+            <button
+              type="button"
+              className="btn btn-ghost small"
+              aria-expanded={commentsOpen}
+              aria-controls={`comments-${postId}`}
+              onClick={() => setCommentsOpen((open) => !open)}
+              style={{ padding: "2px 8px" }}
+            >
+              {commentsOpen ? t("newsfeed.hideComments") : t("newsfeed.showComments")}
+            </button>
+          </>
         )}
       </div>
       {allowComments ? (
-        <>
+        commentsOpen && (
+        <div id={`comments-${postId}`}>
           {comments.map((c) => (
             <div className="small mt-1" key={c.id}>
               <strong>{c.full_name}:</strong> {c.body}
@@ -143,7 +158,8 @@ export default function NewsfeedEngagement({
               {error}
             </p>
           )}
-        </>
+        </div>
+        )
       ) : (
         <p className="small muted mt-2">{t("newsfeed.commentsDisabled")}</p>
       )}

@@ -1,4 +1,5 @@
 import { requireSession } from "@/lib/require";
+import InlineSaveForm from "@/components/InlineSaveForm";
 import { ensureSchema } from "@/lib/db";
 import { getAccount, mustChangePasswordFor } from "@/lib/auth";
 import { i18nForAccount } from "@/lib/i18n-session";
@@ -92,7 +93,7 @@ export default async function ParentSettingsPage(
             <strong>{tr(dict, "parent.notifPrefsSaved")}</strong>
           </div>
         )}
-        <form action={saveParentNotificationPrefsAction}>
+        <InlineSaveForm action={saveParentNotificationPrefsAction} dict={dict} successMessage={tr(dict, "parent.notifPrefsSaved")}>
           <table className="data">
             <thead>
               <tr>
@@ -116,7 +117,7 @@ export default async function ParentSettingsPage(
           <button className="btn btn-primary mt-3" type="submit">
             {tr(dict, "parent.savePrefs")}
           </button>
-        </form>
+        </InlineSaveForm>
       </div>
     </div>
   );

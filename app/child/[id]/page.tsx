@@ -29,7 +29,7 @@ import { CheckInStatusBadge, ChildAttendanceTimes, ChildBusBadge } from "@/compo
 import ClosingDayBanner from "@/components/ClosingDayBanner";
 import Avatar from "@/components/Avatar";
 import NewsfeedLikeButton from "@/components/NewsfeedLikeButton";
-import { NewsfeedLikersLive } from "@/components/NewsfeedEngagement";
+import NewsfeedEngagement from "@/components/NewsfeedEngagement";
 import ContactBadges from "@/components/ContactBadges";
 import DailyReportDateNav from "@/components/DailyReportDateNav";
 import Attribution from "@/components/Attribution";
@@ -615,9 +615,18 @@ export default async function ChildDetailPage(
             </div>
             <p className="mt-2">{post.body}</p>
             {post.media_url && <img src={feedMediaSrcs.get(String(post.media_url)) ?? ""} alt="" style={{ width: "100%", maxHeight: 360, objectFit: "cover", borderRadius: 8, marginTop: 10 }} />}
-            <div className="small muted mt-2">
-              <NewsfeedLikersLive postId={String(post.id)} initialLikers={post.likers ?? []} dict={dict} />
-            </div>
+            {/* KID-2590 fix: the child profile feed shows likers, comments and
+                the inline composer beneath each post, collapsible in place. */}
+            <NewsfeedEngagement
+              postId={String(post.id)}
+              initialLikers={post.likers ?? []}
+              initialCommentCount={Number(post.comment_count ?? 0)}
+              initialComments={post.comments ?? []}
+              allowComments={Number(post.allow_comments ?? 1) !== 0}
+              placeholder={t("newsfeed.addCommentPlaceholder")}
+              submitLabel={t("newsfeed.comment")}
+              dict={dict}
+            />
           </div>
         ))
       )}

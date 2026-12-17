@@ -54,11 +54,17 @@ export default function DailyReportDateNav({
     const mark = () => {
       dirtyRef.current = true;
     };
+    const markSaved = () => {
+      dirtyRef.current = false;
+      setBlocked(false);
+    };
     form.addEventListener("input", mark);
     form.addEventListener("change", mark);
+    form.addEventListener("daily-report-saved", markSaved);
     return () => {
       form.removeEventListener("input", mark);
       form.removeEventListener("change", mark);
+      form.removeEventListener("daily-report-saved", markSaved);
     };
   }, [formId, date]);
 

@@ -168,12 +168,6 @@ export default async function PortalAttendancePage(
             // KID-2448: the phase comes from the day's event count, so the
             // roster can tell the morning and afternoon on-bus states apart.
             const phase = bus && !busStale ? busPhaseForCount(Number(bus.day_count ?? 0)) : null;
-            const busLabel =
-              phase === "morning_on" ? tr(dict, "attendance.busOnMorning")
-              : phase === "morning_off" ? tr(dict, "attendance.busOffMorning")
-              : phase === "afternoon_on" ? tr(dict, "attendance.busOnAfternoon")
-              : phase === "afternoon_off" ? tr(dict, "attendance.busOffAfternoon")
-              : null;
             return (
               <tr key={r.id}>
                 <td data-label={tr(dict, "common.child")}><strong>{r.first_name} {r.last_name}</strong></td>
@@ -195,8 +189,8 @@ export default async function PortalAttendancePage(
                 <td data-label={tr(dict, "attendance.colBus")}>
                   <RosterBusCell
                     childId={String(r.id)}
-                    label={busLabel}
-                    active={phase === "morning_on" || phase === "afternoon_on"}
+                    phase={phase}
+                    dict={dict}
                   />
                 </td>
                 <td className="small" data-label={tr(dict, "attendees.checkedIn")}>

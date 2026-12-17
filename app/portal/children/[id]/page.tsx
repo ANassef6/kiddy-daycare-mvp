@@ -1,4 +1,5 @@
 import Link from "next/link";
+import AcknowledgeIncidentButton from "@/components/AcknowledgeIncidentButton";
 import { storageSrcFor, signedUrlsForRefs } from "@/lib/storage";
 import { notFound } from "next/navigation";
 import { requireSession } from "@/lib/require";
@@ -20,14 +21,11 @@ import {
 } from "@/lib/store";
 import { DEFAULT_CURRENCY, normalizeCurrency } from "@/lib/currency";
 import {
-  saveDailyReportAction,
   updateChildDetailsAction,
   addContactAction,
   createIncidentAction,
-  deleteCheckInRecordAction,
   uploadPhotoAction,
   removeChildPhotoAction,
-  acknowledgeIncidentAction,
 } from "@/lib/actions";
 import Avatar from "@/components/Avatar";
 import ContactInviteActions from "@/components/ContactInviteActions";
@@ -38,12 +36,13 @@ import { getBranding } from "@/lib/theme";
 import { firstInstituteId, cap } from "@/lib/helpers";
 import ChildProfileTabs from "@/components/ChildProfileTabs";
 import DailyReportDateNav from "@/components/DailyReportDateNav";
+import DailyReportForm from "@/components/DailyReportForm";
+import AttendanceHistoryList from "@/components/AttendanceHistoryList";
 import Attribution from "@/components/Attribution";
 import { curriculumTree, ensureCurriculumSeeded } from "@/lib/curriculum";
 import ObservationModalTrigger from "@/components/ObservationModalTrigger";
 import MediaUploadForm from "@/components/MediaUploadForm";
 import ChildStatusLog from "@/components/ChildStatusLog";
-import DeleteEntryButton from "@/components/DeleteEntryButton";
 import { mediaUploadLabels } from "@/lib/media-i18n";
 import { MAX_PHOTO_UPLOAD_BYTES } from "@/lib/media-limits";
 import { queryGet } from "@/lib/db";
@@ -463,6 +462,24 @@ function dailyReportTab(
       String(e.type) === "in" &&
       attendanceHistory.slice(0, index).some((later: any) => String(later.type) === "out")
     );
+  const attendanceHistoryView = attendanceHistory.map((e: any, index: number) => {
+    const source = String(e.source ?? "");
+    return {
+      id: String(e.id),
+      type: String(e.type) === "in" ? ("in" as const) : ("out" as const),
+      timeLabel: fmtDateTimeFor(locale, e.recorded_at, timeZone),
+      sourceLabel:
+        source === "bus"
+          ? t("attendance.historySourceBus")
+          : source === "auto_end_of_day"
+            ? t("attendance.historySourceAuto")
+            : t("attendance.historySourceManual"),
+      sourceBus: source === "bus",
+      edited: Number(e.is_edit) === 1,
+      byName: String(e.recorded_by_name ?? "—"),
+      canDelete: canDeleteAttendance(e, index),
+    };
+  });
   const statusEntries = dayStatuses.map((s: any) => ({
     id: String(s.id),
     kind: String(s.kind),
@@ -508,35 +525,37 @@ function dailyReportTab(
           updatedBy={report?.updated_by_name ?? null}
           updatedAt={report?.updated_at ?? null}
         />
-        <form action={saveDailyReportAction} id="daily-report-form">
-          <input type="hidden" name="childId" value={child.id as string} />
-          <input type="hidden" name="reportDate" value={reportDate} />
-          <div className="field">
-            <label className="label">{t("profile.summary")}</label>
-            <textarea className="textarea" name="summary" defaultValue={String(report?.summary ?? "")} />
-          </div>
-          <div className="row">
-            <div className="col field"><label className="label">{t("profile.mood")}</label>
-              <select className="select" name="mood" defaultValue={String(report?.mood ?? "")}>
-                <option value="">—</option>
-                {MOODS.map((m) => <option key={m}>{mo(t, m)}</option>)}
-              </select>
-            </div>
-            <div className="col field"><label className="label">{t("profile.sleep")}</label><input className="input" name="sleep" defaultValue={String(report?.sleep ?? "")} placeholder="12:30-14:00" /></div>
-            <div className="col field"><label className="label">{t("profile.diaper")}</label><input className="input" name="diaper" defaultValue={String(report?.diaper ?? "")} /></div>
-          </div>
-          <div className="row">
-            <div className="col field"><label className="label">{t("child.breakfast")}</label><input className="input" name="breakfast" defaultValue={String(meal?.breakfast ?? "")} /></div>
-            <div className="col field"><label className="label">{t("child.lunch")}</label><input className="input" name="lunch" defaultValue={String(meal?.lunch ?? "")} /></div>
-            <div className="col field"><label className="label">{t("child.snack")}</label><input className="input" name="snack" defaultValue={String(meal?.snack ?? "")} /></div>
-          </div>
-          <div className="field"><label className="label">{t("profile.observation")}</label><textarea className="textarea" name="observation" defaultValue={String(report?.observation ?? "")} /></div>
-          <div className="field"><label className="label">{t("profile.note")}</label><input className="input" name="note" defaultValue={String(report?.note ?? "")} /></div>
-          <label className="row" style={{ alignItems: "center", gap: 8 }}>
-            <input type="checkbox" name="sick" defaultChecked={!!report?.sick} /> <span>{t("profile.markAsSick")}</span>
-          </label>
-          <div className="mt-3"><button className="btn btn-primary" type="submit">{t("profile.saveReport")}</button></div>
-        </form>
+        <DailyReportForm
+          childId={String(child.id)}
+          reportDate={reportDate}
+          dict={dict}
+          moods={MOODS.map((m) => ({ value: m, label: mo(t, m) }))}
+          initial={{
+            summary: String(report?.summary ?? ""),
+            mood: String(report?.mood ?? ""),
+            sleep: String(report?.sleep ?? ""),
+            diaper: String(report?.diaper ?? ""),
+            breakfast: String(meal?.breakfast ?? ""),
+            lunch: String(meal?.lunch ?? ""),
+            snack: String(meal?.snack ?? ""),
+            observation: String(report?.observation ?? ""),
+            note: String(report?.note ?? ""),
+            sick: !!report?.sick,
+          }}
+          labels={{
+            summary: t("profile.summary"),
+            mood: t("profile.mood"),
+            sleep: t("profile.sleep"),
+            diaper: t("profile.diaper"),
+            breakfast: t("child.breakfast"),
+            lunch: t("child.lunch"),
+            snack: t("child.snack"),
+            observation: t("profile.observation"),
+            note: t("profile.note"),
+            markAsSick: t("profile.markAsSick"),
+            saveReport: t("profile.saveReport"),
+          }}
+        />
       </div>
 
       <div className="card mb-4">
@@ -556,49 +575,13 @@ function dailyReportTab(
         </h3>
         <p className="small muted">{t("attendance.historyHint")}</p>
 
-        {attendanceHistory.length === 0 ? (
-          <p className="muted small mt-3">{t("attendance.historyEmpty")}</p>
-        ) : (
-          <div className="mt-3" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            {attendanceHistory.map((e: any, index: number) => {
-              const source = String(e.source ?? "");
-              const sourceLabel =
-                source === "bus"
-                  ? t("attendance.historySourceBus")
-                  : source === "auto_end_of_day"
-                    ? t("attendance.historySourceAuto")
-                    : t("attendance.historySourceManual");
-              return (
-                <div className="list-item small daily-log-item" key={e.id}>
-                  <span className={`badge ${e.type === "in" ? "badge-green" : "badge-gray"}`}>
-                    {e.type === "in" ? t("attendance.historyIn") : t("attendance.historyOut")}
-                  </span>
-                  <div>
-                    <strong>{fmtDateTimeFor(locale, e.recorded_at, timeZone)}</strong>{" "}
-                    <span className={`badge ${source === "bus" ? "badge-green" : "badge-gray"}`}>
-                      {sourceLabel}
-                    </span>
-                    {Number(e.is_edit) === 1 && (
-                      <span className="badge" style={{ marginLeft: 6 }}>{t("attendance.historyEdited")}</span>
-                    )}
-                  </div>
-                  <span className="muted">{String(e.recorded_by_name ?? "—")}</span>
-                  {canDeleteAttendance(e, index) && (
-                    <form action={deleteCheckInRecordAction} style={{ marginLeft: 8 }}>
-                      <input type="hidden" name="childId" value={child.id as string} />
-                      <input type="hidden" name="attendanceId" value={String(e.id)} />
-                      <input type="hidden" name="day" value={reportDate} />
-                      <DeleteEntryButton
-                        label={t("attendance.deleteRecord")}
-                        confirmText={t("attendance.deleteConfirm")}
-                      />
-                    </form>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
+        <AttendanceHistoryList
+          childId={String(child.id)}
+          reportDate={reportDate}
+          rows={attendanceHistoryView}
+          dict={dict}
+          emptyLabel={t("attendance.historyEmpty")}
+        />
       </div>
     </div>
   );
@@ -859,14 +842,15 @@ function incidentsTab(child: any, incidents: any[], dict: any, locale: Locale, t
           <div className="list-item small" key={i.id}>
             <div><strong>{cap(i.type)}</strong> — {fmtDateFor(locale, i.created_at, timeZone)}<br /><span className="muted">{i.description}</span></div>
             <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 6 }}>
-              <span className={i.acknowledged ? "badge badge-green" : "badge badge-red"}>{i.acknowledged ? t("profile.acked") : t("profile.open")}</span>
-              {!i.acknowledged && (
-                <form action={acknowledgeIncidentAction}>
-                  <input type="hidden" name="id" value={String(i.id)} />
-                  <input type="hidden" name="portal" value="1" />
-                  <button className="btn btn-ghost small" type="submit">{t("profile.acknowledge")}</button>
-                </form>
-              )}
+              <AcknowledgeIncidentButton
+                incidentId={String(i.id)}
+                acknowledged={!!i.acknowledged}
+                portal
+                dict={dict}
+                ackedLabel={t("profile.acked")}
+                openLabel={t("profile.open")}
+                buttonLabel={t("profile.acknowledge")}
+              />
             </div>
           </div>
         ))}
