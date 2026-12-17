@@ -101,6 +101,9 @@ earlier work) and `kid368-def004-ar-i18n.test.tsx` (newsfeed markup assertion).
 | Canonical URL | https://staging.kiddyapp.net |
 | `GET /login` | HTTP 200 |
 | Chatwoot bundle smoke | OK — `https://chatwoot.kiddyapp.net` inlined in `/_next/static/chunks/app/layout-2397c9d4a31d37a5.js`; token checked |
+| Follow-up commit (0073 cleanup) | `0ee0f28` |
+| Follow-up deploy version | `44ff6e68-9272-45ec-a152-956d379e948a` (`KID-2587-staging-0ee0f28`) |
+| Follow-up checks | `/login` 200; Chatwoot smoke exit 0; `/portal/surveys?view=` still shows 1 response row and answer; parent already page still renders the message |
 
 ## Production data audit for the cleanup (read-only probe)
 
