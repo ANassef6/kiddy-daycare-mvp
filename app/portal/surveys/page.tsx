@@ -104,6 +104,13 @@ export default async function PortalSurveysPage({ searchParams }: { searchParams
         </form>
       </div>
 
+      {viewId && active && (
+        <div className="card mb-3 row" style={{ alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+          <span className="small" style={{ fontWeight: 600 }}>{tr(dict, "surveysAdmin.viewingResponses", { title: active.title })}</span>
+          <a className="btn btn-ghost small" href="/portal/surveys">{tr(dict, "formsAdmin.clear")}</a>
+        </div>
+      )}
+
       <h3 className="subtitle">{tr(dict, "surveysAdmin.createdHeading")}</h3>
       {surveys.length === 0 && (
         <div className="card">
@@ -123,7 +130,7 @@ export default async function PortalSurveysPage({ searchParams }: { searchParams
           </div>
           {f.created_by_name && <div className="small muted mt-1">{tr(dict, "surveysAdmin.askedBy", { name: f.created_by_name })}</div>}
           <div className="mt-3 row" style={{ gap: 6 }}>
-            <a className="btn btn-ghost small" href={`/portal/surveys?view=${f.id}`}>{tr(dict, "surveysAdmin.viewResponsesBtn")}</a>
+            <a className="btn btn-ghost small" href={`/portal/surveys?view=${f.id}#responses-panel`}>{tr(dict, "surveysAdmin.viewResponsesBtn")}</a>
             {f.share_token && (
               <span className="small muted">{tr(dict, "surveysAdmin.parentLinkLabel")} <a href={`/forms/f/${f.share_token}`}>{`/forms/f/${f.share_token}`}</a></span>
             )}
@@ -132,7 +139,7 @@ export default async function PortalSurveysPage({ searchParams }: { searchParams
       ))}
 
       {viewId && active && (
-        <div className="card mt-4">
+        <div className="card mt-4" id="responses-panel" style={{ scrollMarginTop: 16 }}>
           <h3 className="subtitle">{tr(dict, "surveysAdmin.responsesToTitle", { title: active.title })}</h3>
           {responses.length === 0 && <p className="muted small">{tr(dict, "surveysAdmin.noResponsesYet")}</p>}
           {responses.map((r: any) => {
