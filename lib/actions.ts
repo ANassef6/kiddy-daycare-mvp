@@ -4,6 +4,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { LANG_COOKIE, tenancyDisabledMessage, getDictionary, localeOf, tr, type Dict, type Locale, type TenancyDisabledReason } from "@/lib/i18n";
+import { i18nForAccount } from "@/lib/i18n-session";
 import {
   createAccount,
   findAccountByEmail,
@@ -1916,6 +1917,20 @@ async function resolveConsentRecipients(
 export async function checkInOutAction(formData: FormData) {
   const childId = String(formData.get("childId") ?? "");
   const type = String(formData.get("type") ?? "") as "in" | "out";
+  // KID-2589: client controls opt into an inline result instead of the legacy
+  // redirect, so the page updates only its affected controls in place.
+  const inline = String(formData.get("inline") ?? "") === "1";
+  let inlineResult:
+    | {
+        ok: true;
+        childId: string;
+        type: "in" | "out";
+        recordedAt: string;
+        wasUpdate: boolean;
+        override: boolean;
+        overrideBy: string | null;
+      }
+    | undefined;
   const me = await authAccount();
   // KID-112: pickup role exists only to register pickup time; no_access is
   // blocked at login (defensive deny here too).
@@ -2015,6 +2030,18 @@ export async function checkInOutAction(formData: FormData) {
       accuracyM: geofenceDecision.accuracyM ?? null,
       override: geofenceSettings !== null && geofenceDecision.override,
     });
+    const override = geofenceSettings !== null && geofenceDecision.override;
+    inlineResult = {
+      ok: true,
+      childId,
+      type,
+      recordedAt: decision.at.toISOString(),
+      wasUpdate: registered.wasUpdate,
+      override,
+      overrideBy: override
+        ? String((await getAccount(me.accountId))?.full_name ?? "").trim() || null
+        : null,
+    };
     // KID-477: attendance is a user-visible mutation on the audit trail.
     await recordAuditEvent({
       instituteId: instituteId ?? null,
@@ -2025,12 +2052,11 @@ export async function checkInOutAction(formData: FormData) {
       summary: type === "in" ? "Checked in" : "Checked out",
       metadata: {
         edit: true,
-        ...(geofenceSettings !== null && geofenceDecision.override
-          ? { geofenceOverride: true }
-          : {}),
+        ...(override ? { geofenceOverride: true } : {}),
       },
     });
   }
+  if (inline && inlineResult) return inlineResult;
   // #7: stay in portal when invoked from portal pages instead of forcing /child/…
   const referer = (await headers()).get("referer") ?? "";
   if (referer.includes("/portal/")) {
@@ -6645,6 +6671,29 @@ export async function updateStaffInfoAction(formData: FormData) {
     }
   }
   redirect(`/portal/staff/${staffId}`);
+}
+
+// KID-2589: inline responses expand without navigation, so the client asks
+// for one form's submissions on demand. Scoped to the request tenant exactly
+// like the Forms/Surveys pages (a forged cross-center id is refused).
+export async function loadFormResponsesAction(formId: string) {
+  const me = await authAccount({ allowReadOnly: true });
+  const instituteId = await firstInstituteId();
+  if (!instituteId) return { error: "not_found" as const };
+  const { listForms, formResponses, formResponseStatusCounts } = await import("@/lib/store");
+  const forms = await listForms(instituteId);
+  const form = forms.find((f: any) => String(f.id) === String(formId));
+  if (!form) return { error: "not_found" as const };
+  const [rows, counts] = await Promise.all([
+    formResponses(String(form.id)),
+    formResponseStatusCounts(String(form.id)),
+  ]);
+  const { locale, timeZone } = await i18nForAccount(me.accountId);
+  const { toFormSubmissionView } = await import("@/lib/form-submission-view");
+  return {
+    responses: rows.map((r: any) => toFormSubmissionView(r, locale, timeZone)),
+    counts,
+  };
 }
 
 // Form-response submission funnel status.

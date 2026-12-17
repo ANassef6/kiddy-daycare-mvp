@@ -1,7 +1,7 @@
-// KID-2588: "View responses" / "View submissions" previously landed at the top
-// of the page, leaving the responses panel out of view below the fold. Links
-// must carry #responses-panel and the target must define the anchor with a
-// scroll margin so the browser scrolls it into view.
+// KID-2589: "View responses" / "View submissions" now expand inline (pure
+// client state) instead of navigating. Deep links (?view=<id>) still start
+// with the panel expanded, and KID-2588's #responses-panel anchor with a
+// scroll margin stays on the panel as the deep-link fallback.
 
 process.env.TZ = "UTC";
 
@@ -92,17 +92,19 @@ const surveyRow = {
   share_token: "share-token-c",
 };
 
-describe("KID-2588: responses panel anchor and view links", () => {
-  it("links View responses to the #responses-panel anchor on /portal/surveys", async () => {
+describe("KID-2588/KID-2589: inline responses panel anchor and view links", () => {
+  it("renders View responses as an inline toggle button (no navigation) on /portal/surveys", async () => {
     vi.mocked(store.listForms).mockResolvedValueOnce([surveyRow]);
     const html = renderToStaticMarkup(
       await PortalSurveysPage({ searchParams: Promise.resolve({}) })
     );
-    expect(html).toContain('href="/portal/surveys?view=2588123#responses-panel"');
+    expect(html).toContain("View responses");
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).not.toContain('href="/portal/surveys?view=2588123');
     expect(html).not.toContain('id="responses-panel"');
   });
 
-  it("renders the anchored responses panel with scroll margin and viewing bar", async () => {
+  it("renders the anchored responses panel with scroll margin and a Clear button", async () => {
     vi.mocked(store.listForms).mockResolvedValueOnce([surveyRow]);
     vi.mocked(store.formResponses).mockResolvedValueOnce([]);
     const html = renderToStaticMarkup(
@@ -110,22 +112,23 @@ describe("KID-2588: responses panel anchor and view links", () => {
     );
     expect(html).toContain('id="responses-panel"');
     expect(html).toContain("scroll-margin-top:16px");
-    expect(html).toContain("Viewing responses: Uniform survey");
-    expect(html).toContain('href="/portal/surveys"');
+    expect(html).toContain("Responses to “Uniform survey”");
+    expect(html).toContain(">Clear</button>");
     expect(html).toContain("No responses yet.");
   });
 
-  it("links View submissions to the #responses-panel anchor on /portal/forms", async () => {
+  it("renders View submissions as an inline toggle button (no navigation) on /portal/forms", async () => {
     vi.mocked(store.listForms).mockResolvedValueOnce([
       { ...surveyRow, id: 2588999, kind: "form", title: "Uniform form", share_token: "share-token-f" },
     ]);
     const html = renderToStaticMarkup(
       await PortalFormsPage({ searchParams: Promise.resolve({}) })
     );
-    expect(html).toContain('href="/portal/forms?view=2588999#responses-panel"');
+    expect(html).toContain("View submissions");
+    expect(html).not.toContain('href="/portal/forms?view=2588999');
   });
 
-  it("renders the anchored submissions funnel with scroll margin", async () => {
+  it("renders the anchored submissions funnel inline with scroll margin", async () => {
     vi.mocked(store.listForms).mockResolvedValueOnce([
       { ...surveyRow, id: 2588999, kind: "form", title: "Uniform form", share_token: "share-token-f" },
     ]);
@@ -136,6 +139,8 @@ describe("KID-2588: responses panel anchor and view links", () => {
     );
     expect(html).toContain('id="responses-panel"');
     expect(html).toContain("scroll-margin-top:16px");
+    expect(html).toContain("Form funnel — Uniform form");
     expect(html).toContain("No submissions yet.");
+    expect(html).not.toContain('href="/portal/forms?view=2588999');
   });
 });

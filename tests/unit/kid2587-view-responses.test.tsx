@@ -112,7 +112,7 @@ describe("KID-2587 Bug 2: view responses renders with string-vs-numeric id", () 
       await PortalSurveysPage({ searchParams: Promise.resolve({ view: "2587123" }) })
     );
     expect(html).toContain("Uniform survey");
-    expect(html).toContain('href="/portal/surveys?view=2587123#responses-panel"');
+    expect(html).toContain('aria-expanded="true"');
     expect(html).toContain('id="responses-panel"');
     expect(html).toContain("Responses to");
     expect(html).toContain("q1: Size M");
