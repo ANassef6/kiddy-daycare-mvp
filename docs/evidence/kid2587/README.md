@@ -162,5 +162,6 @@ Verified live:
 | Owner -> `/portal/forms?view=mxr8zykm-vtwxmk76` | HTTP 200; funnel renders with **1 total** and `field_0: Anonymous one` |
 | Arabic copy | Pinned in unit tests via `ar.forms.alreadyResponded` / `ar.formsPublic.alreadyBody` |
 
-Production cut waits for founder sign-off on staging, per the standing release
-flow. The production cut must run the Chatwoot bundle verification afterward.
+Production cut completed on 2026-12-17 after founder sign-off (staging card
+`03ebde29` accepted 2026-12-17T08:09:34Z; production deploy confirmed by
+`c7dc8a6c` accepted 2026-12-17T08:18:58Z); see [`prod-cut.md`](prod-cut.md).
