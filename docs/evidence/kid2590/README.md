@@ -155,9 +155,10 @@ test status entry was deleted and Layla's checked-in/out state was restored.
 
 ## Founder test and production cut
 
-Staging verification is complete and the founder sign-off card is pending.
-Production cut (merge `staging` into `master`, Chatwoot bundle smoke and
-SHA-verified chunks) will be recorded in `prod-cut.md` after founder sign-off.
+The founder accepted staging sign-off card
+`7802eeb7-b532-4204-820c-92adbc3f8125` at 2026-12-17T21:02:32Z. Production was
+cut from merge commit `1c5c9e1`; the full cut record, live checks, Chatwoot
+bundle smoke and SHA-verified chunks are in [`prod-cut.md`](./prod-cut.md).
 No database migration is part of this change.
 
 ---
@@ -274,5 +275,6 @@ morning transitions during preparation.
 
 ## Founder re-test
 
-The staging follow-up is ready for founder re-test:
-https://staging.kiddyapp.net. Production cut remains pending founder sign-off.
+The founder accepted the follow-up on https://staging.kiddyapp.net at
+2026-12-17T21:02:32Z. The change shipped to production from merge commit
+`1c5c9e1` — see [`prod-cut.md`](./prod-cut.md).
