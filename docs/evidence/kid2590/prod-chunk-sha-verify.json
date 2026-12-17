@@ -1,0 +1,143 @@
+{
+  "verifiedAt": "2026-12-17T21:11:55.028Z",
+  "base": "https://kiddyapp.net",
+  "chunks": [
+    {
+      "route": "child/[id]",
+      "chunk": "page-3728f7bfded525fe.js",
+      "path": "/_next/static/chunks/app/child/[id]/page-3728f7bfded525fe.js",
+      "sha256": "3fcfc4af52b7ff3846488ac2c5ad6fd9898036dd05421beaffd50d0593a7f61b",
+      "remote": "3fcfc4af52b7ff3846488ac2c5ad6fd9898036dd05421beaffd50d0593a7f61b",
+      "match": true
+    },
+    {
+      "route": "child/consents",
+      "chunk": "page-76389651a25b807c.js",
+      "path": "/_next/static/chunks/app/child/consents/page-76389651a25b807c.js",
+      "sha256": "a55de7c1162bb48acf1d6c9300ad20e8f2cfb00f0b5e92d124c6c5e9531b47f1",
+      "remote": "a55de7c1162bb48acf1d6c9300ad20e8f2cfb00f0b5e92d124c6c5e9531b47f1",
+      "match": true
+    },
+    {
+      "route": "child/forms",
+      "chunk": "page-eaec2ce3d1bbbdc5.js",
+      "path": "/_next/static/chunks/app/child/forms/page-eaec2ce3d1bbbdc5.js",
+      "sha256": "751554a63d481befc22bfe2e22d2ab91ccc42e0b2f34724d62d99bd8d27b5fd0",
+      "remote": "751554a63d481befc22bfe2e22d2ab91ccc42e0b2f34724d62d99bd8d27b5fd0",
+      "match": true
+    },
+    {
+      "route": "child/incidents",
+      "chunk": "page-e6305eb8272984d2.js",
+      "path": "/_next/static/chunks/app/child/incidents/page-e6305eb8272984d2.js",
+      "sha256": "fe947b3ed8b1f28cc515d23117354f62e071016aebf69f4d4129689483e35db8",
+      "remote": "fe947b3ed8b1f28cc515d23117354f62e071016aebf69f4d4129689483e35db8",
+      "match": true
+    },
+    {
+      "route": "child/newsfeed",
+      "chunk": "page-f9f5c117a17166ac.js",
+      "path": "/_next/static/chunks/app/child/newsfeed/page-f9f5c117a17166ac.js",
+      "sha256": "5915b0cb17f9a8c9b4fb9d0754fd332919b95caafa5e55471a71324c8f3329a7",
+      "remote": "5915b0cb17f9a8c9b4fb9d0754fd332919b95caafa5e55471a71324c8f3329a7",
+      "match": true
+    },
+    {
+      "route": "child/notifications",
+      "chunk": "page-42eedfc3050bfc64.js",
+      "path": "/_next/static/chunks/app/child/notifications/page-42eedfc3050bfc64.js",
+      "sha256": "cfb303ffc41a0844397fdcb112ac77dc7b0fb5976e98d1829e89c683bb62aaaf",
+      "remote": "cfb303ffc41a0844397fdcb112ac77dc7b0fb5976e98d1829e89c683bb62aaaf",
+      "match": true
+    },
+    {
+      "route": "child/settings",
+      "chunk": "page-cf10dde57b034d2d.js",
+      "path": "/_next/static/chunks/app/child/settings/page-cf10dde57b034d2d.js",
+      "sha256": "f62d645ab726e7a2f8f1b55a062fc4f57abb193b8e908b6d15333b5e5d4fc1be",
+      "remote": "f62d645ab726e7a2f8f1b55a062fc4f57abb193b8e908b6d15333b5e5d4fc1be",
+      "match": true
+    },
+    {
+      "route": "portal/attendance",
+      "chunk": "page-3c16da30231685bd.js",
+      "path": "/_next/static/chunks/app/portal/attendance/page-3c16da30231685bd.js",
+      "sha256": "09f30ccc80fbe5c217d44a4a2175797b6d92855de5bc82928c3d39dd28ff30cb",
+      "remote": "09f30ccc80fbe5c217d44a4a2175797b6d92855de5bc82928c3d39dd28ff30cb",
+      "match": true
+    },
+    {
+      "route": "portal/children/[id]",
+      "chunk": "page-89764ecd9836bff8.js",
+      "path": "/_next/static/chunks/app/portal/children/[id]/page-89764ecd9836bff8.js",
+      "sha256": "09be5a1d902cfeb2ac4369ea01eec575bc70c3b1a3091052fa2a3b9687c6ce0f",
+      "remote": "09be5a1d902cfeb2ac4369ea01eec575bc70c3b1a3091052fa2a3b9687c6ce0f",
+      "match": true
+    },
+    {
+      "route": "portal/forms",
+      "chunk": "page-78f5c4d0366aeedb.js",
+      "path": "/_next/static/chunks/app/portal/forms/page-78f5c4d0366aeedb.js",
+      "sha256": "8dbdcdc3fe84e620ac2428ca144aa301f94f826f8c1ceea381e1d10eadc799a4",
+      "remote": "8dbdcdc3fe84e620ac2428ca144aa301f94f826f8c1ceea381e1d10eadc799a4",
+      "match": true
+    },
+    {
+      "route": "portal/newsfeed",
+      "chunk": "page-8cb95d30fee61535.js",
+      "path": "/_next/static/chunks/app/portal/newsfeed/page-8cb95d30fee61535.js",
+      "sha256": "a6fc86d08748f46a31818c1c0cb256a27185f04600aa818421a3864e63d1c8c5",
+      "remote": "a6fc86d08748f46a31818c1c0cb256a27185f04600aa818421a3864e63d1c8c5",
+      "match": true
+    },
+    {
+      "route": "portal/notifications",
+      "chunk": "page-42eedfc3050bfc64.js",
+      "path": "/_next/static/chunks/app/portal/notifications/page-42eedfc3050bfc64.js",
+      "sha256": "cfb303ffc41a0844397fdcb112ac77dc7b0fb5976e98d1829e89c683bb62aaaf",
+      "remote": "cfb303ffc41a0844397fdcb112ac77dc7b0fb5976e98d1829e89c683bb62aaaf",
+      "match": true
+    },
+    {
+      "route": "portal/settings",
+      "chunk": "page-7696658ab78a61e3.js",
+      "path": "/_next/static/chunks/app/portal/settings/page-7696658ab78a61e3.js",
+      "sha256": "95ff0899bdf1679d5dd204f570d97e177c9224d4716b39fff72eb725954e71de",
+      "remote": "95ff0899bdf1679d5dd204f570d97e177c9224d4716b39fff72eb725954e71de",
+      "match": true
+    },
+    {
+      "route": "portal/supplies",
+      "chunk": "page-fc7a09622d0fd413.js",
+      "path": "/_next/static/chunks/app/portal/supplies/page-fc7a09622d0fd413.js",
+      "sha256": "29dbf713a6fd9e201dbd96ca61fc239169682458fd8c6dd1775a2b55752f5626",
+      "remote": "29dbf713a6fd9e201dbd96ca61fc239169682458fd8c6dd1775a2b55752f5626",
+      "match": true
+    },
+    {
+      "route": "portal/support-inbox",
+      "chunk": "page-b3bce1316da4e9d1.js",
+      "path": "/_next/static/chunks/app/portal/support-inbox/page-b3bce1316da4e9d1.js",
+      "sha256": "9e3c05ab5bae843cb0c6c5bacb01dcd15a7c09ffa4f60690b9d8eab69647416c",
+      "remote": "9e3c05ab5bae843cb0c6c5bacb01dcd15a7c09ffa4f60690b9d8eab69647416c",
+      "match": true
+    },
+    {
+      "route": "portal/surveys",
+      "chunk": "page-0af5d93399b40610.js",
+      "path": "/_next/static/chunks/app/portal/surveys/page-0af5d93399b40610.js",
+      "sha256": "1c83cbd65ffe4b129d132bd3e8fef11e04f10e287cb720060e21874fa6de1a64",
+      "remote": "1c83cbd65ffe4b129d132bd3e8fef11e04f10e287cb720060e21874fa6de1a64",
+      "match": true
+    },
+    {
+      "route": "layout",
+      "chunk": "layout-455d7be2dfd64e51.js",
+      "path": "/_next/static/chunks/app/layout-455d7be2dfd64e51.js",
+      "sha256": "00618ac4f616ae2b11ad95defbadb547a47a3c1ad69c9c8eae231cbad58d33b7",
+      "remote": "00618ac4f616ae2b11ad95defbadb547a47a3c1ad69c9c8eae231cbad58d33b7",
+      "match": true
+    }
+  ],
+  "allMatch": true
+}
