@@ -46,7 +46,7 @@ vi.mock("next/link", () => ({
 }));
 
 import { createSessionToken, setAccountLanguage } from "@/lib/auth";
-import { queryGet, queryRun } from "@/lib/db";
+import { ensureSchema, queryAll, queryGet, queryRun } from "@/lib/db";
 import { FORM_RESPONDENT_COOKIE, readFormRespondentId } from "@/lib/form-responses";
 import { ar, en } from "@/lib/i18n";
 import * as store from "@/lib/store";
@@ -158,19 +158,12 @@ describe("KID-2587 Bug 1: logged-in parent duplicate submit", () => {
     expect(arHtml).not.toContain('name="formId"');
   });
 
-  it("blocks an account that already has legacy duplicate rows (NULL respondent_key)", async () => {
-    // Pre-fix rows have no respondent_key: the partial unique index keeps them
-    // and the account check still treats the parent as already responded.
+  it("blocks an account whose legacy response has a NULL respondent_key", async () => {
+    // Pre-fix rows have no respondent_key: the account check still treats the
+    // parent as already responded.
     await queryRun(
       "INSERT INTO form_response (id, form_id, account_id, answers_json) VALUES (?, ?, ?, ?)",
       "legacy-1",
-      formId,
-      parentId,
-      "{}"
-    );
-    await queryRun(
-      "INSERT INTO form_response (id, form_id, account_id, answers_json) VALUES (?, ?, ?, ?)",
-      "legacy-2",
       formId,
       parentId,
       "{}"
@@ -179,7 +172,37 @@ describe("KID-2587 Bug 1: logged-in parent duplicate submit", () => {
     const { submitFormAction } = await import("@/lib/actions");
     const target = await redirectTargetFor(() => submitFormAction(loggedFormData(formId)));
     expect(target).toBe(`/child/forms?already=${encodeURIComponent(formId)}`);
-    expect(await responseCount(formId)).toBe(2);
+    expect(await responseCount(formId)).toBe(1);
+  });
+
+  it("keeps the earliest response and removes later duplicates (migration 0073)", async () => {
+    // Rebuild the pre-migration shape: no account unique index, three rows for
+    // the same (form, account). ensureSchema runs the mirror cleanup and
+    // recreates the index.
+    await queryRun("DROP INDEX IF EXISTS uq_form_resp_form_account");
+    for (const [id, createdAt, answer] of [
+      ["dup-2", "2026-12-16 19:48:52", "second"],
+      ["dup-1", "2026-12-16 19:48:46", "first"],
+      ["dup-3", "2026-12-16 19:48:57", "third"],
+    ]) {
+      await queryRun(
+        "INSERT INTO form_response (id, form_id, account_id, answers_json, created_at) VALUES (?, ?, ?, ?, ?)",
+        id,
+        formId,
+        parentId,
+        JSON.stringify({ q1: answer }),
+        createdAt
+      );
+    }
+    await ensureSchema();
+    const rows = await queryAll(
+      "SELECT id, respondent_key, answers_json FROM form_response WHERE form_id = ? AND account_id = ? ORDER BY created_at",
+      formId,
+      parentId
+    );
+    expect(rows.map((r) => String(r.id))).toEqual(["dup-1"]);
+    expect(rows[0].respondent_key).toBe(`account:${parentId}`);
+    expect(String(rows[0].answers_json)).toContain("first");
   });
 
   it("enforces the unique index at the store boundary (race-safe duplicate writes)", async () => {
@@ -192,6 +215,18 @@ describe("KID-2587 Bug 1: logged-in parent duplicate submit", () => {
     await expect(
       store.saveFormResponse({ formId: secondForm, accountId: parentId, answersJson: "{}" })
     ).rejects.toBeInstanceOf(store.DuplicateFormResponseError);
+    // A raw insert with a different respondent_key still hits the direct
+    // (form_id, account_id) unique index from migration 0073.
+    await expect(
+      queryRun(
+        "INSERT INTO form_response (id, form_id, account_id, answers_json, respondent_key) VALUES (?, ?, ?, ?, ?)",
+        "raw-dup",
+        secondForm,
+        parentId,
+        "{}",
+        `other:${parentId}`
+      )
+    ).rejects.toThrow(/unique/i);
     expect(await responseCount(secondForm)).toBe(1);
   });
 });
