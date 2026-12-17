@@ -118,7 +118,7 @@ export default async function PortalFormsPage(
             return (
               <div className="list-item" key={r.id}>
                 <div className="small" style={{ flex: 1, minWidth: 0 }}>
-                  <Link href={`/portal/forms?view=${r.form_id}`} style={{ fontWeight: 700, color: "inherit" }}>{r.form_title}</Link>
+                  <a href={`/portal/forms?view=${r.form_id}#responses-panel`} style={{ fontWeight: 700, color: "inherit" }}>{r.form_title}</a>
                   <span className="badge badge-gray" style={{ marginInlineStart: 8 }}>{kindLabel(dict, r.form_kind)}</span>
                   <div>
                     <strong>{r.respondent_name ?? tr(dict, "formsAdmin.anonymous")}</strong>
@@ -160,7 +160,7 @@ export default async function PortalFormsPage(
       ["archived", tr(dict, "formsAdmin.funnelArchived"), counts.archived ?? 0],
     ] as const;
     return (
-      <div>
+      <div id="responses-panel" style={{ scrollMarginTop: 16 }}>
         <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
           <div>
             <h1 className="title" style={{ marginBottom: 0 }}>{tr(dict, "formsAdmin.funnelTitle", { title: active.title })}</h1>
@@ -308,7 +308,7 @@ export default async function PortalFormsPage(
                   <td data-label={tr(dict, "common.title")}><strong>{f.title}</strong>{f.description ? <div className="muted small">{f.description}</div> : null}</td>
                   <td className="small muted" data-label={tr(dict, "formsAdmin.colPayment")}>—</td>
                   <td className="small" data-label={tr(dict, "formsAdmin.colFormType")}>{kindLabel(dict, f.kind)}</td>
-                  <td className="small" data-label={tr(dict, "formsAdmin.colSubmissions")}><Link href={`/portal/forms?view=${f.id}`} className="badge" style={{ textDecoration: "none" }}>{f.response_count}</Link></td>
+                  <td className="small" data-label={tr(dict, "formsAdmin.colSubmissions")}><a href={`/portal/forms?view=${f.id}#responses-panel`} className="badge" style={{ textDecoration: "none" }}>{f.response_count}</a></td>
                   <td className="small" data-label={tr(dict, "formsAdmin.colCreatedBy")}>{f.created_by_name ?? "—"}</td>
                   <td className="small" data-label={tr(dict, "formsAdmin.colPublish")}>
                     <span className={published ? "badge badge-green" : "badge badge-gray"}>{published ? tr(dict, "formsAdmin.stateLive") : tr(dict, "formsAdmin.stateDraft")}</span>
@@ -318,7 +318,7 @@ export default async function PortalFormsPage(
                   </td>
                   <td data-label={tr(dict, "common.actions")}>
                     <div className="row" style={{ gap: 6 }}>
-                      <Link className="btn btn-ghost small" href={`/portal/forms?view=${f.id}`}>{tr(dict, "formsAdmin.viewSubmissionsBtn")}</Link>
+                      <a className="btn btn-ghost small" href={`/portal/forms?view=${f.id}#responses-panel`}>{tr(dict, "formsAdmin.viewSubmissionsBtn")}</a>
                       <form action={generateFormShareLinkAction}>
                         <input type="hidden" name="formId" value={String(f.id)} />
                         <button className="btn btn-ghost small" type="submit">{published ? tr(dict, "formsAdmin.regenerateLinkBtn") : tr(dict, "formsAdmin.publishBtn")}</button>
