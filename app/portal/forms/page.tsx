@@ -2,12 +2,15 @@ import Link from "next/link";
 import { requireSession } from "@/lib/require";
 import { listForms, formResponses, formResponseStatusCounts, formResponsesForInstitute, FORM_RESPONSE_STATUSES, listChildren, listRooms, staffRooms } from "@/lib/store";
 import { firstInstituteId, cap } from "@/lib/helpers";
-import { createFormAction, generateFormShareLinkAction, setFormResponseStatusAction } from "@/lib/actions";
+import { createFormAction } from "@/lib/actions";
 import { recordToolUsage } from "@/lib/tool-usage";
 import { i18nForAccount } from "@/lib/i18n-session";
 import { tr, fmtDateTimeFor, type Dict } from "@/lib/i18n";
 import { queryGet } from "@/lib/db";
 import RecipientsPicker from "@/components/RecipientsPicker";
+import { FormsTable, type FormRowView } from "@/components/FormsTable";
+import { InquiriesList, type InquiryRowView, type InquiryFormPanelView } from "@/components/InquiriesList";
+import { toFormSubmissionView, type FormSubmissionView } from "@/lib/form-submission-view";
 
 export const dynamic = "force-dynamic";
 
@@ -73,6 +76,56 @@ export default async function PortalFormsPage(
 
     const title = formFilter ? forms.find((f: any) => String(f.id) === formFilter)?.title : null;
 
+    // KID-2589: inquiries form-title links expand inline, so each form's
+    // submissions/funnel data is grouped once from the already-loaded rows.
+    const submissionsByForm = new Map<string, any[]>();
+    for (const r of all) {
+      const key = String(r.form_id);
+      const list = submissionsByForm.get(key);
+      if (list) list.push(r);
+      else submissionsByForm.set(key, [r]);
+    }
+    const panelForms: Record<string, InquiryFormPanelView> = {};
+    for (const [formId, list] of submissionsByForm) {
+      const form = forms.find((f: any) => String(f.id) === formId);
+      if (!form) continue;
+      const counts: Record<string, number> = {};
+      for (const r of list) {
+        const s = String(r.status ?? "new");
+        counts[s] = (counts[s] ?? 0) + 1;
+      }
+      panelForms[formId] = {
+        title: String(form.title ?? ""),
+        shareToken: form.share_token ? String(form.share_token) : null,
+        submissions: list.map((r) => toFormSubmissionView(r, locale, timeZone)),
+        counts,
+      };
+    }
+    const inquiryRows: InquiryRowView[] = rows.map((r: any) => {
+      let snippet = "";
+      try {
+        const answers = JSON.parse(String(r.answers_json ?? "{}")) as Record<string, string>;
+        snippet = Object.entries(answers)
+          .slice(0, 2)
+          .map(([k, v]) => `${stripHtml(k)}: ${String(v).slice(0, 60)}`)
+          .join(" · ");
+      } catch {
+        snippet = "";
+      }
+      return {
+        id: String(r.id),
+        formId: String(r.form_id),
+        formTitle: String(r.form_title ?? ""),
+        kindLabel: kindLabel(dict, r.form_kind),
+        respondentName: r.respondent_name == null ? null : String(r.respondent_name),
+        firstName: r.first_name == null ? null : String(r.first_name),
+        lastName: r.last_name == null ? null : String(r.last_name),
+        createdAtLabel: fmtDateTimeFor(locale, r.created_at, timeZone),
+        status: String(r.status ?? "new"),
+        snippet,
+      };
+    });
+
     return (
       <div>
         <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
@@ -106,119 +159,20 @@ export default async function PortalFormsPage(
 
         <div className="card">
           {formFilter && <p className="small muted mt-0 mb-2">{tr(dict, "formsAdmin.filteredByForm", { title: title ?? "—" })}</p>}
-          {rows.length === 0 && <p className="muted small">{tr(dict, "formsAdmin.noInquiriesMatch")}</p>}
-          {rows.map((r: any) => {
-            let snippet = "";
-            try {
-              const answers = JSON.parse(String(r.answers_json ?? "{}")) as Record<string, string>;
-              snippet = Object.entries(answers).slice(0, 2).map(([k, v]) => `${stripHtml(k)}: ${String(v).slice(0, 60)}`).join(" · ");
-            } catch {
-              snippet = "";
-            }
-            return (
-              <div className="list-item" key={r.id}>
-                <div className="small" style={{ flex: 1, minWidth: 0 }}>
-                  <a href={`/portal/forms?view=${r.form_id}#responses-panel`} style={{ fontWeight: 700, color: "inherit" }}>{r.form_title}</a>
-                  <span className="badge badge-gray" style={{ marginInlineStart: 8 }}>{kindLabel(dict, r.form_kind)}</span>
-                  <div>
-                    <strong>{r.respondent_name ?? tr(dict, "formsAdmin.anonymous")}</strong>
-                    {r.first_name ? ` ${tr(dict, "formsAdmin.forChild", { first: r.first_name, last: r.last_name ?? "" })}` : ""}
-                    <span className="muted"> · {fmtDateTimeFor(locale, r.created_at, timeZone)}</span>
-                    <span className="badge" style={{ marginInlineStart: 8 }}>{statusLabelFor(dict, String(r.status ?? "new"))}</span>
-                  </div>
-                  {snippet && <div className="muted mt-1">{snippet}</div>}
-                </div>
-                <form action={setFormResponseStatusAction} className="row" style={{ gap: 6, alignItems: "center" }}>
-                  <input type="hidden" name="responseId" value={String(r.id)} />
-                  <input type="hidden" name="formId" value={String(r.form_id)} />
-                  <select className="select small" name="status" defaultValue={String(r.status ?? "new")} style={{ maxWidth: 140 }}>
-                    {FORM_RESPONSE_STATUSES.map((s) => (
-                      <option key={s} value={s}>{statusLabelFor(dict, s)}</option>
-                    ))}
-                  </select>
-                  <button className="btn btn-ghost small" type="submit">{tr(dict, "formsAdmin.set")}</button>
-                </form>
-              </div>
-            );
-          })}
+          <InquiriesList rows={inquiryRows} forms={panelForms} dict={dict} />
         </div>
       </div>
     );
   }
 
-  // Funnel view: submissions with per-row statuses (New → Viewed → Contacted → Completed → Archived)
+  // KID-2589: deep link ?view=<id> loads that form's submissions so the
+  // client table can start with its inline panel expanded under the row.
   const responses = active ? await formResponses(active.id) : [];
   const counts = active ? await formResponseStatusCounts(active.id) : {};
-  const entered = responses.reduce((n, r) => n + (String(r.status) !== "archived" ? 1 : 0), 0);
-
-  if (viewId && active) {
-    const funnel = [
-      ["new", tr(dict, "formsAdmin.funnelNew"), counts.new ?? 0],
-      ["viewed", tr(dict, "formsAdmin.funnelViewed"), counts.viewed ?? 0],
-      ["contacted", tr(dict, "formsAdmin.funnelContacted"), counts.contacted ?? 0],
-      ["completed", tr(dict, "formsAdmin.funnelCompleted"), counts.completed ?? 0],
-      ["archived", tr(dict, "formsAdmin.funnelArchived"), counts.archived ?? 0],
-    ] as const;
-    return (
-      <div id="responses-panel" style={{ scrollMarginTop: 16 }}>
-        <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
-          <div>
-            <h1 className="title" style={{ marginBottom: 0 }}>{tr(dict, "formsAdmin.funnelTitle", { title: active.title })}</h1>
-            <Link className="small muted" href="/portal/forms">{tr(dict, "formsAdmin.allFormsLink")}</Link>
-          </div>
-          <Link className="btn btn-ghost small" href={`/forms/f/${active.share_token}`} target="_blank">{tr(dict, "formsAdmin.openParentLink")}</Link>
-        </div>
-
-        <div className="card mb-4">
-          <h3 className="subtitle">{tr(dict, "formsAdmin.submissionFunnel")}</h3>
-          <div className="row" style={{ gap: 10, flexWrap: "wrap" }}>
-            {funnel.map(([key, label, n], idx) => (
-              <div key={key} className="row" style={{ alignItems: "center", gap: 6 }}>
-                <div className="card" style={{ minWidth: 130, textAlign: "center", padding: "12px 16px" }}>
-                  <div style={{ fontSize: 24, fontWeight: 800 }}>{n}</div>
-                  <div className="muted small">{label}</div>
-                </div>
-                {idx < funnel.length - 1 && <span className="muted">→</span>}
-              </div>
-            ))}
-          </div>
-          <p className="small muted mt-2">{tr(dict, "formsAdmin.openTotalSubmissions", { open: entered, total: responses.length })}</p>
-        </div>
-
-        <div className="card">
-          <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
-            <h3 className="subtitle">{tr(dict, "formsAdmin.submissionsHeading")}</h3>
-            <span className="muted small">{tr(dict, "formsAdmin.totalCount", { count: responses.length })}</span>
-          </div>
-          {responses.length === 0 && <p className="muted small">{tr(dict, "formsAdmin.noSubmissionsYet")}</p>}
-          {responses.map((r: any) => {
-            const answers = JSON.parse(String(r.answers_json ?? "{}")) as Record<string, string>;
-            const snippet = Object.entries(answers).slice(0, 3).map(([k, v]) => `${stripHtml(k)}: ${String(v).slice(0, 60)}`).join(" · ");
-            return (
-              <div className="list-item" key={r.id}>
-                <div className="small" style={{ flex: 1 }}>
-                  <strong>{r.respondent_name ?? tr(dict, "formsAdmin.anonymous")}</strong>
-                  {r.first_name ? ` ${tr(dict, "formsAdmin.forChild", { first: r.first_name, last: r.last_name ?? "" })}` : ""}
-                  <span className="muted"> · {fmtDateTimeFor(locale, r.created_at, timeZone)}</span>
-                  <div className="muted mt-1">{snippet}</div>
-                </div>
-                <form action={setFormResponseStatusAction} className="row" style={{ gap: 6, alignItems: "center" }}>
-                  <input type="hidden" name="responseId" value={String(r.id)} />
-                  <input type="hidden" name="formId" value={String(active.id)} />
-                  <select className="select small" name="status" defaultValue={String(r.status ?? "new")} style={{ maxWidth: 140 }}>
-                    {FORM_RESPONSE_STATUSES.map((s) => (
-                      <option key={s} value={s}>{statusLabelFor(dict, s)}</option>
-                    ))}
-                  </select>
-                  <button className="btn btn-ghost small" type="submit">{tr(dict, "formsAdmin.set")}</button>
-                </form>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    );
-  }
+  const initialSubmissions: FormSubmissionView[] | undefined = active
+    ? responses.map((r: any) => toFormSubmissionView(r, locale, timeZone))
+    : undefined;
+  const initialCounts: Record<string, number> | undefined = active ? counts : undefined;
 
   // KID-2485: the builder can create surveys too, so it receives the same
   // picker inputs as the dedicated Surveys composer.
@@ -240,6 +194,16 @@ export default async function PortalFormsPage(
     if (q && !`${f.title} ${f.kind}`.toLowerCase().includes(q)) return false;
     return true;
   });
+  const formRows: FormRowView[] = rows.map((f: any) => ({
+    id: String(f.id),
+    title: String(f.title ?? ""),
+    description: String(f.description ?? ""),
+    kindLabel: kindLabel(dict, f.kind),
+    responseCount: Number(f.response_count ?? 0),
+    createdByName: f.created_by_name ? String(f.created_by_name) : null,
+    published: !!f.share_token,
+    shareToken: f.share_token ? String(f.share_token) : null,
+  }));
 
   return (
     <div>
@@ -294,43 +258,13 @@ export default async function PortalFormsPage(
         </form>
       </div>
 
-      <div className="card">
-        <table className="data table-wide">
-          <thead>
-            <tr><th>{tr(dict, "common.title")}</th><th>{tr(dict, "formsAdmin.colPayment")}</th><th>{tr(dict, "formsAdmin.colFormType")}</th><th>{tr(dict, "formsAdmin.colSubmissions")}</th><th>{tr(dict, "formsAdmin.colCreatedBy")}</th><th>{tr(dict, "formsAdmin.colPublish")}</th><th>{tr(dict, "common.status")}</th><th>{tr(dict, "common.actions")}</th></tr>
-          </thead>
-          <tbody>
-            {rows.length === 0 && <tr><td colSpan={8} className="muted small">{tr(dict, "formsAdmin.noFormsMatch")}</td></tr>}
-            {rows.map((f: any) => {
-              const published = !!f.share_token;
-              return (
-                <tr key={f.id}>
-                  <td data-label={tr(dict, "common.title")}><strong>{f.title}</strong>{f.description ? <div className="muted small">{f.description}</div> : null}</td>
-                  <td className="small muted" data-label={tr(dict, "formsAdmin.colPayment")}>—</td>
-                  <td className="small" data-label={tr(dict, "formsAdmin.colFormType")}>{kindLabel(dict, f.kind)}</td>
-                  <td className="small" data-label={tr(dict, "formsAdmin.colSubmissions")}><a href={`/portal/forms?view=${f.id}#responses-panel`} className="badge" style={{ textDecoration: "none" }}>{f.response_count}</a></td>
-                  <td className="small" data-label={tr(dict, "formsAdmin.colCreatedBy")}>{f.created_by_name ?? "—"}</td>
-                  <td className="small" data-label={tr(dict, "formsAdmin.colPublish")}>
-                    <span className={published ? "badge badge-green" : "badge badge-gray"}>{published ? tr(dict, "formsAdmin.stateLive") : tr(dict, "formsAdmin.stateDraft")}</span>
-                  </td>
-                  <td className="small" data-label={tr(dict, "common.status")}>
-                    {f.share_token ? <a className="small muted" href={`/forms/f/${f.share_token}`} target="_blank">/forms/f/{String(f.share_token).slice(0, 10)}…</a> : tr(dict, "formsAdmin.notPublished")}
-                  </td>
-                  <td data-label={tr(dict, "common.actions")}>
-                    <div className="row" style={{ gap: 6 }}>
-                      <a className="btn btn-ghost small" href={`/portal/forms?view=${f.id}#responses-panel`}>{tr(dict, "formsAdmin.viewSubmissionsBtn")}</a>
-                      <form action={generateFormShareLinkAction}>
-                        <input type="hidden" name="formId" value={String(f.id)} />
-                        <button className="btn btn-ghost small" type="submit">{published ? tr(dict, "formsAdmin.regenerateLinkBtn") : tr(dict, "formsAdmin.publishBtn")}</button>
-                      </form>
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      <FormsTable
+        rows={formRows}
+        dict={dict}
+        initialViewId={active ? String(active.id) : undefined}
+        initialSubmissions={active ? initialSubmissions : undefined}
+        initialCounts={active ? initialCounts : undefined}
+      />
     </div>
   );
 }

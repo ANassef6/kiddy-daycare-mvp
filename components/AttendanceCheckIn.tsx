@@ -1,10 +1,23 @@
 "use client";
 
-import { useTransition, useState } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { checkInOutAction } from "@/lib/actions";
 import { en, type Dict } from "@/lib/i18n";
 import { GeolocationNotice } from "@/components/GeolocationNotice";
 import { useGeolocation } from "@/components/useGeolocation";
+import { emitCheckInLive } from "@/lib/checkin-live";
+
+type InlineResult =
+  | {
+      ok: true;
+      childId: string;
+      type: "in" | "out";
+      recordedAt: string;
+      wasUpdate: boolean;
+      override: boolean;
+      overrideBy: string | null;
+    }
+  | { error?: string };
 
 // Per-row check-in/out control for the attendance page. Runs the same server
 // action the parent app uses so the "not open yet" guard surfaces the error
@@ -31,8 +44,12 @@ export function AttendanceCheckIn({
 }) {
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  // KID-2589: local state updates the row control in place after a successful
+  // inline action without refreshing the whole attendance route.
+  const [checked, setChecked] = useState(lastEvent === "in");
+  useEffect(() => setChecked(lastEvent === "in"), [lastEvent]);
   const geo = useGeolocation(requireLocation, dict);
-  const checkedIn = lastEvent === "in";
+  const checkedIn = checked;
   // KID-2548: while the child is on the bus to daycare, arriving by bus writes
   // the check-in (source 'bus'), so a manual Check in must not be offered. The
   // server auto-check-in stays untouched — this only hides the redundant path.
@@ -43,6 +60,7 @@ export function AttendanceCheckIn({
         action={(fd) =>
           start(async () => {
             setError(null);
+            fd.set("inline", "1");
             if (requireLocation) {
               const point = await geo.capture();
               if (!point) return;
@@ -50,8 +68,22 @@ export function AttendanceCheckIn({
               fd.set("lng", String(point.lng));
               if (point.accuracy !== undefined) fd.set("accuracy", String(point.accuracy));
             }
-            const res = await checkInOutAction(fd);
-            if (res?.error) setError(res.error);
+            const res = (await checkInOutAction(fd)) as InlineResult | undefined;
+            if (res && "error" in res && res.error) {
+              setError(res.error);
+              return;
+            }
+            if (res && "ok" in res && res.ok) {
+              setChecked(res.type === "in");
+              emitCheckInLive({
+                childId,
+                type: res.type,
+                recordedAt: res.recordedAt,
+                wasUpdate: res.wasUpdate,
+                override: res.override,
+                overrideBy: res.overrideBy,
+              });
+            }
           })
         }
         className="row"

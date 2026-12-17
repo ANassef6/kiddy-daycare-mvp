@@ -25,6 +25,7 @@ import {
 } from "@/lib/store";
 import { geofenceFromInstitute } from "@/lib/geofence";
 import { CheckInButton } from "@/components/CheckInButton";
+import { CheckInStatusBadge, ChildAttendanceTimes, ChildBusBadge } from "@/components/CheckInLiveParts";
 import ClosingDayBanner from "@/components/ClosingDayBanner";
 import Avatar from "@/components/Avatar";
 import NewsfeedLikers from "@/components/NewsfeedLikers";
@@ -132,11 +133,11 @@ export default async function ChildDetailPage(
                 </div>
               </div>
             </div>
-            {checkedIn ? (
-              <span className="badge badge-green">{t("attendees.checkedIn")}</span>
-            ) : (
-              <span className="badge">{t("attendees.notCheckedInYet")}</span>
-            )}
+            <CheckInStatusBadge
+              childId={String(child.id)}
+              checkedIn={checkedIn}
+              labels={{ checkedIn: t("attendees.checkedIn"), notCheckedIn: t("attendees.notCheckedInYet") }}
+            />
           </div>
 
           {/* Today's pickup time: set / update / cancel runs through the same
@@ -145,13 +146,15 @@ export default async function ChildDetailPage(
             <CheckInButton childId={child.id as string} checkedIn={checkedIn} dict={dict} requireLocation={requireChildLocation} />
           </div>
 
-          {status.lastEvent && (
-            <p className="muted small mt-2">
-              {status.checkedIn && t("attendees.checkedInAt", { time: time(status.checkedIn.recorded_at, locale, timeZone) })}
-              {status.checkedIn && status.checkedOut && " · "}
-              {status.checkedOut && t(status.checkedOut.source === "auto_end_of_day" ? "attendees.autoCheckedOutAt" : "attendees.checkedOutAt", { time: time(status.checkedOut.recorded_at, locale, timeZone) })}
-            </p>
-          )}
+          <ChildAttendanceTimes
+            childId={String(child.id)}
+            initialCheckedInAt={status.checkedIn ? String(status.checkedIn.recorded_at) : null}
+            initialCheckedOutAt={status.checkedOut ? String(status.checkedOut.recorded_at) : null}
+            initialAutoOut={status.checkedOut?.source === "auto_end_of_day"}
+            dict={dict}
+            locale={locale}
+            timeZone={timeZone}
+          />
         </div>
       </div>
     );
@@ -321,17 +324,20 @@ export default async function ChildDetailPage(
               </div>
             </div>
           </div>
-          {checkedIn ? (
-            <span className="badge badge-green">{t("attendees.checkedIn")}</span>
-          ) : (
-            <span className="badge">{t("attendees.notCheckedInYet")}</span>
-          )}
+          <CheckInStatusBadge
+            childId={String(child.id)}
+            checkedIn={checkedIn}
+            labels={{ checkedIn: t("attendees.checkedIn"), notCheckedIn: t("attendees.notCheckedInYet") }}
+          />
           {/* KID-494/KID-2448: the parent-facing bus badge with the two
               morning and two afternoon wordings, so "on bus" is never
               ambiguous about which way the child is travelling. */}
-          {showBus && (
-            <span className={`badge ${onBus ? "badge-green" : "badge-gray"}`}>
-              {busPhase === "morning_on"
+          <ChildBusBadge
+            childId={String(child.id)}
+            visible={showBus}
+            onBus={onBus}
+            label={
+              busPhase === "morning_on"
                 ? t("attendees.busOnMorning")
                 : busPhase === "morning_off"
                   ? t("attendees.busOffMorning")
@@ -341,9 +347,9 @@ export default async function ChildDetailPage(
                       ? t("attendees.busOffAfternoon")
                       : onBus
                         ? t("attendees.busOn")
-                        : t("attendees.busOff")}
-            </span>
-          )}
+                        : t("attendees.busOff")
+            }
+          />
         </div>
 
         {/* KID-1329: the parent check-in/out control follows the center's
@@ -355,13 +361,15 @@ export default async function ChildDetailPage(
           </div>
         )}
 
-        {status.lastEvent && (
-          <p className="muted small mt-2">
-            {status.checkedIn && t("attendees.checkedInAt", { time: time(status.checkedIn.recorded_at, locale, timeZone) })}
-            {status.checkedIn && status.checkedOut && " · "}
-            {status.checkedOut && t(status.checkedOut.source === "auto_end_of_day" ? "attendees.autoCheckedOutAt" : "attendees.checkedOutAt", { time: time(status.checkedOut.recorded_at, locale, timeZone) })}
-          </p>
-        )}
+        <ChildAttendanceTimes
+          childId={String(child.id)}
+          initialCheckedInAt={status.checkedIn ? String(status.checkedIn.recorded_at) : null}
+          initialCheckedOutAt={status.checkedOut ? String(status.checkedOut.recorded_at) : null}
+          initialAutoOut={status.checkedOut?.source === "auto_end_of_day"}
+          dict={dict}
+          locale={locale}
+          timeZone={timeZone}
+        />
       </div>
 
       {/* KID-2570: "Manage child data" — parents edit their child's profile and

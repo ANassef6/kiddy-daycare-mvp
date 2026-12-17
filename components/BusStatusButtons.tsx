@@ -1,8 +1,9 @@
 "use client";
 
-import { useTransition, useState } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { busStatusAction } from "@/lib/actions";
+import { subscribeCheckInLive } from "@/lib/checkin-live";
 
 // KID-494, extended by KID-2448: staff bus cycle control for the attendance
 // roster. A daycare day has one morning pair (on -> off) and one afternoon
@@ -34,6 +35,16 @@ export function BusStatusButtons({
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
+  // KID-2589: a manual in-place check-in/out also moves the dim/disable state.
+  const [liveLastEvent, setLiveLastEvent] = useState<string | null>(lastEvent ?? null);
+  useEffect(() => setLiveLastEvent(lastEvent ?? null), [lastEvent]);
+  useEffect(
+    () =>
+      subscribeCheckInLive((event) => {
+        if (event.childId === childId) setLiveLastEvent(event.type);
+      }),
+    [childId]
+  );
   const count = busEvent?.dayCount ?? 0;
   const next = count >= 4 ? null : count % 2 === 0 ? "on" : "off";
   const onLabel = count >= 2 ? labels.onAfternoon : labels.onMorning;
@@ -42,7 +53,7 @@ export function BusStatusButtons({
   // is moot; once checked out, the afternoon ride home is moot. Dim and
   // disable that on-bus button (UI affordance only — the server already
   // rejects the resulting invalid transition). Off-bus buttons are untouched.
-  const onDimmed = count < 2 ? lastEvent === "in" : lastEvent === "out";
+  const onDimmed = count < 2 ? liveLastEvent === "in" : liveLastEvent === "out";
   function submit(fd: FormData) {
     start(async () => {
       setError(null);

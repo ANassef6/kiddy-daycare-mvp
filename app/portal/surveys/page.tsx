@@ -1,6 +1,6 @@
 import { requireSession } from "@/lib/require";
 import { listForms, formResponses, listChildren, listRooms, staffRooms } from "@/lib/store";
-import { firstInstituteId, safeJson } from "@/lib/helpers";
+import { firstInstituteId } from "@/lib/helpers";
 import { createFormAction } from "@/lib/actions";
 import { recordToolUsage } from "@/lib/tool-usage";
 import { i18nForAccount } from "@/lib/i18n-session";
@@ -8,12 +8,14 @@ import { tr } from "@/lib/i18n";
 import { queryGet } from "@/lib/db";
 import RecipientsPicker from "@/components/RecipientsPicker";
 import { describeSurveyAudience } from "@/lib/survey-audience";
+import { SurveysList, type SurveyCardView } from "@/components/SurveysList";
+import { toFormSubmissionView } from "@/lib/form-submission-view";
 
 export const dynamic = "force-dynamic";
 
 export default async function PortalSurveysPage({ searchParams }: { searchParams: Promise<{ view?: string; error?: string }> }) {
   const session = await requireSession();
-  const { dict } = await i18nForAccount(session.accountId);
+  const { dict, locale, timeZone } = await i18nForAccount(session.accountId);
   const params = await searchParams;
   const instituteId = await firstInstituteId();
   if (!instituteId) return <p className="muted">{tr(dict, "formsAdmin.noInstitute")}</p>;
@@ -41,6 +43,18 @@ export default async function PortalSurveysPage({ searchParams }: { searchParams
   const viewId = params.view ? String(params.view) : undefined;
   const active = viewId ? surveys.find((f: any) => String(f.id) === viewId) : undefined;
   const responses = active ? await formResponses(active.id) : [];
+  const cards: SurveyCardView[] = surveys.map((f: any) => ({
+    id: String(f.id),
+    title: String(f.title ?? ""),
+    description: String(f.description ?? ""),
+    audienceText: describeSurveyAudience(f, dict, roomNames, childNames),
+    createdByName: f.created_by_name ? String(f.created_by_name) : null,
+    responseCount: Number(f.response_count ?? 0),
+    shareToken: f.share_token ? String(f.share_token) : null,
+  }));
+  const initialResponses = active
+    ? responses.map((r: any) => toFormSubmissionView(r, locale, timeZone))
+    : undefined;
 
   return (
     <div>
@@ -104,58 +118,18 @@ export default async function PortalSurveysPage({ searchParams }: { searchParams
         </form>
       </div>
 
-      {viewId && active && (
-        <div className="card mb-3 row" style={{ alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-          <span className="small" style={{ fontWeight: 600 }}>{tr(dict, "surveysAdmin.viewingResponses", { title: active.title })}</span>
-          <a className="btn btn-ghost small" href="/portal/surveys">{tr(dict, "formsAdmin.clear")}</a>
-        </div>
-      )}
-
       <h3 className="subtitle">{tr(dict, "surveysAdmin.createdHeading")}</h3>
       {surveys.length === 0 && (
         <div className="card">
           <p className="muted small">{tr(dict, "surveysAdmin.noSurveysYet")}</p>
         </div>
       )}
-
-      {surveys.map((f: any) => (
-        <div className="card mb-4" key={f.id}>
-          <div className="row" style={{ alignItems: "center", justifyContent: "space-between" }}>
-            <div style={{ fontWeight: 700, fontSize: 17 }}>{f.title}</div>
-            <span className="badge">{tr(dict, "surveysAdmin.responseCount", { count: f.response_count ?? 0 })}</span>
-          </div>
-          {f.description && <p className="small muted mt-1">{f.description}</p>}
-          <div className="small muted mt-1">
-            {tr(dict, "surveysAdmin.audienceLabel")}: {describeSurveyAudience(f, dict, roomNames, childNames)}
-          </div>
-          {f.created_by_name && <div className="small muted mt-1">{tr(dict, "surveysAdmin.askedBy", { name: f.created_by_name })}</div>}
-          <div className="mt-3 row" style={{ gap: 6 }}>
-            <a className="btn btn-ghost small" href={`/portal/surveys?view=${f.id}#responses-panel`}>{tr(dict, "surveysAdmin.viewResponsesBtn")}</a>
-            {f.share_token && (
-              <span className="small muted">{tr(dict, "surveysAdmin.parentLinkLabel")} <a href={`/forms/f/${f.share_token}`}>{`/forms/f/${f.share_token}`}</a></span>
-            )}
-          </div>
-        </div>
-      ))}
-
-      {viewId && active && (
-        <div className="card mt-4" id="responses-panel" style={{ scrollMarginTop: 16 }}>
-          <h3 className="subtitle">{tr(dict, "surveysAdmin.responsesToTitle", { title: active.title })}</h3>
-          {responses.length === 0 && <p className="muted small">{tr(dict, "surveysAdmin.noResponsesYet")}</p>}
-          {responses.map((r: any) => {
-            const answers = safeJson<Record<string, string>>(r.answers_json, {});
-            return (
-              <div className="list-item" key={r.id}>
-                <div className="small">
-                  <strong>{r.respondent_name ?? tr(dict, "surveysAdmin.anonymous")}</strong>
-                  {r.first_name ? ` ${tr(dict, "surveysAdmin.forChild", { first: r.first_name, last: r.last_name ?? "" })}` : ""}
-                  <div className="muted">{Object.entries(answers).map(([k, v]) => `${k}: ${v}`).join(" · ")}</div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
+      <SurveysList
+        surveys={cards}
+        dict={dict}
+        initialViewId={active ? String(active.id) : undefined}
+        initialResponses={active ? initialResponses : undefined}
+      />
     </div>
   );
 }

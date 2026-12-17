@@ -7,6 +7,7 @@ import { demoBusTrackingAllowed } from "@/lib/plan-limits";
 import { isAdminRole } from "@/lib/role";
 import { AttendanceCheckIn } from "@/components/AttendanceCheckIn";
 import { BusStatusButtons } from "@/components/BusStatusButtons";
+import { RosterStatusCell, RosterBusCell, RosterCheckedInCell, RosterCheckedOutCell } from "@/components/CheckInLiveParts";
 import { recordToolUsage } from "@/lib/tool-usage";
 import { i18nForAccount } from "@/lib/i18n-session";
 import { fmtDateFor, fmtTimeFor, tr } from "@/lib/i18n";
@@ -178,42 +179,46 @@ export default async function PortalAttendancePage(
                 <td data-label={tr(dict, "common.child")}><strong>{r.first_name} {r.last_name}</strong></td>
                 <td data-label={tr(dict, "common.room")}>{r.room_name ?? "—"}</td>
                 <td data-label={tr(dict, "common.status")}>
-                  {r.last_event === "in" ? <span className="badge badge-green">{tr(dict, "attendees.checkedIn")}</span>
-                  : r.last_event === "out" ? <span className="badge badge-gray">{tr(dict, "attendees.checkedOut")}</span>
-                  : <span className="badge">{tr(dict, "attendance.absent")}</span>}
-                  {Number(r.last_event_override) === 1 && (
-                    <span className="badge badge-gray" style={{ marginLeft: 6 }}>
-                      {r.last_event_by
-                        ? tr(dict, "geofence.overridden", { name: String(r.last_event_by) })
-                        : tr(dict, "geofence.overrideBadge")}
-                    </span>
-                  )}
+                  <RosterStatusCell
+                    childId={String(r.id)}
+                    lastEvent={r.last_event ? String(r.last_event) : null}
+                    overrideBy={
+                      Number(r.last_event_override) === 1
+                        ? r.last_event_by
+                          ? String(r.last_event_by)
+                          : ""
+                        : null
+                    }
+                    dict={dict}
+                  />
                 </td>
                 <td data-label={tr(dict, "attendance.colBus")}>
-                  {busLabel ? (
-                    <span className={`badge ${phase === "morning_on" || phase === "afternoon_on" ? "badge-green" : "badge-gray"}`}>
-                      {busLabel}
-                    </span>
-                  ) : (
-                    <span className="badge">—</span>
-                  )}
+                  <RosterBusCell
+                    childId={String(r.id)}
+                    label={busLabel}
+                    active={phase === "morning_on" || phase === "afternoon_on"}
+                  />
                 </td>
                 <td className="small" data-label={tr(dict, "attendees.checkedIn")}>
-                  {fmtTimeFor(locale, r.checked_in_at, timeZone)}
-                  {r.checked_in_source === "bus" && (
-                    <> <span className="badge badge-gray">{tr(dict, "attendance.busSource")}</span></>
-                  )}
+                  <RosterCheckedInCell
+                    childId={String(r.id)}
+                    at={r.checked_in_at == null ? null : String(r.checked_in_at)}
+                    sourceBus={r.checked_in_source === "bus"}
+                    locale={locale}
+                    timeZone={timeZone}
+                    dict={dict}
+                  />
                 </td>
                 <td className="small" data-label={tr(dict, "attendees.checkedOut")}>
-                  {fmtTimeFor(locale, r.checked_out_at, timeZone)}
-                  {r.checked_out_source === "bus" && (
-                    <> <span className="badge badge-gray">{tr(dict, "attendance.busSource")}</span></>
-                  )}
-                  {r.checked_out_source === AUTO_CHECKOUT_SOURCE && r.checked_out_at && (
-                    <span className="badge badge-gray" style={{ marginLeft: 6 }}>
-                      {tr(dict, "attendance.autoCheckoutBadge")}
-                    </span>
-                  )}
+                  <RosterCheckedOutCell
+                    childId={String(r.id)}
+                    at={r.checked_out_at == null ? null : String(r.checked_out_at)}
+                    sourceBus={r.checked_out_source === "bus"}
+                    autoOut={r.checked_out_source === AUTO_CHECKOUT_SOURCE && r.checked_out_at != null}
+                    locale={locale}
+                    timeZone={timeZone}
+                    dict={dict}
+                  />
                 </td>
                 <td data-label={tr(dict, "common.actions")}>
                   <div className="row" style={{ gap: 8 }}>
