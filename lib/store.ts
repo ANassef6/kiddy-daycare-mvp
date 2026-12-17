@@ -1,4 +1,4 @@
-import { isPostgresMode, queryAll, queryGet, queryRun, uid, withTransaction, type Row } from "./db";
+import { isPostgresMode, isUniqueViolation, queryAll, queryGet, queryRun, uid, withTransaction, type Row } from "./db";
 import {
   CONSENT_BATCHES_SQL,
   CONSENT_BATCH_CREATORS_SQL,
@@ -4618,21 +4618,62 @@ export async function getForm(formId: string): Promise<Row | undefined> {
   return queryGet("SELECT * FROM form_template WHERE id = ?", formId);
 }
 
+// KID-2587: raised when the per-respondent unique index rejects a second
+// submission (concurrent submits racing past the pre-check in the action).
+export class DuplicateFormResponseError extends Error {
+  constructor() {
+    super("Form response already exists for this respondent");
+    this.name = "DuplicateFormResponseError";
+  }
+}
+
+// KID-2587: finds an existing response for a logged-in account and/or a
+// public respondent key. The account branch also catches legacy duplicate
+// rows written before respondent_key existed (their key is NULL).
+export async function findFormResponseForRespondent(
+  formId: string,
+  opts: { accountId?: string | null; respondentKey?: string | null }
+): Promise<Row | undefined> {
+  const clauses: string[] = [];
+  const args: unknown[] = [formId];
+  if (opts.accountId) {
+    clauses.push("account_id = ?");
+    args.push(opts.accountId);
+  }
+  if (opts.respondentKey) {
+    clauses.push("respondent_key = ?");
+    args.push(opts.respondentKey);
+  }
+  if (clauses.length === 0) return undefined;
+  return queryGet(
+    `SELECT * FROM form_response WHERE form_id = ? AND (${clauses.join(" OR ")}) LIMIT 1`,
+    ...args
+  );
+}
+
 export async function saveFormResponse(data: {
   formId: string;
   accountId?: string;
   childId?: string;
   answersJson: string;
+  respondentKey?: string;
 }): Promise<Row> {
   const id = uid();
-  await queryRun(
-    `INSERT INTO form_response (id, form_id, account_id, child_id, answers_json) VALUES (?, ?, ?, ?, ?)`,
-    id,
-    data.formId,
-    data.accountId ?? null,
-    data.childId ?? null,
-    data.answersJson
-  );
+  const respondentKey = data.respondentKey ?? (data.accountId ? `account:${data.accountId}` : null);
+  try {
+    await queryRun(
+      `INSERT INTO form_response (id, form_id, account_id, child_id, answers_json, respondent_key) VALUES (?, ?, ?, ?, ?, ?)`,
+      id,
+      data.formId,
+      data.accountId ?? null,
+      data.childId ?? null,
+      data.answersJson,
+      respondentKey
+    );
+  } catch (err) {
+    if (isUniqueViolation(err)) throw new DuplicateFormResponseError();
+    throw err;
+  }
   return (await queryGet("SELECT * FROM form_response WHERE id = ?", id))!;
 }
 

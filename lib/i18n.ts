@@ -528,6 +528,9 @@ export const en = {
     kindSurvey: "Survey",
     kindList: "List / sign-up",
     errorTitleRequired: "Enter a title before saving. Nothing was created.",
+    // KID-2587: one response per parent — already-responded state.
+    alreadyResponded: "You have already responded to this survey.",
+    alreadyRespondedBadge: "Already responded",
   },
   // KID-368 (DEF-004): /child/consents strings. Consent status badges carry
   // the exact DB enum (pending | approved | denied) — the page bakes each
@@ -2869,6 +2872,9 @@ export const en = {
     invalidLink: "This form link is invalid or expired.",
     thanksTitle: "Thank you",
     thanksBody: "Your response to “{title}” was recorded.",
+    // KID-2587: one response per parent on the public share link.
+    alreadyTitle: "Already responded",
+    alreadyBody: "You have already responded to this survey.",
   },
   // KID-2400: /reset-password — a client flow, so the server wrapper resolves
   // the cookie locale and hands the strings down.
@@ -3363,6 +3369,9 @@ export const ar = {
     kindSurvey: "استبيان",
     kindList: "قائمة / تسجيل",
     errorTitleRequired: "أدخل عنوانًا قبل الحفظ. لم يتم إنشاء أي شيء.",
+    // KID-2587: الرد مرة واحدة لكل ولي أمر — حالة «تم الرد بالفعل».
+    alreadyResponded: "لقد قمت بالرد على هذا الاستبيان بالفعل.",
+    alreadyRespondedBadge: "تم الرد بالفعل",
   },
   consents: {
     title: "الموافقات والأذونات",
@@ -5617,6 +5626,9 @@ export const ar = {
     invalidLink: "رابط النموذج هذا غير صالح أو انتهت صلاحيته.",
     thanksTitle: "شكرًا لك",
     thanksBody: "تم تسجيل ردك على «{title}».",
+    // KID-2587: الرد مرة واحدة لكل ولي أمر عبر رابط المشاركة.
+    alreadyTitle: "تم الرد بالفعل",
+    alreadyBody: "لقد قمت بالرد على هذا الاستبيان بالفعل.",
   },
   resetPassword: {
     title: "تعيين كلمة مرور جديدة",

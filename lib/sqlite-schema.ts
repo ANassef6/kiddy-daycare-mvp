@@ -494,6 +494,9 @@ export function sqliteSchema(db: any): void {
     child_id TEXT REFERENCES child(id) ON DELETE CASCADE,
     answers_json TEXT NOT NULL DEFAULT '{}',
     status TEXT NOT NULL DEFAULT 'new',
+    -- KID-2587: per-respondent dedupe key ('account:<id>' / 'anon:<uuid>').
+    -- Legacy duplicate rows keep NULL and are kept (mirror of migration 0072).
+    respondent_key TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
@@ -1488,6 +1491,10 @@ export function sqliteSchema(db: any): void {
     if (!frCols.some((c) => c.name === "status")) {
       db.exec("ALTER TABLE form_response ADD COLUMN status TEXT NOT NULL DEFAULT 'new'");
     }
+    // KID-2587: respondent dedupe key (mirror of 0072). Legacy rows stay NULL.
+    if (frCols.length > 0 && !frCols.some((c) => c.name === "respondent_key")) {
+      db.exec("ALTER TABLE form_response ADD COLUMN respondent_key TEXT");
+    }
   } catch {}
   try {
     const inviteCols = db.prepare("PRAGMA table_info(invite)").all() as { name: string }[];
@@ -1807,6 +1814,43 @@ export function sqliteSchema(db: any): void {
     "form_response",
     ["form_id", "status"],
     "CREATE INDEX IF NOT EXISTS idx_form_resp_status ON form_response (form_id, status)"
+  );
+  // KID-2587 follow-up (migration 0073): collapse duplicate account responses
+  // keeping the earliest created_at (id tie-break), then enforce one response
+  // per (form, account). The cleanup runs only until the unique index exists
+  // so legacy local databases converge without deleting rows on every boot.
+  try {
+    const hasAccountUnique = db
+      .prepare("SELECT 1 AS x FROM sqlite_master WHERE type = 'index' AND name = 'uq_form_resp_form_account'")
+      .get();
+    if (!hasAccountUnique) {
+      db.exec(`DELETE FROM form_response
+        WHERE account_id IS NOT NULL AND EXISTS (
+          SELECT 1 FROM form_response keep
+          WHERE keep.form_id = form_response.form_id
+            AND keep.account_id = form_response.account_id
+            AND (
+              keep.created_at < form_response.created_at
+              OR (keep.created_at = form_response.created_at AND keep.id < form_response.id)
+            )
+        )`);
+      db.exec(
+        "UPDATE form_response SET respondent_key = 'account:' || account_id WHERE account_id IS NOT NULL AND respondent_key IS NULL"
+      );
+    }
+  } catch {}
+  // KID-2587: one keyed response per form; legacy NULL-keyed duplicates stay.
+  createIndexIfColumns(
+    db,
+    "form_response",
+    ["form_id", "respondent_key"],
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_form_resp_respondent_unique ON form_response (form_id, respondent_key) WHERE respondent_key IS NOT NULL"
+  );
+  createIndexIfColumns(
+    db,
+    "form_response",
+    ["form_id", "account_id"],
+    "CREATE UNIQUE INDEX IF NOT EXISTS uq_form_resp_form_account ON form_response (form_id, account_id) WHERE account_id IS NOT NULL"
   );
   createIndexIfColumns(
     db,

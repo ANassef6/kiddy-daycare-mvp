@@ -23,7 +23,7 @@ function formKindLabel(kind: string, t: (key: string) => string): string {
   }
 }
 
-export default async function ParentFormsPage({ searchParams }: { searchParams: Promise<{ sent?: string; open?: string }> }) {
+export default async function ParentFormsPage({ searchParams }: { searchParams: Promise<{ sent?: string; open?: string; already?: string }> }) {
   const session = await requireFamilyPage("/child/forms");
   const { dict } = await i18nForAccount(session.accountId);
   const t = (key: string, vars?: Record<string, string | number>) => tr(dict, key, vars);
@@ -43,6 +43,10 @@ export default async function ParentFormsPage({ searchParams }: { searchParams: 
   }
   const search = await searchParams;
   const openId = search.open || search.sent;
+  // KID-2587: one response per parent per form — already-answered forms show
+  // the already-responded state instead of the fill-in button/second form.
+  const respondedFormIds = new Set(mine.map((r: any) => String(r.form_id)));
+  const alreadyId = search.already ? String(search.already) : "";
 
   return (
     <div>
@@ -50,10 +54,18 @@ export default async function ParentFormsPage({ searchParams }: { searchParams: 
       <div className="subtitle">{t("forms.subtitle")}</div>
 
       {search.sent && <p className="badge badge-green mb-4" style={{ display: "inline-block" }}>{t("forms.sent")}</p>}
+      {alreadyId && (
+        <div role="alert" className="card mb-4" style={{ borderLeft: "4px solid #b45309" }}>
+          <p className="small" style={{ margin: 0 }}>{t("forms.alreadyResponded")}</p>
+        </div>
+      )}
 
       {forms.length === 0 && <p className="muted">{t("forms.empty")}</p>}
       {forms.map((f: any) => {
         const fields = safeJson<Field[]>(f.fields_json, []);
+        const formKey = String(f.id);
+        const responded = respondedFormIds.has(formKey);
+        const isOpen = openId !== undefined && String(openId) === formKey;
         return (
           <div className="card mb-4" key={f.id} id={`form-${f.id}`}>
             <div className="status-card">
@@ -61,11 +73,16 @@ export default async function ParentFormsPage({ searchParams }: { searchParams: 
                 <div style={{ fontWeight: 700, fontSize: 17 }}>{f.title}</div>
                 <div className="muted small" dir="auto">{formKindLabel(String(f.kind ?? "form"), t)} · {t("forms.responsesSoFar", { count: f.response_count })}{f.description ? ` — ${f.description}` : ""}</div>
               </div>
-              {fields.length > 0 && openId !== f.id && (
+              {responded ? (
+                <span className="badge badge-green">{t("forms.alreadyRespondedBadge")}</span>
+              ) : fields.length > 0 && !isOpen ? (
                 <a className="btn btn-primary" href={`/child/forms?open=${f.id}`}>{t("forms.fillIn")}</a>
-              )}
+              ) : null}
             </div>
-            {fields.length > 0 && openId === f.id && (
+            {responded && (
+              <p className="small muted mt-2" style={{ margin: 0 }}>{t("forms.alreadyResponded")}</p>
+            )}
+            {fields.length > 0 && isOpen && !responded && (
               <form action={submitFormAction} className="mt-3">
                 <input type="hidden" name="formId" value={f.id} />
                 {fields.map((field, i) => (

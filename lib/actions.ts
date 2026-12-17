@@ -18,8 +18,15 @@ import {
   emailConfirmedFor,
   staffIdForAccount,
   homeForRole,
+  readSessionFromCookieValue,
 } from "@/lib/auth";
 import { sessionCookieOptions } from "@/lib/auth";
+import {
+  FORM_RESPONDENT_COOKIE,
+  formRespondentAccountKey,
+  formRespondentAnonKey,
+  readFormRespondentId,
+} from "@/lib/form-responses";
 import { queryGet, queryRun, queryAll, ensureSchema, isForeignKeyViolation } from "@/lib/db";
 import { normalizeCurrency } from "@/lib/currency";
 import { isValidTimeZone, zonedDateKey } from "@/lib/timezone";
@@ -95,6 +102,8 @@ import {
   addEventMedia,
   createForm,
   saveFormResponse,
+  findFormResponseForRespondent,
+  DuplicateFormResponseError,
   createTag,
   setChildTags,
   addDriveFile,
@@ -4124,18 +4133,36 @@ export async function submitFormAction(formData: FormData) {
   await assertFamilyAction(me, "submitForm");
   const formId = String(formData.get("formId") ?? "");
   await ensureSchema();
+  // KID-2587: one response per parent per form. Checked before building or
+  // saving anything so a replayed POST gets the already-responded state; the
+  // database unique index catches concurrent submits that race this check.
+  const respondentKey = formRespondentAccountKey(me.accountId);
+  const existing = await findFormResponseForRespondent(formId, {
+    accountId: me.accountId,
+    respondentKey,
+  });
+  if (existing) redirect(`/child/forms?already=${encodeURIComponent(formId)}`);
   const answers: Record<string, string> = {};
   for (let i = 0; i < 20; i++) {
     if (formData.get(`field_${i}_label`) === null) continue;
     const key = String(formData.get(`field_${i}_key`) ?? `field_${i}`);
     answers[key] = String(formData.get(`field_${i}`) ?? "").trim();
   }
-  const response = await saveFormResponse({
-    formId,
-    accountId: me.accountId,
-    childId: String(formData.get("childId") ?? "") || undefined,
-    answersJson: JSON.stringify(answers),
-  });
+  let response;
+  try {
+    response = await saveFormResponse({
+      formId,
+      accountId: me.accountId,
+      childId: String(formData.get("childId") ?? "") || undefined,
+      answersJson: JSON.stringify(answers),
+      respondentKey,
+    });
+  } catch (err) {
+    if (err instanceof DuplicateFormResponseError) {
+      redirect(`/child/forms?already=${encodeURIComponent(formId)}`);
+    }
+    throw err;
+  }
   // KID-477: parents filling a form/survey is a record mutation — attributed
   // per parent (answer keys are in the record, never on the trail).
   const formMeta = await queryGet(
@@ -6396,15 +6423,56 @@ export async function generateFormShareLinkAction(formData: FormData) {
 // Public (no-login) parent submission via share token
 export async function submitPublicFormAction(formData: FormData) {
   await ensureSchema();
-  const { saveFormResponse, getFormByShareToken } = await import("@/lib/store");
+  const {
+    saveFormResponse,
+    getFormByShareToken,
+    findFormResponseForRespondent,
+    DuplicateFormResponseError,
+  } = await import("@/lib/store");
   const token = String(formData.get("token") ?? "");
   const form = token ? await getFormByShareToken(token) : undefined;
   if (!form) redirect("/");
+  const formId = String(form.id);
+  // KID-2587: always bind a public submission to an HttpOnly respondent-id
+  // cookie for this browser, and also record the signed-in account when
+  // present. Repeated submits from the same browser are blocked by the cookie
+  // key even after logout; the same account in another browser is blocked by
+  // the account id check.
+  const cookieStore = await cookies();
+  const session = readSessionFromCookieValue(cookieStore.get(SESSION_COOKIE)?.value);
+  const accountId = session?.accountId;
+  let respondentId = readFormRespondentId(cookieStore.get(FORM_RESPONDENT_COOKIE)?.value);
+  if (!respondentId) {
+    respondentId = crypto.randomUUID();
+    cookieStore.set(
+      FORM_RESPONDENT_COOKIE,
+      respondentId,
+      sessionCookieOptions(365 * 24 * 60 * 60)
+    );
+  }
+  const respondentKey = formRespondentAnonKey(respondentId);
+  const existing = await findFormResponseForRespondent(formId, {
+    accountId,
+    respondentKey,
+  });
+  if (existing) redirect(`/forms/f/${token}?already=1`);
   const answers: Record<string, string> = {};
   for (let i = 0; i < 20; i++) {
     answers[`field_${i}`] = String(formData.get(`field_${i}`) ?? "").trim();
   }
-  await saveFormResponse({ formId: String(form.id), answersJson: JSON.stringify(answers) });
+  try {
+    await saveFormResponse({
+      formId,
+      accountId,
+      respondentKey,
+      answersJson: JSON.stringify(answers),
+    });
+  } catch (err) {
+    if (err instanceof DuplicateFormResponseError) {
+      redirect(`/forms/f/${token}?already=1`);
+    }
+    throw err;
+  }
   redirect(`/forms/f/${token}?sent=1`);
 }
 
