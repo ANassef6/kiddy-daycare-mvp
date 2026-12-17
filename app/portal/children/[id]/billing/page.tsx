@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { requireSession } from "@/lib/require";
 import { getChild,listChildBilling, isChildInScope, getInstitute } from "@/lib/store";
 import { addChildBillingAction, updateBillingStatusAction } from "@/lib/actions";
+import InlineSelectForm from "@/components/InlineSelectForm";
 import { DEFAULT_CURRENCY, SUPPORTED_CURRENCIES, normalizeCurrency } from "@/lib/currency";
 import { i18nForAccount } from "@/lib/i18n-session";
 import { tr, fmtDateFor } from "@/lib/i18n";
@@ -176,14 +177,19 @@ export default async function ChildBillingPage(
                 <td className="small" data-label={tr(dict, "childBilling.colPeriod")}>{b.period ?? "—"}</td>
                 <td className="small" data-label={tr(dict, "accountBilling.colDue")}>{b.due_date ?? "—"}</td>
                 <td data-label={tr(dict, "common.status")}>
-                  <form action={updateBillingStatusAction} className="row" style={{ gap: 6, alignItems: "center" }}>
-                    <input type="hidden" name="billingId" value={b.id} />
-                    <input type="hidden" name="childId" value={child.id} />
-                    <select className="select" name="status" defaultValue={b.status} style={{ maxWidth: 120, padding: "4px 8px", fontSize: 13 }}>
-                      {STATUSES.map((s) => <option key={s} value={s}>{billingStatusLabel(s, dict)}</option>)}
-                    </select>
-                    <button className="btn btn-ghost" type="submit" style={{ fontSize: 12, padding: "4px 10px" }}>{tr(dict, "childBilling.updateBtn")}</button>
-                  </form>
+                  <InlineSelectForm
+                    action={updateBillingStatusAction}
+                    hiddenFields={{ billingId: String(b.id), childId: String(child.id) }}
+                    options={STATUSES.map((s) => ({ value: s, label: billingStatusLabel(s, dict) }))}
+                    defaultValue={String(b.status ?? "pending")}
+                    submitLabel={tr(dict, "childBilling.updateBtn")}
+                    dict={dict}
+                    className="row"
+                    style={{ gap: 6, alignItems: "center" }}
+                    selectStyle={{ maxWidth: 120, padding: "4px 8px", fontSize: 13 }}
+                    buttonClassName="btn btn-ghost"
+                    buttonStyle={{ fontSize: 12, padding: "4px 10px" }}
+                  />
                 </td>
                 <td className="small" data-label={tr(dict, "childBilling.colPay")}>
                   {b.payment_link ? (

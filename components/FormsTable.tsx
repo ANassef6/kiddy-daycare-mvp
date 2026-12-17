@@ -58,6 +58,11 @@ export function FormsTable({
   const [loadingId, setLoadingId] = useState<string | null>(null);
   const [errorIds, setErrorIds] = useState<Record<string, boolean>>({});
   const [, start] = useTransition();
+  // KID-2590 fix: publishing a form mints the share token in place instead of
+  // reloading /portal/forms.
+  const [shareTokens, setShareTokens] = useState<Record<string, string>>({});
+  const [sharePending, setSharePending] = useState<string | null>(null);
+  const [shareError, setShareError] = useState<Record<string, boolean>>({});
 
   function close() {
     setOpenId(null);
@@ -119,6 +124,8 @@ export function FormsTable({
           {rows.map((f) => {
             const open = openId === f.id;
             const entry = data[f.id];
+            const token = shareTokens[f.id] ?? f.shareToken;
+            const published = f.published || !!shareTokens[f.id];
             const loading = open && loadingId === f.id && !entry;
             const error = open && !!errorIds[f.id];
             return (
@@ -146,15 +153,19 @@ export function FormsTable({
                     {f.createdByName ?? "—"}
                   </td>
                   <td className="small" data-label={tr(dict, "formsAdmin.colPublish")}>
-                    <span className={f.published ? "badge badge-green" : "badge badge-gray"}>
-                      {f.published ? tr(dict, "formsAdmin.stateLive") : tr(dict, "formsAdmin.stateDraft")}
+                    <span className={published ? "badge badge-green" : "badge badge-gray"}>
+                      {published ? tr(dict, "formsAdmin.stateLive") : tr(dict, "formsAdmin.stateDraft")}
                     </span>
                   </td>
                   <td className="small" data-label={tr(dict, "common.status")}>
-                    {f.published && f.shareToken ? (
-                      <a className="small muted" href={`/forms/f/${f.shareToken}`} target="_blank" rel="noreferrer">
-                        /forms/f/{f.shareToken.slice(0, 10)}…
+                    {published && token ? (
+                      <a className="small muted" href={`/forms/f/${token}`} target="_blank" rel="noreferrer">
+                        /forms/f/{token.slice(0, 10)}…
                       </a>
+                    ) : shareError[f.id] ? (
+                      <span role="alert" className="small" style={{ color: "#dc2626", fontWeight: 600 }}>
+                        {tr(dict, "common.saveFailed")}
+                      </span>
                     ) : (
                       tr(dict, "formsAdmin.notPublished")
                     )}
@@ -170,10 +181,40 @@ export function FormsTable({
                       >
                         {tr(dict, "formsAdmin.viewSubmissionsBtn")}
                       </button>
-                      <form action={generateFormShareLinkAction}>
+                      <form
+                        action={(fd) => {
+                          if (sharePending) return;
+                          fd.set("inline", "1");
+                          setSharePending(f.id);
+                          setShareError((prev) => {
+                            if (!prev[f.id]) return prev;
+                            const next = { ...prev };
+                            delete next[f.id];
+                            return next;
+                          });
+                          start(async () => {
+                            try {
+                              const res = (await generateFormShareLinkAction(fd)) as
+                                | { ok: true; token: string }
+                                | { ok: false; error: string }
+                                | undefined;
+                              if (res && res.ok === true) {
+                                setShareTokens((prev) => ({ ...prev, [f.id]: res.token }));
+                              } else {
+                                setShareError((prev) => ({ ...prev, [f.id]: true }));
+                              }
+                            } catch (err) {
+                              console.error("Inline share-link generation failed:", err);
+                              setShareError((prev) => ({ ...prev, [f.id]: true }));
+                            } finally {
+                              setSharePending((current) => (current === f.id ? null : current));
+                            }
+                          });
+                        }}
+                      >
                         <input type="hidden" name="formId" value={f.id} />
-                        <button className="btn btn-ghost small" type="submit">
-                          {f.published
+                        <button className="btn btn-ghost small" type="submit" disabled={sharePending === f.id}>
+                          {published
                             ? tr(dict, "formsAdmin.regenerateLinkBtn")
                             : tr(dict, "formsAdmin.publishBtn")}
                         </button>
@@ -188,7 +229,7 @@ export function FormsTable({
                         dict={dict}
                         formId={f.id}
                         title={f.title}
-                        shareToken={f.shareToken}
+                        shareToken={token}
                         submissions={entry?.submissions ?? []}
                         counts={entry?.counts ?? null}
                         loading={loading}

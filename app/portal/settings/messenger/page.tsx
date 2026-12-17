@@ -3,6 +3,7 @@
 // monitoring of staff<->parent threads. Monitoring defaults OFF; when it is on,
 // the read-only monitoring view and its audit log are reachable from here.
 import { redirect } from "next/navigation";
+import InlineSaveForm from "@/components/InlineSaveForm";
 import Link from "next/link";
 import { resolveTenantInstituteId } from "@/lib/tenant";
 import { requireSession } from "@/lib/require";
@@ -51,7 +52,7 @@ export default async function PortalSettingsMessengerPage(
       )}
       <p className="subtitle">{t("settings.messengerSettingsHint")}</p>
 
-      <form className="card mb-4" action={saveMessengerSettingsAction}>
+      <InlineSaveForm className="card mb-4" action={saveMessengerSettingsAction} dict={dict} successMessage={t("settings.communicationSaved")}>
         <div className="field">
           <label className="label" htmlFor="messaging-staff-parent">
             {t("settings.messengerStaffParentEnabled")}
@@ -108,7 +109,7 @@ export default async function PortalSettingsMessengerPage(
             {t("settings.saveCenterDetails")}
           </button>
         </div>
-      </form>
+      </InlineSaveForm>
 
       {flags.monitoring && (
         <div className="card">

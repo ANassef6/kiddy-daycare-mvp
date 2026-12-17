@@ -11,6 +11,8 @@ export type CheckInLiveEvent = {
   wasUpdate?: boolean;
   override?: boolean;
   overrideBy?: string | null;
+  /** KID-2590 fix: bus auto check-in/out side effect vs a manual control. */
+  source?: "bus" | "manual";
 };
 
 type Listener = (event: CheckInLiveEvent) => void;

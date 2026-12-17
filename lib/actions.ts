@@ -121,6 +121,7 @@ import {
   updateStaffPhoto,
   updateRoomPhoto,
   toggleLike,
+  listPostLikers,
   newsfeedPostVisibleToAccount,
   setNewsfeedPhotoTags,
   saveWorkingHours,
@@ -2072,10 +2073,14 @@ export async function checkInOutAction(formData: FormData) {
 export async function busStatusAction(formData: FormData) {
   const childId = String(formData.get("childId") ?? "");
   const type = String(formData.get("type") ?? "") as "on" | "off";
+  // KID-2590 fix: client controls ask for inline mode. No route refresh or
+  // revalidatePath is sent; the row updates from the returned event.
+  const inline = String(formData.get("inline") ?? "") === "1";
   const me = await requireAuthSession();
   if (childId && (type === "on" || type === "off")) {
     // Bus transitions are staff-controlled: parents set none.
     if (me.role === "parent") {
+      if (inline) return { ok: false as const, code: "forbidden" as const, phase: null };
       redirect("/child?error=role");
     }
     await assertChildInScope(childId, me);
@@ -2096,27 +2101,41 @@ export async function busStatusAction(formData: FormData) {
           metadata: { phase: res.phase },
         });
       }
+      if (inline) {
+        return {
+          ok: true as const,
+          childId,
+          type,
+          phase,
+          next: res.next,
+          dayCount: res.dayCount,
+          inserted: res.inserted,
+          sideEffect: res.sideEffect,
+          recordedAt: String(res.event?.recorded_at ?? new Date().toISOString()),
+        };
+      }
+      revalidatePath("/portal/attendance");
+      return { ok: true as const, phase };
     } catch (err) {
       if (err instanceof BusCycleError) {
-        revalidatePath("/portal/attendance");
+        if (!inline) revalidatePath("/portal/attendance");
         return { ok: false as const, code: err.code as BusCycleErrorCode, phase: null };
       }
       // KID-2552: bus tracking is excluded from Demo — the typed plan-limit
       // error maps onto the same result shape as the cycle errors.
       if (err instanceof PlanLimitError) {
-        revalidatePath("/portal/attendance");
+        if (!inline) revalidatePath("/portal/attendance");
         return { ok: false as const, code: "plan_limit" as const, phase: null };
       }
       throw err;
     }
-    revalidatePath("/portal/attendance");
-    return { ok: true as const, phase };
   }
-  revalidatePath("/portal/attendance");
+  if (!inline) revalidatePath("/portal/attendance");
   return { ok: true as const, phase: null };
 }
 
 export async function saveDailyReportAction(formData: FormData) {
+  const inline = String(formData.get("inline") ?? "") === "1";
   const childId = String(formData.get("childId") ?? "");
   // KID-472 item 4: the report is saved for the selected date (validated — a
   // missing or malformed value saves today, exactly as before), and the
@@ -2167,6 +2186,13 @@ export async function saveDailyReportAction(formData: FormData) {
       metadata: { date: reportDate, fields: ["summary", "observation", "mood", "meal", "sleep", "diaper", "sick", "note"] },
     });
   }
+  if (inline) {
+    return {
+      ok: true as const,
+      reportId: report ? String(report.id) : null,
+      savedAt: String(report?.updated_at ?? report?.created_at ?? new Date().toISOString()),
+    };
+  }
   redirect(`/portal/children/${childId}?tab=daily&date=${encodeURIComponent(reportDate)}`);
 }
 
@@ -2209,12 +2235,17 @@ export async function commentAction(formData: FormData) {
   await assertFamilyAction(me, "comment");
   const postId = String(formData.get("postId") ?? "");
   const back = formData.get("fromParent") === "1" ? "/child/newsfeed" : "/portal/newsfeed";
+  // KID-2590: the client composer asks for an inline result so the new comment
+  // appends under the post without navigating; non-inline callers keep the
+  // legacy redirect and query-param refusal.
+  const inline = String(formData.get("inline") ?? "") === "1";
   // KID-2535/F-03: resolve the post and enforce the newsfeed visibility rule
   // BEFORE any write. A foreign-tenant post (or one this account cannot see in
   // the request tenant) is refused with no comment row and no audit side effect.
   const instituteId = await firstInstituteId();
   if (!postId || !instituteId || !(await newsfeedPostVisibleToAccount(instituteId, me.accountId, me.role, postId))) {
     console.error("KID-2535 refused a comment on an invisible or foreign post:", me.email);
+    if (inline) return { ok: false as const, error: "forbidden" as const };
     redirect(withQueryParam(back, "commentError", "forbidden"));
   }
   // KID-2569: a post with comments off refuses every write server-side, not
@@ -2225,6 +2256,7 @@ export async function commentAction(formData: FormData) {
     instituteId
   );
   if (Number(postRow?.allow_comments ?? 1) === 0) {
+    if (inline) return { ok: false as const, error: "closed" as const };
     redirect(withQueryParam(back, "commentError", "closed"));
   }
   const comment = await addComment(
@@ -2235,7 +2267,10 @@ export async function commentAction(formData: FormData) {
   );
   // The tenant-constrained write can only refuse if the row moved between the
   // visibility check and the insert — treat it as a refusal, never an audit.
-  if (!comment) redirect(withQueryParam(back, "commentError", "forbidden"));
+  if (!comment) {
+    if (inline) return { ok: false as const, error: "forbidden" as const };
+    redirect(withQueryParam(back, "commentError", "forbidden"));
+  }
   // KID-477: comments join the audit trail with their post link only.
   await recordAuditEvent({
     instituteId: String(instituteId),
@@ -2246,6 +2281,19 @@ export async function commentAction(formData: FormData) {
     summary: "Commented on a newsfeed post",
     metadata: { postId: String(comment.post_id) },
   });
+  if (inline) {
+    const author = await queryGet("SELECT full_name FROM account WHERE id = ?", me.accountId);
+    return {
+      ok: true as const,
+      postId,
+      comment: {
+        id: String(comment.id),
+        full_name: String(author?.full_name ?? ""),
+        body: String(comment.body ?? ""),
+        created_at: String(comment.created_at ?? ""),
+      },
+    };
+  }
   redirect(back);
 }
 
@@ -2293,6 +2341,7 @@ export async function createConsentAction(formData: FormData) {
 
 export async function respondConsentAction(formData: FormData) {
   const me = await authAccount();
+  const inline = String(formData.get("inline") ?? "") === "1";
   // KID-112: consent responses are parent-only (family/pickup denied).
   await assertFamilyAction(me, "respondConsent");
   const consentId = String(formData.get("id") ?? "");
@@ -2322,12 +2371,14 @@ export async function respondConsentAction(formData: FormData) {
       summary: "Refused a consent response attempt",
       metadata: { reason: sameTenant ? "not-family" : "tenant-or-child" },
     });
+    if (inline) return { ok: false as const, error: "forbidden" as const };
     redirect(sameTenant ? "/child/consents?error=scope" : KID372_TENANT_REFUSAL);
   }
   const wrote = await respondConsentForAccount(consentId, status, me.accountId, instituteId, childId);
   if (!wrote) {
     // The row changed/disappeared between the ownership check and the write.
     console.error("KID-2534 consent response matched no owned row:", me.email);
+    if (inline) return { ok: false as const, error: "scope" as const };
     redirect("/child/consents?error=scope");
   }
   // KID-477: a parent decision is a record mutation — attributed per parent.
@@ -2339,6 +2390,7 @@ export async function respondConsentAction(formData: FormData) {
     entityId: consentId,
     summary: `Responded “${status}” to a consent request`,
   });
+  if (inline) return { ok: true as const, status };
   redirect("/child/consents");
 }
 
@@ -2382,6 +2434,7 @@ export async function createIncidentAction(formData: FormData) {
 
 export async function acknowledgeIncidentAction(formData: FormData) {
   const me = await authAccount();
+  const inline = String(formData.get("inline") ?? "") === "1";
   // KID-112: incident acknowledgement is parent-only (family/pickup denied).
   await assertFamilyAction(me, "acknowledgeIncident");
   const incidentId = String(formData.get("id") ?? "");
@@ -2409,12 +2462,14 @@ export async function acknowledgeIncidentAction(formData: FormData) {
       summary: "Refused an incident acknowledgement attempt",
       metadata: { reason: sameTenant ? "not-family" : "tenant-or-child" },
     });
+    if (inline) return { ok: false as const, error: "forbidden" as const };
     redirect(sameTenant ? "/child/incidents?error=scope" : KID372_TENANT_REFUSAL);
   }
   const wrote = await acknowledgeIncidentForAccount(incidentId, instituteId, childId);
   if (!wrote) {
     // The row changed/disappeared between the ownership check and the write.
     console.error("KID-2534 incident acknowledgement matched no owned row:", me.email);
+    if (inline) return { ok: false as const, error: "scope" as const };
     redirect("/child/incidents?error=scope");
   }
   // KID-477: the acknowledgement flips the record — one attributed row per parent.
@@ -2426,6 +2481,7 @@ export async function acknowledgeIncidentAction(formData: FormData) {
     entityId: incidentId,
     summary: "Acknowledged an incident report",
   });
+  if (inline) return { ok: true as const, id: incidentId };
   const fromPortal = String(formData.get("portal") ?? "") === "1";
   redirect(fromPortal ? "/portal/incidents" : "/child/incidents");
 }
@@ -3018,15 +3074,19 @@ export async function saveChildStatusAction(formData: FormData) {
   const kind = String(formData.get("kind") ?? "").trim();
   const value = String(formData.get("value") ?? "").trim();
   const recordedAt = String(formData.get("recordedAt") ?? "").trim();
+  // KID-2590: the daily-page client panel asks for an inline result so the
+  // status log updates in place instead of reloading the whole child profile.
+  const inline = String(formData.get("inline") ?? "") === "1";
   // KID-472 item 4: stay on the daily tab of the date the staff member was
   // viewing (status logging itself stays today-anchored, "logged instantly").
   // KID-536: the fallback is the same UTC todayIso() as every other surface.
   const dailyHref = `/portal/children/${childId}?tab=daily&date=${encodeURIComponent(
     configuredReportDate(formData.get("statusDate"), todayIso())
   )}`;
+  let created: Record<string, unknown> | undefined;
   if (childId && kind && value) {
     try {
-      await logChildStatus({
+      created = await logChildStatus({
         childId,
         kind,
         value,
@@ -3049,10 +3109,27 @@ export async function saveChildStatusAction(formData: FormData) {
                 : err.reason === "checked-out"
                   ? "checked_out"
                   : "duplicate";
+        if (inline) return { ok: false as const, error: code };
         redirect(`${dailyHref}&error=${code}`);
       }
       throw err;
     }
+  }
+  if (inline) {
+    if (!created) return { ok: false as const, error: "invalid" as const };
+    const actor = await queryGet("SELECT full_name FROM account WHERE id = ?", me.accountId);
+    return {
+      ok: true as const,
+      entry: {
+        id: String(created.id),
+        kind: String(created.kind),
+        value: String(created.value),
+        note: created.note == null ? null : String(created.note),
+        recorded_by_name: actor?.full_name ? String(actor.full_name) : null,
+        recorded_at: String(created.recorded_at),
+        canDelete: isAdminRole(me.role) || me.role === "staff",
+      },
+    };
   }
   redirect(dailyHref);
 }
@@ -3070,7 +3147,13 @@ export async function deleteChildStatusAction(formData: FormData) {
   const dailyHref = `/portal/children/${childId}?tab=daily&date=${encodeURIComponent(
     configuredReportDate(formData.get("statusDate"), todayIso())
   )}`;
-  if (!childId || !statusId) redirect(dailyHref);
+  // KID-2590: inline delete removes the row from the client list without a
+  // redirect back to the daily tab; legacy callers keep the redirect.
+  const inline = String(formData.get("inline") ?? "") === "1";
+  if (!childId || !statusId) {
+    if (inline) return { ok: false as const, error: "invalid" as const };
+    redirect(dailyHref);
+  }
   await assertChildInScope(childId, me);
 
   const entry = await queryGet(
@@ -3078,7 +3161,10 @@ export async function deleteChildStatusAction(formData: FormData) {
     statusId,
     childId
   );
-  if (!entry) redirect(dailyHref);
+  if (!entry) {
+    if (inline) return { ok: false as const, error: "invalid" as const };
+    redirect(dailyHref);
+  }
 
   const child = await getChild(childId);
   const instituteId = String(child?.institute_id ?? "");
@@ -3093,7 +3179,10 @@ export async function deleteChildStatusAction(formData: FormData) {
     (me.role === "staff" &&
       String(entry.recorded_by_account_id ?? "") === me.accountId &&
       entryDay === currentDay);
-  if (!allowed) redirect(`${dailyHref}&error=delete_forbidden`);
+  if (!allowed) {
+    if (inline) return { ok: false as const, error: "delete_forbidden" as const };
+    redirect(`${dailyHref}&error=delete_forbidden`);
+  }
 
   await queryRun("DELETE FROM child_status WHERE id = ? AND child_id = ?", statusId, childId);
   await recordAuditEvent({
@@ -3111,6 +3200,7 @@ export async function deleteChildStatusAction(formData: FormData) {
       recordedByAccountId: entry.recorded_by_account_id ?? null,
     },
   });
+  if (inline) return { ok: true as const, deletedId: statusId };
   redirect(`${dailyHref}&deleted=1`);
 }
 
@@ -3122,13 +3212,17 @@ export async function deleteChildStatusAction(formData: FormData) {
 // the roster state follows naturally from the remaining rows.
 export async function deleteCheckInRecordAction(formData: FormData) {
   const me = await authAccount();
+  const inline = String(formData.get("inline") ?? "") === "1";
   await ensureSchema();
   const childId = String(formData.get("childId") ?? "");
   const attendanceId = String(formData.get("attendanceId") ?? "");
   const dailyHref = `/portal/children/${childId}?tab=daily&date=${encodeURIComponent(
     configuredReportDate(formData.get("day"), todayIso())
   )}`;
-  if (!childId || !attendanceId) redirect(dailyHref);
+  if (!childId || !attendanceId) {
+    if (inline) return { ok: false as const, error: "invalid" as const };
+    redirect(dailyHref);
+  }
   await assertChildInScope(childId, me);
 
   const entry = await queryGet(
@@ -3136,7 +3230,10 @@ export async function deleteCheckInRecordAction(formData: FormData) {
     attendanceId,
     childId
   );
-  if (!entry) redirect(dailyHref);
+  if (!entry) {
+    if (inline) return { ok: false as const, error: "invalid" as const };
+    redirect(dailyHref);
+  }
 
   const child = await getChild(childId);
   const instituteId = String(child?.institute_id ?? "");
@@ -3156,7 +3253,10 @@ export async function deleteCheckInRecordAction(formData: FormData) {
     centerToday: currentDay,
     timeZone,
   });
-  if (!allowed) redirect(`${dailyHref}&error=attendance_delete_forbidden`);
+  if (!allowed) {
+    if (inline) return { ok: false as const, error: "forbidden" as const };
+    redirect(`${dailyHref}&error=attendance_delete_forbidden`);
+  }
 
   // KID-2549 follow-up (founder review): deleting a check-in that a later
   // check-out depends on would leave an orphan "out" for the day (the roster
@@ -3175,6 +3275,7 @@ export async function deleteCheckInRecordAction(formData: FormData) {
         ? history.slice(0, index)
         : history.filter((row) => String(row.recorded_at) > String(entry.recorded_at));
     if (newer.some((row) => String(row.type) === "out")) {
+      if (inline) return { ok: false as const, error: "dependent" as const };
       redirect(`${dailyHref}&error=attendance_delete_dependent`);
     }
   }
@@ -3196,6 +3297,7 @@ export async function deleteCheckInRecordAction(formData: FormData) {
       recordedAt: String(entry.recorded_at),
     },
   });
+  if (inline) return { ok: true as const, deletedId: attendanceId };
   redirect(`${dailyHref}&histDeleted=1`);
 }
 
@@ -3537,6 +3639,7 @@ export async function saveCenterDetailsAction(formData: FormData) {
 // act for a parent (check-in/out, newsfeed tagging, child data, contacts).
 export async function saveParentSettingsAction(formData: FormData) {
   const me = await requireAdmin(settingsSavePageKey("saveParentSettingsAction"));
+  const inline = String(formData.get("inline") ?? "") === "1";
   await ensureSchema();
   const instituteId = await firstInstituteId();
   if (instituteId) {
@@ -3563,6 +3666,7 @@ export async function saveParentSettingsAction(formData: FormData) {
       },
     });
   }
+  if (inline) return { ok: true as const };
   revalidatePath("/portal/settings/parents");
   redirect("/portal/settings/parents?saved=1");
 }
@@ -3599,6 +3703,7 @@ export async function saveWorkingHoursAction(formData: FormData) {
 // "0" + checkbox "1" pattern makes an unchecked save an explicit OFF.
 export async function saveNewsfeedSettingsAction(formData: FormData) {
   const me = await requireAdmin(settingsSavePageKey("saveNewsfeedSettingsAction"));
+  const inline = String(formData.get("inline") ?? "") === "1";
   await ensureSchema();
   const instituteId = await firstInstituteId();
   if (!instituteId) redirect("/portal/dashboard");
@@ -3613,6 +3718,7 @@ export async function saveNewsfeedSettingsAction(formData: FormData) {
     summary: "Updated the newsfeed comments setting",
     metadata: { newsfeedCommentsEnabled: enabled },
   });
+  if (inline) return { ok: true as const };
   revalidatePath("/portal/settings/newsfeed");
   revalidatePath("/portal/newsfeed");
   redirect("/portal/settings/newsfeed?saved=1");
@@ -3623,6 +3729,7 @@ export async function saveNewsfeedSettingsAction(formData: FormData) {
 // OFF respectively; a save posts every field so the state is explicit.
 export async function saveMessengerSettingsAction(formData: FormData) {
   const me = await requireAdmin(settingsSavePageKey("saveMessengerSettingsAction"));
+  const inline = String(formData.get("inline") ?? "") === "1";
   await ensureSchema();
   const instituteId = await firstInstituteId();
   if (!instituteId) redirect("/portal/dashboard");
@@ -3647,6 +3754,7 @@ export async function saveMessengerSettingsAction(formData: FormData) {
       messagingMonitoringEnabled: monitoring,
     },
   });
+  if (inline) return { ok: true as const };
   revalidatePath("/portal/settings/messenger");
   revalidatePath("/portal/messages");
   revalidatePath("/child/messages");
@@ -4155,6 +4263,7 @@ export async function createFormAction(formData: FormData) {
 
 export async function submitFormAction(formData: FormData) {
   const me = await authAccount();
+  const inline = String(formData.get("inline") ?? "") === "1";
   // KID-112: form submissions are parent-only (family/pickup denied).
   await assertFamilyAction(me, "submitForm");
   const formId = String(formData.get("formId") ?? "");
@@ -4167,7 +4276,10 @@ export async function submitFormAction(formData: FormData) {
     accountId: me.accountId,
     respondentKey,
   });
-  if (existing) redirect(`/child/forms?already=${encodeURIComponent(formId)}`);
+  if (existing) {
+    if (inline) return { ok: false as const, error: "already" as const };
+    redirect(`/child/forms?already=${encodeURIComponent(formId)}`);
+  }
   const answers: Record<string, string> = {};
   for (let i = 0; i < 20; i++) {
     if (formData.get(`field_${i}_label`) === null) continue;
@@ -4185,6 +4297,7 @@ export async function submitFormAction(formData: FormData) {
     });
   } catch (err) {
     if (err instanceof DuplicateFormResponseError) {
+      if (inline) return { ok: false as const, error: "already" as const };
       redirect(`/child/forms?already=${encodeURIComponent(formId)}`);
     }
     throw err;
@@ -4205,6 +4318,7 @@ export async function submitFormAction(formData: FormData) {
       summary: `Submitted “${String(formMeta.title ?? "a form")}”`,
     });
   }
+  if (inline) return { ok: true as const, formId };
   redirect(`/child/forms?sent=${formId}`);
 }
 
@@ -4459,6 +4573,7 @@ export async function setTicketStatusAction(formData: FormData) {
   // ticket by raw id (a cross-center write an anonymous POST could reach).
   // The ticket must belong to the signed-in session's request tenant.
   const me = await requireAuthSession();
+  const inline = String(formData.get("inline") ?? "") === "1";
   await ensureSchema();
   const ticketId = String(formData.get("ticketId") ?? "");
   const status = String(formData.get("status") ?? "open");
@@ -4480,6 +4595,7 @@ export async function setTicketStatusAction(formData: FormData) {
   }
   // KID-260: the staff inbox lives at /portal/support-inbox (/portal/support
   // is the Help Center now) — land back on the list that posted the form.
+  if (inline) return { ok: true as const, status };
   redirect("/portal/support-inbox");
 }
 
@@ -5569,6 +5685,7 @@ export async function addChildBillingAction(formData: FormData) {
 
 export async function updateBillingStatusAction(formData: FormData) {
   const me = await authAccount();
+  const inline = String(formData.get("inline") ?? "") === "1";
   const billingId = String(formData.get("billingId") ?? "");
   const status = String(formData.get("status") ?? "pending");
   const childId = String(formData.get("childId") ?? "");
@@ -5589,6 +5706,7 @@ export async function updateBillingStatusAction(formData: FormData) {
       });
     }
   }
+  if (inline) return { ok: true as const, status };
   redirect(`/portal/children/${childId}/billing`);
 }
 
@@ -5884,12 +6002,16 @@ export async function toggleLikeAction(formData: FormData) {
   const postId = String(formData.get("postId") ?? "");
   const referer = (await headers()).get("referer") || "/portal/newsfeed";
   const back = pathAndQuery(referer);
+  // KID-2590: client like buttons ask for the updated like state inline;
+  // legacy non-inline callers keep the old redirect behavior.
+  const inline = String(formData.get("inline") ?? "") === "1";
   if (postId) {
     // KID-2535/F-03: same visibility gate as commenting — resolve the post in
     // the request tenant first and refuse before the like row moves.
     const instituteId = await firstInstituteId();
     if (!instituteId || !(await newsfeedPostVisibleToAccount(instituteId, me.accountId, me.role, postId))) {
       console.error("KID-2535 refused a like on an invisible or foreign post:", me.email);
+      if (inline) return { ok: false as const, error: "forbidden" as const };
       redirect(withQueryParam(back, "likeError", "forbidden"));
     }
     const result = await toggleLike(postId, me.accountId, instituteId);
@@ -5909,7 +6031,22 @@ export async function toggleLikeAction(formData: FormData) {
         summary: result.liked ? "Liked a newsfeed post" : "Removed a like on a newsfeed post",
       });
     }
+    if (inline) {
+      const likers = await listPostLikers(postId);
+      return {
+        ok: true as const,
+        postId,
+        liked: result.liked,
+        like_count: likers.length,
+        likers: likers.map((l: any) => ({
+          id: String(l.id),
+          full_name: String(l.full_name),
+          role: String(l.role),
+        })),
+      };
+    }
   }
+  if (inline) return { ok: false as const, error: "forbidden" as const };
   redirect(referer);
 }
 
@@ -5918,6 +6055,7 @@ export async function toggleLikeAction(formData: FormData) {
 // audit trail and turns the structured result into a visible outcome.
 export async function setNewsfeedPhotoTagsAction(formData: FormData) {
   const me = await authAccount();
+  const inline = String(formData.get("inline") ?? "") === "1";
   const postId = String(formData.get("postId") ?? "");
   const instituteId = await firstInstituteId();
   const referer = (await headers()).get("referer") || "/portal/newsfeed";
@@ -5927,10 +6065,12 @@ export async function setNewsfeedPhotoTagsAction(formData: FormData) {
   // Checked before any write so a future parent posting/tagging UI cannot
   // bypass it from the client.
   if (me.role === "parent" && !(await parentMediaTaggingAllowed(String(instituteId)))) {
+    if (inline) return { ok: false as const, error: "disabled" as const };
     redirect(withQueryParam(back, "tagError", "disabled"));
   }
   const canTag = me.role === "owner" || me.role === "admin" || me.role === "staff";
   if (!canTag || !postId || !instituteId) {
+    if (inline) return { ok: false as const, error: "forbidden" as const };
     redirect(withQueryParam(back, "tagError", "forbidden"));
   }
   const childIds = formData.getAll("childIds").map((id) => String(id)).filter(Boolean);
@@ -5951,9 +6091,11 @@ export async function setNewsfeedPhotoTagsAction(formData: FormData) {
       summary: "Updated photo tags on a newsfeed post",
       metadata: { taggedChildren: result.taggedChildIds.length },
     });
+    if (inline) return { ok: true as const, taggedChildIds: result.taggedChildIds };
     revalidatePath(pathOnly(back));
     redirect(withQueryParam(back, "tagged", "1"));
   }
+  if (inline) return { ok: false as const, error: result.error ?? "audience" };
   revalidatePath(pathOnly(back));
   redirect(withQueryParam(back, "tagError", result.error ?? "audience"));
 }
@@ -6232,6 +6374,7 @@ export async function createSupplyAction(formData: FormData) {
 
 export async function updateSupplyStatusAction(formData: FormData) {
   const me = await authAccount();
+  const inline = String(formData.get("inline") ?? "") === "1";
   await ensureSchema();
   const { updateSupplyStatus, createNewsfeedPost, listChildren } = await import("@/lib/store");
   const { queryGet } = await import("@/lib/db");
@@ -6274,6 +6417,7 @@ export async function updateSupplyStatusAction(formData: FormData) {
       }
     } catch {}
   }
+  if (inline) return { ok: true as const, status };
   redirect("/portal/supplies");
 }
 
@@ -6386,6 +6530,7 @@ export async function deleteStaffScheduleAction(formData: FormData) {
 // ---- KID-47 Round 6 / KID-107: notification prefs live on Account Settings ----
 export async function saveNotificationPrefsAction(formData: FormData) {
   const me = await authAccount();
+  const inline = String(formData.get("inline") ?? "") === "1";
   await ensureSchema();
   const { setNotificationPref, NOTIFICATION_ACTIVITIES } = await import("@/lib/store");
   for (const activity of NOTIFICATION_ACTIVITIES as readonly string[]) {
@@ -6394,19 +6539,24 @@ export async function saveNotificationPrefsAction(formData: FormData) {
       await setNotificationPref(me.accountId, activity, channel, formData.get(key) === "on");
     }
   }
+  if (inline) return { ok: true as const };
   redirect("/portal/account?saved=1");
 }
 
 // ---- KID-474: parent notification center + preferences ----
 export async function markNotificationReadAction(formData: FormData) {
   const me = await authAccount();
+  const inline = String(formData.get("inline") ?? "") === "1";
   await ensureSchema();
-  const { markAllNotificationsRead, markNotificationRead } = await import("@/lib/store");
+  const { markAllNotificationsRead, markNotificationRead, unreadNotificationCount } = await import("@/lib/store");
   const id = String(formData.get("id") ?? "");
   if (id === "all") {
     await markAllNotificationsRead(me.accountId);
   } else if (id) {
     await markNotificationRead(me.accountId, id);
+  }
+  if (inline) {
+    return { ok: true as const, unread: await unreadNotificationCount(me.accountId) };
   }
   // KID-685: the read action is shared by both shells now — the parent center
   // (/child/notifications) and the staff/admin center (/portal/notifications).
@@ -6417,6 +6567,7 @@ export async function markNotificationReadAction(formData: FormData) {
 
 export async function saveParentNotificationPrefsAction(formData: FormData) {
   const me = await authAccount();
+  const inline = String(formData.get("inline") ?? "") === "1";
   await ensureSchema();
   const { setNotificationPref, PARENT_NOTIFICATION_ACTIVITIES } = await import("@/lib/store");
   for (const activity of PARENT_NOTIFICATION_ACTIVITIES as readonly string[]) {
@@ -6427,6 +6578,7 @@ export async function saveParentNotificationPrefsAction(formData: FormData) {
       await setNotificationPref(me.accountId, activity, channel, formData.get(key) === "on");
     }
   }
+  if (inline) return { ok: true as const };
   revalidatePath("/child/notifications");
   redirect("/child/settings?saved=1");
 }
@@ -6434,15 +6586,18 @@ export async function saveParentNotificationPrefsAction(formData: FormData) {
 // ---- KID-47 Round 6: shareable form link (#26) ----
 export async function generateFormShareLinkAction(formData: FormData) {
   // KID-372: authed was the only gate — formId came in raw and minted a
-  // public share token for ANOTHER center's form. The form must belong to
-  // the request tenant before a token is minted for it.
+  // public share token for ANOTHER center's form. The form must belong to the
+  // request tenant before a token is minted for it.
   const me = await requireAuthSession();
+  const inline = String(formData.get("inline") ?? "") === "1";
   const { ensureFormShareToken } = await import("@/lib/store");
   const formId = String(formData.get("formId") ?? "");
+  let token: string | null = null;
   if (formId) {
     await assertInstituteOwned(me, "form_template", formId, "institute_id");
-    await ensureFormShareToken(formId);
+    token = await ensureFormShareToken(formId);
   }
+  if (inline) return token ? { ok: true as const, token } : { ok: false as const, error: "invalid" as const };
   redirect("/portal/forms");
 }
 
@@ -6702,6 +6857,7 @@ export async function setFormResponseStatusAction(formData: FormData) {
   // institute — a cross-center status flip on any raw id. form_response has
   // no institute column; tenancy comes from the response's own form.
   const me = await requireAuthSession();
+  const inline = String(formData.get("inline") ?? "") === "1";
   await ensureSchema();
   const { setFormResponseStatus } = await import("@/lib/store");
   const responseId = String(formData.get("responseId") ?? "");
@@ -6718,6 +6874,7 @@ export async function setFormResponseStatusAction(formData: FormData) {
     );
     await setFormResponseStatus(responseId, status);
   }
+  if (inline) return { ok: true as const, status };
   redirect(formId ? `/portal/forms?view=${formId}` : "/portal/forms");
 }
 

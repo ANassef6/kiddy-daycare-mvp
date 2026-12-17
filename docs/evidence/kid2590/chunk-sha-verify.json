@@ -1,0 +1,98 @@
+{
+  "verifiedAt": "2026-12-17T16:07:00Z",
+  "base": "https://staging.kiddyapp.net",
+  "chunks": [
+    {
+      "chunk": "page-451ec588ff74125b.js",
+      "path": "/_next/static/chunks/app/child/[id]/page-451ec588ff74125b.js",
+      "sha256": "6cce601fc6ef8cc7e1dc8cc2b7699ebcff187d422293a1e8b21a90546bafbd26",
+      "remote": "6cce601fc6ef8cc7e1dc8cc2b7699ebcff187d422293a1e8b21a90546bafbd26",
+      "match": true
+    },
+    {
+      "chunk": "page-5d2fcc1733d86a59.js",
+      "path": "/_next/static/chunks/app/child/consents/page-5d2fcc1733d86a59.js",
+      "sha256": "eec00cc0da7cac213a59809e588e2abedec40cd743b440c31e3fe3a73050c42d",
+      "remote": "eec00cc0da7cac213a59809e588e2abedec40cd743b440c31e3fe3a73050c42d",
+      "match": true
+    },
+    {
+      "chunk": "page-76ae0c48cec9188f.js",
+      "path": "/_next/static/chunks/app/child/forms/page-76ae0c48cec9188f.js",
+      "sha256": "e61b7b23ec35b9cba28698e7c4abbe01805a3fc1bac7f5443c933e54e0b141d0",
+      "remote": "e61b7b23ec35b9cba28698e7c4abbe01805a3fc1bac7f5443c933e54e0b141d0",
+      "match": true
+    },
+    {
+      "chunk": "page-437d1f483f35ffed.js",
+      "path": "/_next/static/chunks/app/child/incidents/page-437d1f483f35ffed.js",
+      "sha256": "ce1cd4a0af706940911a3f3a5e7a72171df4679dd6a80c7e78faa7fb5deb7fd7",
+      "remote": "ce1cd4a0af706940911a3f3a5e7a72171df4679dd6a80c7e78faa7fb5deb7fd7",
+      "match": true
+    },
+    {
+      "chunk": "page-f803b0421d2be02e.js",
+      "path": "/_next/static/chunks/app/child/newsfeed/page-f803b0421d2be02e.js",
+      "sha256": "5cfc0b5f7b97c08ee4f1b19ec38a7c488be5d6e0e5195ddbb8c7c66e268a49df",
+      "remote": "5cfc0b5f7b97c08ee4f1b19ec38a7c488be5d6e0e5195ddbb8c7c66e268a49df",
+      "match": true
+    },
+    {
+      "chunk": "page-5426923854dcd584.js",
+      "path": "/_next/static/chunks/app/child/notifications/page-5426923854dcd584.js",
+      "sha256": "9b605f851c887bb5ce36b289c3b87631326f260aa69e04623a1213aa6eb25d75",
+      "remote": "9b605f851c887bb5ce36b289c3b87631326f260aa69e04623a1213aa6eb25d75",
+      "match": true
+    },
+    {
+      "chunk": "page-b4ca15bd5ed24cc4.js",
+      "path": "/_next/static/chunks/app/portal/attendance/page-b4ca15bd5ed24cc4.js",
+      "sha256": "237f16c8542bcb5a53893dbf883117f84f290b5daffe09a71fdb63cf6ee14794",
+      "remote": "237f16c8542bcb5a53893dbf883117f84f290b5daffe09a71fdb63cf6ee14794",
+      "match": true
+    },
+    {
+      "chunk": "page-1df8389fb7b22d1f.js",
+      "path": "/_next/static/chunks/app/portal/children/[id]/page-1df8389fb7b22d1f.js",
+      "sha256": "9705ba9b272b7d0ad835df3e98b6e780617710d823c449addca036fba8caa4f8",
+      "remote": "9705ba9b272b7d0ad835df3e98b6e780617710d823c449addca036fba8caa4f8",
+      "match": true
+    },
+    {
+      "chunk": "page-844a1e889e3c0f51.js",
+      "path": "/_next/static/chunks/app/portal/newsfeed/page-844a1e889e3c0f51.js",
+      "sha256": "cab8264d23d7e2c23675718bc2715e8995ceb78389076161a8053f040a517717",
+      "remote": "cab8264d23d7e2c23675718bc2715e8995ceb78389076161a8053f040a517717",
+      "match": true
+    },
+    {
+      "chunk": "page-5426923854dcd584.js",
+      "path": "/_next/static/chunks/app/portal/notifications/page-5426923854dcd584.js",
+      "sha256": "9b605f851c887bb5ce36b289c3b87631326f260aa69e04623a1213aa6eb25d75",
+      "remote": "9b605f851c887bb5ce36b289c3b87631326f260aa69e04623a1213aa6eb25d75",
+      "match": true
+    },
+    {
+      "chunk": "page-fc7a09622d0fd413.js",
+      "path": "/_next/static/chunks/app/portal/supplies/page-fc7a09622d0fd413.js",
+      "sha256": "29dbf713a6fd9e201dbd96ca61fc239169682458fd8c6dd1775a2b55752f5626",
+      "remote": "29dbf713a6fd9e201dbd96ca61fc239169682458fd8c6dd1775a2b55752f5626",
+      "match": true
+    },
+    {
+      "chunk": "page-b3bce1316da4e9d1.js",
+      "path": "/_next/static/chunks/app/portal/support-inbox/page-b3bce1316da4e9d1.js",
+      "sha256": "9e3c05ab5bae843cb0c6c5bacb01dcd15a7c09ffa4f60690b9d8eab69647416c",
+      "remote": "9e3c05ab5bae843cb0c6c5bacb01dcd15a7c09ffa4f60690b9d8eab69647416c",
+      "match": true
+    },
+    {
+      "chunk": "layout-455d7be2dfd64e51.js",
+      "path": "/_next/static/chunks/app/layout-455d7be2dfd64e51.js",
+      "sha256": "00618ac4f616ae2b11ad95defbadb547a47a3c1ad69c9c8eae231cbad58d33b7",
+      "remote": "00618ac4f616ae2b11ad95defbadb547a47a3c1ad69c9c8eae231cbad58d33b7",
+      "match": true
+    }
+  ],
+  "allMatch": true
+}

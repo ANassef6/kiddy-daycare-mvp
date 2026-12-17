@@ -1,4 +1,5 @@
 import { requireSession } from "@/lib/require";
+import InlineSaveForm from "@/components/InlineSaveForm";
 import { storageSrcFor } from "@/lib/storage";
 import { accountProfile, getAccount, mustChangePasswordFor } from "@/lib/auth";
 import { i18nForAccount } from "@/lib/i18n-session";
@@ -101,7 +102,7 @@ export default async function PortalAccountPage({ searchParams }: { searchParams
         <h3 className="subtitle">{tr(dict, "account.notificationPrefs")}</h3>
         <p className="small muted">{tr(dict, "account.notificationPrefsHint")}</p>
         {search.saved && <div className="card mb-3" role="status"><strong>{tr(dict, "account.prefsSaved")}</strong></div>}
-        <form action={saveNotificationPrefsAction}>
+        <InlineSaveForm action={saveNotificationPrefsAction} dict={dict} successMessage={tr(dict, "account.prefsSaved")}>
           <table className="data">
             <thead><tr><th>{tr(dict, "account.activity")}</th><th>{tr(dict, "account.email")}</th><th>{tr(dict, "account.inApp")}</th></tr></thead>
             <tbody>
@@ -115,7 +116,7 @@ export default async function PortalAccountPage({ searchParams }: { searchParams
             </tbody>
           </table>
           <button className="btn btn-primary mt-3" type="submit">{tr(dict, "account.saveNotificationPrefs")}</button>
-        </form>
+        </InlineSaveForm>
       </div>
     </div>
   );

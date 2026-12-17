@@ -2,7 +2,7 @@ import { requireSession } from "@/lib/require";
 import { resolveTenantInstituteId } from "@/lib/tenant";
 import { listNewsfeed, listChildren, listRooms, staffRooms, getInstitute } from "@/lib/store";
 import { messagingFlagsFromInstitute } from "@/lib/messaging-policy";
-import { createNewsfeedWithAttachmentAction, commentAction, toggleLikeAction } from "@/lib/actions";
+import { createNewsfeedWithAttachmentAction } from "@/lib/actions";
 import RecipientsPicker from "@/components/RecipientsPicker";
 import MediaUploadForm from "@/components/MediaUploadForm";
 import { mediaUploadLabels } from "@/lib/media-i18n";
@@ -14,7 +14,8 @@ import {
   MAX_VIDEO_UPLOAD_BYTES,
 } from "@/lib/media-limits";
 import Avatar from "@/components/Avatar";
-import NewsfeedLikers from "@/components/NewsfeedLikers";
+import NewsfeedLikeButton from "@/components/NewsfeedLikeButton";
+import NewsfeedEngagement from "@/components/NewsfeedEngagement";
 import NewsfeedMediaViewer from "@/components/NewsfeedMediaViewer";
 import { queryGet } from "@/lib/db";
 import { i18nForAccount } from "@/lib/i18n-session";
@@ -71,6 +72,7 @@ export default async function PortalNewsfeedPage(props: {
   const photoTagOptions = Array.from(tagOptionsById.values());
   // KID-53 #1: staff recipients are limited to their assigned classrooms.
   let assignedRoomIds: string[] = [];
+  const viewerRow = await queryGet("SELECT full_name FROM account WHERE id = ?", session.accountId);
   if (session.role === "staff") {
     const me = await queryGet("SELECT staff_id FROM account WHERE id = ?", session.accountId);
     if (me?.staff_id) {
@@ -78,6 +80,11 @@ export default async function PortalNewsfeedPage(props: {
       assignedRoomIds = roomsForStaff.map((r) => String(r.id));
     }
   }
+  const currentUser = {
+    id: String(session.accountId),
+    full_name: String(viewerRow?.full_name ?? ""),
+    role: String(session.role),
+  };
 
   return (
     <div>
@@ -171,19 +178,13 @@ export default async function PortalNewsfeedPage(props: {
                 <Avatar src={null} name={post.author_name} size={24} />
                 <span>{post.author_name} · {fmtDateTimeFor(locale, post.created_at, timeZone)}</span>
               </div>
-              <form action={toggleLikeAction}>
-                <input type="hidden" name="postId" value={post.id} />
-                <button
-                  type="submit"
-                  className={post.liked ? "badge badge-green" : "badge badge-gray"}
-                  style={{ cursor: "pointer", border: "none", fontSize: 14 }}
-                  title={post.liked ? t("child.unlike") : t("child.like")}
-                  aria-label={post.liked ? t("child.unlike") : t("child.like")}
-                  aria-pressed={!!post.liked}
-                >
-                  {post.liked ? "♥" : "♡"}
-                </button>
-              </form>
+              <NewsfeedLikeButton
+                postId={String(post.id)}
+                initialLiked={!!post.liked}
+                initialLikers={post.likers ?? []}
+                currentUser={currentUser}
+                dict={dict}
+              />
             </div>
             <p className="mt-2">{post.body}</p>
             {post.tags?.length > 0 && (
@@ -211,28 +212,18 @@ export default async function PortalNewsfeedPage(props: {
                   {mediaRefName(post.media_url)}
                 </a>
               ))}
-            <div className="small muted mt-2" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-              <NewsfeedLikers likers={post.likers ?? []} count={Number(post.like_count ?? 0)} dict={dict} />
-              {Number(post.allow_comments ?? 1) !== 0 && (
-                <span>· {t("newsfeed.commentsCount", { count: Number(post.comment_count ?? 0) })}</span>
-              )}
-            </div>
-            {/* KID-2569: comments off hides every existing comment and the
-                composer; the write is also refused server-side. */}
-            {Number(post.allow_comments ?? 1) !== 0 ? (
-              <>
-                {post.comments?.map((c: any) => (
-                  <div className="small mt-1" key={c.id}><strong>{c.full_name}:</strong> {c.body}</div>
-                ))}
-                <form action={commentAction} className="row mt-3">
-                  <input type="hidden" name="postId" value={post.id} />
-                  <input className="input" name="body" placeholder={t("parent.newsfeedCommentPlaceholder")} required style={{ flex: 1 }} />
-                  <button className="btn btn-ghost" type="submit">{t("parent.newsfeedCommentAction")}</button>
-                </form>
-              </>
-            ) : (
-              <p className="small muted mt-2">{t("newsfeed.commentsDisabled")}</p>
-            )}
+            {/* KID-2590/KID-2569: inline like/comment updates and the
+                comments-off composer gate; the server still refuses writes. */}
+            <NewsfeedEngagement
+              postId={String(post.id)}
+              initialLikers={post.likers ?? []}
+              initialCommentCount={Number(post.comment_count ?? 0)}
+              initialComments={post.comments ?? []}
+              allowComments={Number(post.allow_comments ?? 1) !== 0}
+              placeholder={t("parent.newsfeedCommentPlaceholder")}
+              submitLabel={t("parent.newsfeedCommentAction")}
+              dict={dict}
+            />
           </div>
         );
       })}

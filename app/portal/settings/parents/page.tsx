@@ -3,6 +3,7 @@
 // centers keep their behavior; every switch is enforced on the server in the
 // write paths (web + mobile), never only hidden in the UI.
 import { redirect } from "next/navigation";
+import InlineSaveForm from "@/components/InlineSaveForm";
 import { resolveTenantInstituteId } from "@/lib/tenant";
 import { requireSession } from "@/lib/require";
 import { isAdminRole } from "@/lib/role";
@@ -72,7 +73,7 @@ export default async function PortalSettingsParentsPage(
         </div>
       )}
 
-      <form className="card" action={saveParentSettingsAction}>
+      <InlineSaveForm className="card" action={saveParentSettingsAction} dict={dict} successMessage={tr(dict, "settings.parentsSaved")}>
         <ToggleRow
           id="allowParentCheckInout"
           name="allowParentCheckInout"
@@ -108,7 +109,7 @@ export default async function PortalSettingsParentsPage(
         <div className="mt-3">
           <button className="btn btn-primary" type="submit">{tr(dict, "common.save")}</button>
         </div>
-      </form>
+      </InlineSaveForm>
     </div>
   );
 }

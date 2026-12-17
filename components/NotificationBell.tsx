@@ -1,7 +1,12 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { subscribeNotificationsRead } from "@/lib/notifications-live";
 
 // KID-474: the bell icon both shells share; the unread badge renders only
 // when there is something to catch up on (screen readers get a count).
+// KID-2590 fix: the count follows inline read actions through a client event.
 export default function NotificationBell({
   href,
   label,
@@ -13,6 +18,9 @@ export default function NotificationBell({
   badgeAriaLabel: string;
   unread: number;
 }) {
+  const [count, setCount] = useState(unread);
+  useEffect(() => setCount(unread), [unread]);
+  useEffect(() => subscribeNotificationsRead(setCount), []);
   return (
     <Link
       href={href}
@@ -25,7 +33,7 @@ export default function NotificationBell({
         <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
         <path d="M13.73 21a2 2 0 0 1-3.46 0" />
       </svg>
-      {unread > 0 && (
+      {count > 0 && (
         <span
           style={{
             position: "absolute",
@@ -45,7 +53,7 @@ export default function NotificationBell({
           role="status"
           aria-label={badgeAriaLabel}
         >
-          {unread > 99 ? "99+" : unread}
+          {count > 99 ? "99+" : count}
         </span>
       )}
     </Link>

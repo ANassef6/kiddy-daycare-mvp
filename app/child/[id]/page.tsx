@@ -28,7 +28,8 @@ import { CheckInButton } from "@/components/CheckInButton";
 import { CheckInStatusBadge, ChildAttendanceTimes, ChildBusBadge } from "@/components/CheckInLiveParts";
 import ClosingDayBanner from "@/components/ClosingDayBanner";
 import Avatar from "@/components/Avatar";
-import NewsfeedLikers from "@/components/NewsfeedLikers";
+import NewsfeedLikeButton from "@/components/NewsfeedLikeButton";
+import NewsfeedEngagement from "@/components/NewsfeedEngagement";
 import ContactBadges from "@/components/ContactBadges";
 import DailyReportDateNav from "@/components/DailyReportDateNav";
 import Attribution from "@/components/Attribution";
@@ -39,7 +40,6 @@ import { configuredReportDate, todayIso } from "@/lib/report-dates";
 import { isPlatformOperatorRole } from "@/lib/platform";
 import { isAdminRole } from "@/lib/role";
 import {
-  toggleLikeAction,
   uploadPaymentProofAction,
   updateOwnChildDataAction,
   uploadOwnChildPhotoAction,
@@ -52,6 +52,7 @@ import { i18nForAccount } from "@/lib/i18n-session";
 import { fmtDateFor, fmtDateTimeFor, fmtTimeFor, tr } from "@/lib/i18n";
 import { recordToolUsage } from "@/lib/tool-usage";
 import { signedUrlsForRefs, storageSrcFor } from "@/lib/storage";
+import { queryGet } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
@@ -212,7 +213,7 @@ export default async function ChildDetailPage(
   const showBus = !!bus && !busStale;
   const busPhase = showBus ? busPhaseForCount(Number(bus!.day_count ?? 0)) : null;
   const onBus = showBus ? String(bus!.type) === "on" : false;
-  const [report, contacts, feed, incidents, statuses, invoices, media] = await Promise.all([
+  const [report, contacts, feed, incidents, statuses, invoices, media, viewerRow] = await Promise.all([
     reportFor(child.id, reportDate),
     listContacts(child.id),
     newsfeedForChild(child.id, session.accountId),
@@ -226,7 +227,13 @@ export default async function ChildDetailPage(
     // KID-2487: the child's photo media, including newsfeed photos tagged to
     // this child. The child access gate above already authorized the viewer.
     requestIid ? listMedia(requestIid, child.id) : Promise.resolve([]),
+    queryGet("SELECT full_name FROM account WHERE id = ?", session.accountId),
   ]);
+  const currentUser = {
+    id: String(session.accountId),
+    full_name: String(viewerRow?.full_name ?? ""),
+    role: String(session.role),
+  };
   // KID-1177: the proof links resolve to short-lived signed URLs here, in the
   // authorized render context; legacy public URLs pass through unchanged.
   const proofHrefs = await signedUrlsForRefs(
@@ -598,25 +605,28 @@ export default async function ChildDetailPage(
           <div className="card mb-4" key={post.id}>
             <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
               <div className="small muted">{post.author_name} · {fmtDateTimeFor(locale, post.created_at, timeZone)}</div>
-              <form action={toggleLikeAction}>
-                <input type="hidden" name="postId" value={post.id} />
-                <button
-                  type="submit"
-                  className={post.liked ? "badge badge-green" : "badge badge-gray"}
-                  style={{ cursor: "pointer", border: "none", fontSize: 14 }}
-                  title={post.liked ? t("child.unlike") : t("child.like")}
-                  aria-label={post.liked ? t("child.unlike") : t("child.like")}
-                  aria-pressed={!!post.liked}
-                >
-                  {post.liked ? "♥" : "♡"}
-                </button>
-              </form>
+              <NewsfeedLikeButton
+                postId={String(post.id)}
+                initialLiked={!!post.liked}
+                initialLikers={post.likers ?? []}
+                currentUser={currentUser}
+                dict={dict}
+              />
             </div>
             <p className="mt-2">{post.body}</p>
             {post.media_url && <img src={feedMediaSrcs.get(String(post.media_url)) ?? ""} alt="" style={{ width: "100%", maxHeight: 360, objectFit: "cover", borderRadius: 8, marginTop: 10 }} />}
-            <div className="small muted mt-2">
-              <NewsfeedLikers likers={post.likers ?? []} count={Number(post.like_count ?? 0)} dict={dict} />
-            </div>
+            {/* KID-2590 fix: the child profile feed shows likers, comments and
+                the inline composer beneath each post, collapsible in place. */}
+            <NewsfeedEngagement
+              postId={String(post.id)}
+              initialLikers={post.likers ?? []}
+              initialCommentCount={Number(post.comment_count ?? 0)}
+              initialComments={post.comments ?? []}
+              allowComments={Number(post.allow_comments ?? 1) !== 0}
+              placeholder={t("newsfeed.addCommentPlaceholder")}
+              submitLabel={t("newsfeed.comment")}
+              dict={dict}
+            />
           </div>
         ))
       )}

@@ -3,6 +3,7 @@
 // a single post. The switch is enforced in the data layer (comments are hidden
 // and refused when a post has them off).
 import { redirect } from "next/navigation";
+import InlineSaveForm from "@/components/InlineSaveForm";
 import { resolveTenantInstituteId } from "@/lib/tenant";
 import { requireSession } from "@/lib/require";
 import { isAdminRole } from "@/lib/role";
@@ -49,7 +50,7 @@ export default async function PortalSettingsNewsfeedPage(
       )}
       <p className="subtitle">{t("settings.newsfeedSettingsHint")}</p>
 
-      <form className="card" action={saveNewsfeedSettingsAction}>
+      <InlineSaveForm className="card" action={saveNewsfeedSettingsAction} dict={dict} successMessage={t("settings.communicationSaved")}>
         <div className="field">
           <label className="label" htmlFor="newsfeed-comments-enabled">
             {t("settings.newsfeedCommentsEnabled")}
@@ -72,7 +73,7 @@ export default async function PortalSettingsNewsfeedPage(
             {t("settings.saveCenterDetails")}
           </button>
         </div>
-      </form>
+      </InlineSaveForm>
     </div>
   );
 }

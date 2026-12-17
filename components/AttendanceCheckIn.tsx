@@ -5,7 +5,8 @@ import { checkInOutAction } from "@/lib/actions";
 import { en, type Dict } from "@/lib/i18n";
 import { GeolocationNotice } from "@/components/GeolocationNotice";
 import { useGeolocation } from "@/components/useGeolocation";
-import { emitCheckInLive } from "@/lib/checkin-live";
+import { emitCheckInLive, subscribeCheckInLive } from "@/lib/checkin-live";
+import { subscribeBusLive } from "@/lib/bus-live";
 
 type InlineResult =
   | {
@@ -48,12 +49,30 @@ export function AttendanceCheckIn({
   // inline action without refreshing the whole attendance route.
   const [checked, setChecked] = useState(lastEvent === "in");
   useEffect(() => setChecked(lastEvent === "in"), [lastEvent]);
+  // KID-2590 fix: a bus transition in another row (or a manual toggle on the
+  // same roster) moves this row in place without reloading the route.
+  useEffect(
+    () =>
+      subscribeCheckInLive((event) => {
+        if (event.childId === childId) setChecked(event.type === "in");
+      }),
+    [childId]
+  );
+  const [liveBusPhase, setLiveBusPhase] = useState<string | null>(busPhase);
+  useEffect(() => setLiveBusPhase(busPhase), [busPhase]);
+  useEffect(
+    () =>
+      subscribeBusLive((event) => {
+        if (event.childId === childId) setLiveBusPhase(event.phase);
+      }),
+    [childId]
+  );
   const geo = useGeolocation(requireLocation, dict);
   const checkedIn = checked;
   // KID-2548: while the child is on the bus to daycare, arriving by bus writes
   // the check-in (source 'bus'), so a manual Check in must not be offered. The
   // server auto-check-in stays untouched — this only hides the redundant path.
-  const checkInBlocked = busPhase === "morning_on" && !checkedIn;
+  const checkInBlocked = liveBusPhase === "morning_on" && !checkedIn;
   return (
     <div>
       <form

@@ -2331,6 +2331,7 @@ export async function setBusStatus(data: {
   sideEffect: "check_out" | "check_in" | null;
   phase: BusPhase | null;
   next: "on" | "off" | null;
+  dayCount: number;
 }> {
   const child = await queryGet("SELECT id, institute_id, first_name, last_name, room_id FROM child WHERE id = ?", data.childId);
   if (!child) throw new Error(`setBusStatus: child ${data.childId} not found`);
@@ -2361,6 +2362,7 @@ export async function setBusStatus(data: {
       sideEffect: null,
       phase: busPhaseForCount(count),
       next: busNextAction(count),
+      dayCount: count,
     };
   }
 
@@ -2456,7 +2458,7 @@ export async function setBusStatus(data: {
   } catch (err) {
     console.error(`KID-2448 bus notification emission failed (child=${data.childId}, event=${id}):`, err);
   }
-  return { event, inserted: true, sideEffect, phase, next: busNextAction(count + 1) };
+  return { event, inserted: true, sideEffect, phase, next: busNextAction(count + 1), dayCount: count + 1 };
 }
 
 /** The bus safety net: everyone still "on bus" 2 hours after today's closing
@@ -3010,6 +3012,9 @@ export async function newsfeedForChild(childId: string, forAccountId?: string): 
   const rows = await queryAll(
     `SELECT p.*, a.full_name AS author_name,
             (SELECT COUNT(*) FROM newsfeed_like l WHERE l.post_id = p.id) AS like_count,
+            CASE WHEN p.allow_comments = 0 THEN 0
+                 ELSE (SELECT COUNT(*) FROM newsfeed_comment c WHERE c.post_id = p.id)
+            END AS comment_count,
             EXISTS(SELECT 1 FROM newsfeed_like l WHERE l.post_id = p.id AND l.account_id = ?) AS liked
      FROM newsfeed_post p
      JOIN newsfeed_tag t ON t.post_id = p.id
@@ -3019,18 +3024,27 @@ export async function newsfeedForChild(childId: string, forAccountId?: string): 
     forAccountId ?? "",
     childId
   );
-  const results: Row[] = rows.map((row) => ({ ...row, likers: [] }));
+  const results: Row[] = rows.map((row) => ({ ...row, likers: [], comments: [] }));
   if (rows.length > 0) {
     const byId = new Map<string, Row>(rows.map((row, i) => [String(row.id), results[i]]));
     const postIds = rows.map((row) => String(row.id));
     const placeholders = postIds.map(() => "?").join(", ");
-    const likeRows = await queryAll(
-      `SELECT l.post_id, a.id, a.full_name, a.role
-       FROM newsfeed_like l JOIN account a ON a.id = l.account_id
-       WHERE l.post_id IN (${placeholders})
-       ORDER BY lower(a.full_name) ASC, a.id ASC`,
-      ...postIds
-    );
+    const [likeRows, commentRows] = await Promise.all([
+      queryAll(
+        `SELECT l.post_id, a.id, a.full_name, a.role
+         FROM newsfeed_like l JOIN account a ON a.id = l.account_id
+         WHERE l.post_id IN (${placeholders})
+         ORDER BY lower(a.full_name) ASC, a.id ASC`,
+        ...postIds
+      ),
+      queryAll(
+        `SELECT c.*, a.full_name
+         FROM newsfeed_comment c JOIN account a ON a.id = c.account_id
+         WHERE c.post_id IN (${placeholders})
+         ORDER BY c.created_at ASC`,
+        ...postIds
+      ),
+    ]);
     for (const likeRow of likeRows as Array<Row & { post_id: string }>) {
       const post = byId.get(String(likeRow.post_id));
       if (post) {
@@ -3039,6 +3053,14 @@ export async function newsfeedForChild(childId: string, forAccountId?: string): 
           full_name: likeRow.full_name,
           role: likeRow.role,
         });
+      }
+    }
+    for (const commentRow of commentRows as Array<Row & { post_id: string }>) {
+      const post = byId.get(String(commentRow.post_id));
+      // KID-2569/KID-2590 fix: comments-off posts hide their comments from
+      // every feed read, including the child profile feed.
+      if (post && Number(post.allow_comments ?? 1) !== 0) {
+        (post.comments as unknown[]).push(commentRow);
       }
     }
   }

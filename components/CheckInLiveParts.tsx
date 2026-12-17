@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { fmtTimeFor, tr, type Dict, type Locale } from "@/lib/i18n";
 import { subscribeCheckInLive, type CheckInLiveEvent } from "@/lib/checkin-live";
+import { subscribeBusLive } from "@/lib/bus-live";
 
 function useChildCheckInEvent(childId: string, listener: (event: CheckInLiveEvent) => void) {
   useEffect(
@@ -150,18 +151,36 @@ export function RosterStatusCell({
 
 export function RosterBusCell({
   childId,
-  label,
-  active,
+  phase,
+  dict,
 }: {
   childId: string;
-  label: string | null;
-  active: boolean;
+  phase: string | null;
+  dict: Dict;
 }) {
-  const [state, setState] = useState({ label, active });
-  useEffect(() => setState({ label, active }), [label, active]);
-  useChildCheckInEvent(childId, () => setState({ label: null, active: false }));
-  return state.label ? (
-    <span className={`badge ${state.active ? "badge-green" : "badge-gray"}`}>{state.label}</span>
+  const [livePhase, setLivePhase] = useState<string | null>(phase);
+  useEffect(() => setLivePhase(phase), [phase]);
+  useEffect(
+    () =>
+      subscribeBusLive((event) => {
+        if (event.childId === childId) setLivePhase(event.phase);
+      }),
+    [childId]
+  );
+  // KID-2590 fix: an inline manual write supersedes the current bus phase;
+  // a bus side-effect check-in/out shares the bus timestamp and keeps it.
+  useChildCheckInEvent(childId, (event) => {
+    if (event.source !== "bus") setLivePhase(null);
+  });
+  const label =
+    livePhase === "morning_on" ? tr(dict, "attendance.busOnMorning")
+    : livePhase === "morning_off" ? tr(dict, "attendance.busOffMorning")
+    : livePhase === "afternoon_on" ? tr(dict, "attendance.busOnAfternoon")
+    : livePhase === "afternoon_off" ? tr(dict, "attendance.busOffAfternoon")
+    : null;
+  const active = livePhase === "morning_on" || livePhase === "afternoon_on";
+  return label ? (
+    <span className={`badge ${active ? "badge-green" : "badge-gray"}`}>{label}</span>
   ) : (
     <span className="badge">—</span>
   );
@@ -185,7 +204,7 @@ export function RosterCheckedInCell({
   const [state, setState] = useState({ at, sourceBus });
   useEffect(() => setState({ at, sourceBus }), [at, sourceBus]);
   useChildCheckInEvent(childId, (event) => {
-    if (event.type === "in") setState({ at: event.recordedAt, sourceBus: false });
+    if (event.type === "in") setState({ at: event.recordedAt, sourceBus: event.source === "bus" });
   });
   return (
     <>
@@ -220,7 +239,7 @@ export function RosterCheckedOutCell({
   const [state, setState] = useState({ at, sourceBus, autoOut });
   useEffect(() => setState({ at, sourceBus, autoOut }), [at, sourceBus, autoOut]);
   useChildCheckInEvent(childId, (event) => {
-    if (event.type === "out") setState({ at: event.recordedAt, sourceBus: false, autoOut: false });
+    if (event.type === "out") setState({ at: event.recordedAt, sourceBus: event.source === "bus", autoOut: false });
   });
   return (
     <>
