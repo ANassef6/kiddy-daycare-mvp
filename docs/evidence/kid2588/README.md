@@ -80,8 +80,8 @@ fixtures left in staging (`KID-2587 Uniform test` survey with 1 response;
 
 ## Founder test and production cut
 
-Pending founder sign-off on staging. Production cut waits for that approval,
-then follows `docs/STAGING.md`: merge/push `staging` to `master`, build with the
-Chatwoot build values, deploy `kiddy-web`, and re-run
-`node scripts/verify-chatwoot-bundle.mjs https://kiddyapp.net`.
-No database migration is part of this change.
+The founder accepted the staging sign-off card
+`fd01fd20-5341-4557-81c0-272b82201227` at 2026-12-17T09:20:24Z. Production cut
+completed on 2026-12-17 (release PR #240, merge commit `1e5ebbf`, Worker version
+`310f0d70`); see [`prod-cut.md`](prod-cut.md). No database migration is part of
+this change.
