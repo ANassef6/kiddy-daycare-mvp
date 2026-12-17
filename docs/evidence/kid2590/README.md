@@ -159,3 +159,120 @@ Staging verification is complete and the founder sign-off card is pending.
 Production cut (merge `staging` into `master`, Chatwoot bundle smoke and
 SHA-verified chunks) will be recorded in `prod-cut.md` after founder sign-off.
 No database migration is part of this change.
+
+---
+
+# KID-2590 follow-up — staging rejection fixes
+
+Date: 2026-12-17. Author: Cody.
+
+The founder rejected staging sign-off card `3ce4d189-f0a0-4009-a62e-b6e210b7655a`
+with three points:
+
+1. **On bus (to daycare) / Arrived at daycare still refreshed the whole page.**
+   Root cause: `components/BusStatusButtons.tsx` still called `router.refresh()`
+   and `busStatusAction` still called `revalidatePath("/portal/attendance")`
+   after a successful transition. Fixed by an inline mode on `busStatusAction`
+   (returns `childId`, `type`, `phase`, `next`, `dayCount`, `inserted`,
+   `sideEffect`, `recordedAt`) and a `lib/bus-live.ts` client event. The bus
+   row cell, the status/checked-in/checked-out cells and the row check-in/out
+   control update in place; no `router.refresh`, `revalidatePath`, or
+   navigation runs for the inline path. The bus auto check-in/out side effect
+   also emits the existing `CheckInLiveEvent` with `source: "bus"` so the
+   roster keeps its bus timestamp (KID-2504) instead of treating it as stale.
+2. **Comments were not beneath the post with a collapse option on every feed.**
+   `NewsfeedEngagement` now renders a collapsible comments block beneath every
+   post (`Hide comments` / `Show comments`, `aria-expanded`/`aria-controls`,
+   localized EN/AR). The parent feed and staff feed already used this
+   component; the child profile feed (`app/child/[id]/page.tsx`) now uses it
+   too and `newsfeedForChild` returns `comments` + `comment_count` with the
+   KID-2569 comments-off read gate intact. New comments still append in place
+   and clear the composer with no route reload.
+3. **Audit of other screen activities.** Converted remaining in-page
+   state/status interactions to inline mode (no navigation/reload), keeping
+   all server-side permission/policy/audit checks unchanged and preserving the
+   legacy redirect for non-inline callers:
+   - Attendance: bus transitions + delete attendance record (`AttendanceHistoryList`).
+   - Staff daily report save (`DailyReportForm`, inline saved/error state; date
+     navigation remains a real navigation as specified, and the saved event
+     clears the unsaved-changes guard).
+   - Notifications: mark one / mark all read (`NotificationsCenter`), with the
+     bell unread badge updated through `lib/notifications-live.ts`.
+   - Incidents: parent/staff acknowledge (`AcknowledgeIncidentButton`).
+   - Consents: parent approve/deny (`ConsentDecision`).
+   - Parent forms/surveys: open + submit inline, duplicate-response refusal
+     inline (`ParentFormCard` + `submitFormAction` inline result).
+   - Newsfeed photo tags: save in place (`NewsfeedMediaViewer`).
+   - Form publishing / share-link generation in place (`FormsTable`).
+   - Status selects: billing status (finance + child billing), supply status,
+     support ticket status, form-response status (`InlineSelectForm`).
+   - Settings/preferences saves: staff notification prefs, parent notification
+     prefs, parent permissions, newsfeed comments default, messenger settings
+     (`InlineSaveForm`).
+   - New EN/AR keys: `newsfeed.showComments`, `newsfeed.hideComments`,
+     `common.saved`, `common.saveFailed`.
+
+   Route-changing actions (date navigation, opening a thread, creating a new
+   record that changes the page context, file uploads, login/logout) remain
+   normal navigations. No database migration is part of this follow-up.
+
+## Follow-up checks
+
+| Check | Result |
+| --- | --- |
+| `npx tsc --noEmit` | exit 0 |
+| `npx eslint` on all changed source/test files | exit 0 (3 pre-existing `<img>` warnings) |
+| `npx vitest run tests/unit/kid2590-inline-interactions.test.tsx` | 26/26 pass |
+| `npx vitest run tests/unit/kid2590-inline-interactions.test.tsx tests/unit/kid2569-communication-settings.test.ts tests/unit/kid2570-parent-settings.test.ts tests/unit/kid685-portal-notifications.test.tsx tests/unit/kid2587-survey-response-guards.test.tsx tests/unit/kid2588-scroll-responses.test.tsx tests/unit/kid2589-inline-interactions.test.tsx tests/unit/kid2534-consent-incident-idor.test.ts tests/unit/kid472-report-today.test.tsx tests/unit/kid472-daily-report-date-nav.test.tsx tests/unit/kid2532-bus-button-dim.test.tsx tests/unit/kid2487-newsfeed-likes-tags.test.ts` | 125/125 pass |
+| `npx opennextjs-cloudflare build` (staging build inputs below) | exit 0 |
+
+Pre-existing unrelated baseline failures remain: `kid368-def004-ar-i18n`
+newsfeed markup assertion (`0 likes · 0 comments` contiguous string) and
+`kid2504-badge-render` (`data-label="Checked out"` text assertion), both
+already recorded in KID-2588/KID-2589 evidence.
+
+## Follow-up staging deploy
+
+| Item | Value |
+| --- | --- |
+| Branch / commit | `kid2590-inline-interactions` / `staging` at `bbfc10b` |
+| Worker | `kiddy-web-staging` |
+| Deployed version | `c84de306-d20f-4882-8ec5-a2fdb17a9d28` |
+| Deploy message | `KID-2590-staging-bbfc10b` |
+| Canonical URL | https://staging.kiddyapp.net |
+| `GET /login` | HTTP 200 |
+| `GET /portal/newsfeed` (signed out) | 307 -> `/login` |
+| `GET /child/newsfeed` (signed out) | 307 -> `/login` |
+| Chatwoot bundle smoke | OK — `https://chatwoot.kiddyapp.net` inlined in `/_next/static/chunks/app/layout-455d7be2dfd64e51.js`; token checked |
+| Chunk SHA-256 verification | 13 served chunks match the local `.open-next` build — [`chunk-sha-verify.json`](./chunk-sha-verify.json) |
+
+## Follow-up browser verification (staging.kiddyapp.net)
+
+Headless Chrome (Playwright), raw results in
+[`browser-verification-fix.json`](./browser-verification-fix.json). Every step
+sets a fresh JS sentinel, records `performance.timeOrigin` and attaches a load
+counter before the click, then checks the sentinel, time origin, load events,
+URL and scroll position after the action.
+
+| Flow | Result | Evidence |
+| --- | --- | --- |
+| Attendance roster: `On bus (home)` on a child row | no reload; bus cell updates to `On bus (home)`, next action enables; scroll preserved; URL unchanged | [`attendance-bus-inline-desktop.png`](./attendance-bus-inline-desktop.png) |
+| Attendance roster: `Dropped off at home` | no reload; bus cell `Dropped off at home`; status flips to `Checked out` (auto side effect); URL unchanged | same JSON (`attendance.bus-off`) |
+| Attendance: row `Check in` restore | no reload; status flips back to `Checked in`; URL unchanged | same JSON (`attendance.restore-checkin-2`) |
+| Parent `/child/newsfeed` post comments collapse | no reload; comments block collapses beneath the post; toggle becomes `Show comments`; scroll preserved; URL unchanged | [`parent-newsfeed-comments-collapsed-desktop.png`](./parent-newsfeed-comments-collapsed-desktop.png) |
+| Parent `/child/newsfeed` post comments expand | no document reload; same sentinel/timeOrigin; comments visible with existing `QA parent regression comment`; URL unchanged | isolated recheck in JSON (`recheck` — 0 load events) |
+| Parent `/child/newsfeed` inline comment | no reload; new comment appears beneath the post; composer clears; URL unchanged; no `?commentError=` | [`parent-newsfeed-comments-inline-desktop.png`](./parent-newsfeed-comments-inline-desktop.png) |
+| Parent `/child/<Layla>` profile Newsfeed | comments visible under the post with `Hide comments` toggle + composer; collapse/expand each no reload, URL unchanged | [`child-profile-comments-desktop.png`](./child-profile-comments-desktop.png) |
+
+The only console message in the run is the pre-existing missing
+`/favicon.ico` 404; page errors and HTTP errors are both empty. The
+morning/afternoon bus labels share the same component and server action; the
+staging fixture children had already completed the morning cycle, so the
+recorded run exercised the afternoon pair (`On bus (home)` → `Dropped off at
+home`) after the auto-checkout sweep, and the same inline path was used for
+morning transitions during preparation.
+
+## Founder re-test
+
+The staging follow-up is ready for founder re-test:
+https://staging.kiddyapp.net. Production cut remains pending founder sign-off.
