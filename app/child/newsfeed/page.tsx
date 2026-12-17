@@ -1,14 +1,14 @@
 import { requireFamilyPage } from "@/lib/require";
 import { resolveTenantInstituteId } from "@/lib/tenant";
 import { familiesForAccount,listNewsfeed } from "@/lib/store";
-import { toggleLikeAction, commentAction } from "@/lib/actions";
 import { i18nForAccount } from "@/lib/i18n-session";
 import { fmtDateTimeFor, tr } from "@/lib/i18n";
 import { recordToolUsage } from "@/lib/tool-usage";
-import type { Row } from "@/lib/db";
+import { queryGet, type Row } from "@/lib/db";
 import { signedUrlsForRefs } from "@/lib/storage";
 import { attachmentKind, mediaRefName } from "@/lib/media-limits";
-import NewsfeedLikers from "@/components/NewsfeedLikers";
+import NewsfeedLikeButton from "@/components/NewsfeedLikeButton";
+import NewsfeedEngagement from "@/components/NewsfeedEngagement";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +23,15 @@ export default async function ParentNewsfeedPage() {
   const childName = Object.fromEntries(families.map((f) => [f.id, f.first_name as string]));
 
   const iid = await resolveTenantInstituteId();
-  const allPosts = iid ? await listNewsfeed(iid, session.accountId) : [];
+  const [allPosts, viewerRow] = await Promise.all([
+    iid ? listNewsfeed(iid, session.accountId) : Promise.resolve([]),
+    queryGet("SELECT full_name FROM account WHERE id = ?", session.accountId),
+  ]);
+  const currentUser = {
+    id: String(session.accountId),
+    full_name: String(viewerRow?.full_name ?? ""),
+    role: String(session.role),
+  };
 
   const posts = childIds.length
     ? allPosts.filter((p: any) => (p.tags || []).some((t: any) => childIds.includes(String(t.id))))
@@ -51,19 +59,13 @@ export default async function ParentNewsfeedPage() {
                 <div className="small muted" dir="auto">
                   {post.author_name} · {fmtDateTimeFor(locale, post.created_at, timeZone)}
                 </div>
-                <form action={toggleLikeAction}>
-                  <input type="hidden" name="postId" value={post.id} />
-                  <button
-                    type="submit"
-                    className={post.liked ? "badge badge-green" : "badge badge-gray"}
-                    style={{ cursor: "pointer", border: "none", fontSize: 14 }}
-                    title={post.liked ? t("child.unlike") : t("child.like")}
-                    aria-label={post.liked ? t("child.unlike") : t("child.like")}
-                    aria-pressed={!!post.liked}
-                  >
-                    {post.liked ? "♥" : "♡"}
-                  </button>
-                </form>
+                <NewsfeedLikeButton
+                  postId={String(post.id)}
+                  initialLiked={!!post.liked}
+                  initialLikers={post.likers ?? []}
+                  currentUser={currentUser}
+                  dict={dict}
+                />
               </div>
               {forChild && (
                 <span className="badge badge-green mt-2" style={{ marginTop: 8 }}>
@@ -87,29 +89,18 @@ export default async function ParentNewsfeedPage() {
                     {mediaRefName(post.media_url)}
                   </a>
                 ))}
-              <div className="small muted mt-2" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-                <NewsfeedLikers likers={post.likers ?? []} count={Number(post.like_count ?? 0)} dict={dict} />
-                {Number(post.allow_comments ?? 1) !== 0 && (
-                  <span>· {t("newsfeed.commentsCount", { count: Number(post.comment_count ?? 0) })}</span>
-                )}
-              </div>
-              {/* KID-2569: a post with comments off hides existing comments and
-                  the composer; the write is also refused server-side. */}
-              {Number(post.allow_comments ?? 1) !== 0 ? (
-                <>
-                  {post.comments?.map((c: any) => (
-                    <div className="small mt-1" key={c.id}><strong>{c.full_name}:</strong> {c.body}</div>
-                  ))}
-                  <form action={commentAction} className="row mt-3">
-                    <input type="hidden" name="postId" value={post.id} />
-                    <input type="hidden" name="fromParent" value="1" />
-                    <input className="input" name="body" placeholder={t("newsfeed.addCommentPlaceholder")} required style={{ flex: 1 }} />
-                    <button className="btn btn-ghost" type="submit">{t("newsfeed.comment")}</button>
-                  </form>
-                </>
-              ) : (
-                <p className="small muted mt-2">{t("newsfeed.commentsDisabled")}</p>
-              )}
+              {/* KID-2590/KID-2569: inline like/comment updates and the
+                  comments-off composer gate; the server still refuses writes. */}
+              <NewsfeedEngagement
+                postId={String(post.id)}
+                initialLikers={post.likers ?? []}
+                initialCommentCount={Number(post.comment_count ?? 0)}
+                initialComments={post.comments ?? []}
+                allowComments={Number(post.allow_comments ?? 1) !== 0}
+                placeholder={t("newsfeed.addCommentPlaceholder")}
+                submitLabel={t("newsfeed.comment")}
+                dict={dict}
+              />
             </div>
           );
         })

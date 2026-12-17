@@ -415,6 +415,9 @@ export const en = {
     tagErrorDisabled: "The daycare turned off parent media tagging.",
     addCommentPlaceholder: "Add a comment…",
     comment: "Comment",
+    // KID-2590: inline like/comment refusal messages.
+    likeErrorForbidden: "You cannot like this post.",
+    commentErrorForbidden: "You cannot comment on this post.",
     // KID-2569: per-post comments override + the hidden-comment state.
     allowComments: "Allow comments",
     commentsDisabled: "Comments are turned off for this post.",
@@ -1048,6 +1051,7 @@ export const en = {
     deleteStatusEntry: "Delete this status entry",
     deleteStatusConfirm: "Delete this status entry? This cannot be undone.",
     statusDeleteForbiddenError: "That entry was not deleted: you can only delete your own entries from today.",
+    statusInvalidError: "That action could not be completed. Refresh the page and try again.",
     statusDeleted: "Status entry deleted.",
     mood: "Mood",
     sick: "Sick",
@@ -3268,6 +3272,9 @@ export const ar = {
     tagErrorDisabled: "أوقفت الحضانة إضافة وسوم الأطفال من قبل أولياء الأمور.",
     addCommentPlaceholder: "أضف تعليقًا…",
     comment: "تعليق",
+    // KID-2590: inline like/comment refusal messages.
+    likeErrorForbidden: "لا يمكنك الإعجاب بهذا المنشور.",
+    commentErrorForbidden: "لا يمكنك التعليق على هذا المنشور.",
     // KID-2569: per-post comments override + the hidden-comment state.
     allowComments: "السماح بالتعليقات",
     commentsDisabled: "التعليقات متوقفة لهذا المنشور.",
@@ -3873,6 +3880,7 @@ export const ar = {
     deleteStatusEntry: "حذف إدخال الحالة",
     deleteStatusConfirm: "هل تريد حذف إدخال الحالة؟ لا يمكن التراجع عن ذلك.",
     statusDeleteForbiddenError: "لم يُحذف الإدخال: يمكنك حذف إدخالاتك فقط من اليوم.",
+    statusInvalidError: "لم يُنفَّذ الإجراء. حدّث الصفحة وحاول مرة أخرى.",
     statusDeleted: "تم حذف إدخال الحالة.",
     mood: "المزاج",
     sick: "مريض",

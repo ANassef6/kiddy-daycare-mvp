@@ -121,6 +121,7 @@ import {
   updateStaffPhoto,
   updateRoomPhoto,
   toggleLike,
+  listPostLikers,
   newsfeedPostVisibleToAccount,
   setNewsfeedPhotoTags,
   saveWorkingHours,
@@ -2209,12 +2210,17 @@ export async function commentAction(formData: FormData) {
   await assertFamilyAction(me, "comment");
   const postId = String(formData.get("postId") ?? "");
   const back = formData.get("fromParent") === "1" ? "/child/newsfeed" : "/portal/newsfeed";
+  // KID-2590: the client composer asks for an inline result so the new comment
+  // appends under the post without navigating; non-inline callers keep the
+  // legacy redirect and query-param refusal.
+  const inline = String(formData.get("inline") ?? "") === "1";
   // KID-2535/F-03: resolve the post and enforce the newsfeed visibility rule
   // BEFORE any write. A foreign-tenant post (or one this account cannot see in
   // the request tenant) is refused with no comment row and no audit side effect.
   const instituteId = await firstInstituteId();
   if (!postId || !instituteId || !(await newsfeedPostVisibleToAccount(instituteId, me.accountId, me.role, postId))) {
     console.error("KID-2535 refused a comment on an invisible or foreign post:", me.email);
+    if (inline) return { ok: false as const, error: "forbidden" as const };
     redirect(withQueryParam(back, "commentError", "forbidden"));
   }
   // KID-2569: a post with comments off refuses every write server-side, not
@@ -2225,6 +2231,7 @@ export async function commentAction(formData: FormData) {
     instituteId
   );
   if (Number(postRow?.allow_comments ?? 1) === 0) {
+    if (inline) return { ok: false as const, error: "closed" as const };
     redirect(withQueryParam(back, "commentError", "closed"));
   }
   const comment = await addComment(
@@ -2235,7 +2242,10 @@ export async function commentAction(formData: FormData) {
   );
   // The tenant-constrained write can only refuse if the row moved between the
   // visibility check and the insert — treat it as a refusal, never an audit.
-  if (!comment) redirect(withQueryParam(back, "commentError", "forbidden"));
+  if (!comment) {
+    if (inline) return { ok: false as const, error: "forbidden" as const };
+    redirect(withQueryParam(back, "commentError", "forbidden"));
+  }
   // KID-477: comments join the audit trail with their post link only.
   await recordAuditEvent({
     instituteId: String(instituteId),
@@ -2246,6 +2256,19 @@ export async function commentAction(formData: FormData) {
     summary: "Commented on a newsfeed post",
     metadata: { postId: String(comment.post_id) },
   });
+  if (inline) {
+    const author = await queryGet("SELECT full_name FROM account WHERE id = ?", me.accountId);
+    return {
+      ok: true as const,
+      postId,
+      comment: {
+        id: String(comment.id),
+        full_name: String(author?.full_name ?? ""),
+        body: String(comment.body ?? ""),
+        created_at: String(comment.created_at ?? ""),
+      },
+    };
+  }
   redirect(back);
 }
 
@@ -3018,15 +3041,19 @@ export async function saveChildStatusAction(formData: FormData) {
   const kind = String(formData.get("kind") ?? "").trim();
   const value = String(formData.get("value") ?? "").trim();
   const recordedAt = String(formData.get("recordedAt") ?? "").trim();
+  // KID-2590: the daily-page client panel asks for an inline result so the
+  // status log updates in place instead of reloading the whole child profile.
+  const inline = String(formData.get("inline") ?? "") === "1";
   // KID-472 item 4: stay on the daily tab of the date the staff member was
   // viewing (status logging itself stays today-anchored, "logged instantly").
   // KID-536: the fallback is the same UTC todayIso() as every other surface.
   const dailyHref = `/portal/children/${childId}?tab=daily&date=${encodeURIComponent(
     configuredReportDate(formData.get("statusDate"), todayIso())
   )}`;
+  let created: Record<string, unknown> | undefined;
   if (childId && kind && value) {
     try {
-      await logChildStatus({
+      created = await logChildStatus({
         childId,
         kind,
         value,
@@ -3049,10 +3076,27 @@ export async function saveChildStatusAction(formData: FormData) {
                 : err.reason === "checked-out"
                   ? "checked_out"
                   : "duplicate";
+        if (inline) return { ok: false as const, error: code };
         redirect(`${dailyHref}&error=${code}`);
       }
       throw err;
     }
+  }
+  if (inline) {
+    if (!created) return { ok: false as const, error: "invalid" as const };
+    const actor = await queryGet("SELECT full_name FROM account WHERE id = ?", me.accountId);
+    return {
+      ok: true as const,
+      entry: {
+        id: String(created.id),
+        kind: String(created.kind),
+        value: String(created.value),
+        note: created.note == null ? null : String(created.note),
+        recorded_by_name: actor?.full_name ? String(actor.full_name) : null,
+        recorded_at: String(created.recorded_at),
+        canDelete: isAdminRole(me.role) || me.role === "staff",
+      },
+    };
   }
   redirect(dailyHref);
 }
@@ -3070,7 +3114,13 @@ export async function deleteChildStatusAction(formData: FormData) {
   const dailyHref = `/portal/children/${childId}?tab=daily&date=${encodeURIComponent(
     configuredReportDate(formData.get("statusDate"), todayIso())
   )}`;
-  if (!childId || !statusId) redirect(dailyHref);
+  // KID-2590: inline delete removes the row from the client list without a
+  // redirect back to the daily tab; legacy callers keep the redirect.
+  const inline = String(formData.get("inline") ?? "") === "1";
+  if (!childId || !statusId) {
+    if (inline) return { ok: false as const, error: "invalid" as const };
+    redirect(dailyHref);
+  }
   await assertChildInScope(childId, me);
 
   const entry = await queryGet(
@@ -3078,7 +3128,10 @@ export async function deleteChildStatusAction(formData: FormData) {
     statusId,
     childId
   );
-  if (!entry) redirect(dailyHref);
+  if (!entry) {
+    if (inline) return { ok: false as const, error: "invalid" as const };
+    redirect(dailyHref);
+  }
 
   const child = await getChild(childId);
   const instituteId = String(child?.institute_id ?? "");
@@ -3093,7 +3146,10 @@ export async function deleteChildStatusAction(formData: FormData) {
     (me.role === "staff" &&
       String(entry.recorded_by_account_id ?? "") === me.accountId &&
       entryDay === currentDay);
-  if (!allowed) redirect(`${dailyHref}&error=delete_forbidden`);
+  if (!allowed) {
+    if (inline) return { ok: false as const, error: "delete_forbidden" as const };
+    redirect(`${dailyHref}&error=delete_forbidden`);
+  }
 
   await queryRun("DELETE FROM child_status WHERE id = ? AND child_id = ?", statusId, childId);
   await recordAuditEvent({
@@ -3111,6 +3167,7 @@ export async function deleteChildStatusAction(formData: FormData) {
       recordedByAccountId: entry.recorded_by_account_id ?? null,
     },
   });
+  if (inline) return { ok: true as const, deletedId: statusId };
   redirect(`${dailyHref}&deleted=1`);
 }
 
@@ -5884,12 +5941,16 @@ export async function toggleLikeAction(formData: FormData) {
   const postId = String(formData.get("postId") ?? "");
   const referer = (await headers()).get("referer") || "/portal/newsfeed";
   const back = pathAndQuery(referer);
+  // KID-2590: client like buttons ask for the updated like state inline;
+  // legacy non-inline callers keep the old redirect behavior.
+  const inline = String(formData.get("inline") ?? "") === "1";
   if (postId) {
     // KID-2535/F-03: same visibility gate as commenting — resolve the post in
     // the request tenant first and refuse before the like row moves.
     const instituteId = await firstInstituteId();
     if (!instituteId || !(await newsfeedPostVisibleToAccount(instituteId, me.accountId, me.role, postId))) {
       console.error("KID-2535 refused a like on an invisible or foreign post:", me.email);
+      if (inline) return { ok: false as const, error: "forbidden" as const };
       redirect(withQueryParam(back, "likeError", "forbidden"));
     }
     const result = await toggleLike(postId, me.accountId, instituteId);
@@ -5909,7 +5970,22 @@ export async function toggleLikeAction(formData: FormData) {
         summary: result.liked ? "Liked a newsfeed post" : "Removed a like on a newsfeed post",
       });
     }
+    if (inline) {
+      const likers = await listPostLikers(postId);
+      return {
+        ok: true as const,
+        postId,
+        liked: result.liked,
+        like_count: likers.length,
+        likers: likers.map((l: any) => ({
+          id: String(l.id),
+          full_name: String(l.full_name),
+          role: String(l.role),
+        })),
+      };
+    }
   }
+  if (inline) return { ok: false as const, error: "forbidden" as const };
   redirect(referer);
 }
 

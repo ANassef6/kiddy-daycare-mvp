@@ -24,8 +24,6 @@ import {
   updateChildDetailsAction,
   addContactAction,
   createIncidentAction,
-  saveChildStatusAction,
-  deleteChildStatusAction,
   deleteCheckInRecordAction,
   uploadPhotoAction,
   removeChildPhotoAction,
@@ -44,7 +42,7 @@ import Attribution from "@/components/Attribution";
 import { curriculumTree, ensureCurriculumSeeded } from "@/lib/curriculum";
 import ObservationModalTrigger from "@/components/ObservationModalTrigger";
 import MediaUploadForm from "@/components/MediaUploadForm";
-import StatusChipButton from "@/components/StatusChipButton";
+import ChildStatusLog from "@/components/ChildStatusLog";
 import DeleteEntryButton from "@/components/DeleteEntryButton";
 import { mediaUploadLabels } from "@/lib/media-i18n";
 import { MAX_PHOTO_UPLOAD_BYTES } from "@/lib/media-limits";
@@ -52,7 +50,7 @@ import { queryGet } from "@/lib/db";
 import { CONTACT_RELATIONSHIP_LABELS } from "@/lib/contact-relationship";
 import { i18nForAccount } from "@/lib/i18n-session";
 import { configuredReportDate, todayIso } from "@/lib/report-dates";
-import { fmtDateFor, fmtDateTimeFor, fmtTimeFor, tr, type Locale } from "@/lib/i18n";
+import { fmtDateFor, fmtDateTimeFor, tr, type Locale } from "@/lib/i18n";
 import { zonedDateKey } from "@/lib/timezone";
 import { isAdminRole } from "@/lib/role";
 import { canDeleteAttendanceRecord } from "@/lib/attendance-permissions";
@@ -60,9 +58,6 @@ import { canDeleteAttendanceRecord } from "@/lib/attendance-permissions";
 export const dynamic = "force-dynamic";
 
 const MOODS = ["happy", "okay", "fussy", "tired"] as const;
-const DIAPERS = ["wet", "soiled", "dry"] as const;
-const SLEEP_VALUES = ["fellAsleep", "wokeUp"] as const;
-const SICK_VALUES = ["yes", "no"] as const;
 
 export default async function PortalChildPage(
   props: {
@@ -468,6 +463,15 @@ function dailyReportTab(
       String(e.type) === "in" &&
       attendanceHistory.slice(0, index).some((later: any) => String(later.type) === "out")
     );
+  const statusEntries = dayStatuses.map((s: any) => ({
+    id: String(s.id),
+    kind: String(s.kind),
+    value: String(s.value),
+    note: s.note == null ? null : String(s.note),
+    recorded_by_name: s.recorded_by_name == null ? null : String(s.recorded_by_name),
+    recorded_at: String(s.recorded_at),
+    canDelete: canDeleteEntry(s),
+  }));
   return (
     <div>
       <DailyReportDateNav
@@ -536,115 +540,14 @@ function dailyReportTab(
       </div>
 
       <div className="card mb-4">
-        <h3 className="subtitle">
-          {t("profile.statusLogForDate", { date: fmtDateFor(locale, reportDate, timeZone) })}
-        </h3>
-        <p className="small muted">{t("profile.loggedInstantly")}</p>
-        <div className="row mt-2">
-          <div className="col">
-            <div className="label">{t("profile.mood")}</div>
-            <div className="row" style={{ gap: 6 }}>
-              {MOODS.map((value) => (
-                <form key={value} action={saveChildStatusAction}>
-                  <input type="hidden" name="childId" value={child.id as string} />
-                  <input type="hidden" name="kind" value="mood" />
-                  <input type="hidden" name="statusDate" value={reportDate} />
-                  <input type="hidden" name="value" value={value} />
-                  <StatusChipButton className="status-chip status-chip-mood">{mo(t, value)}</StatusChipButton>
-                </form>
-              ))}
-            </div>
-          </div>
-          <div className="col">
-            <div className="label">{t("profile.diaper")}</div>
-            <div className="row" style={{ gap: 6 }}>
-              {DIAPERS.map((value) => (
-                <form key={value} action={saveChildStatusAction}>
-                  <input type="hidden" name="childId" value={child.id as string} />
-                  <input type="hidden" name="kind" value="diaper" />
-                  <input type="hidden" name="statusDate" value={reportDate} />
-                  <input type="hidden" name="value" value={value} />
-                  <StatusChipButton className="status-chip status-chip-diaper">{di(t, value)}</StatusChipButton>
-                </form>
-              ))}
-            </div>
-          </div>
-          <div className="col">
-            <div className="label">{t("profile.sleep")}</div>
-            <div className="row" style={{ gap: 6 }}>
-              {SLEEP_VALUES.map((value) => (
-                <form key={value} action={saveChildStatusAction}>
-                  <input type="hidden" name="childId" value={child.id as string} />
-                  <input type="hidden" name="kind" value="sleep" />
-                  <input type="hidden" name="statusDate" value={reportDate} />
-                  <input type="hidden" name="value" value={t(`profile.${value}`)} />
-                  <StatusChipButton className="status-chip status-chip-sleep">{t(`profile.${value}`)}</StatusChipButton>
-                </form>
-              ))}
-            </div>
-          </div>
-          <div className="col">
-            <div className="label">{t("profile.sick")}</div>
-            <div className="row" style={{ gap: 6 }}>
-              {SICK_VALUES.map((value) => (
-                <form key={value} action={saveChildStatusAction}>
-                  <input type="hidden" name="childId" value={child.id as string} />
-                  <input type="hidden" name="kind" value="sick" />
-                  <input type="hidden" name="statusDate" value={reportDate} />
-                  <input type="hidden" name="value" value={value} />
-                  <StatusChipButton className="status-chip status-chip-sick">{value === "yes" ? t("child.feelingSick") : t("child.allGood")}</StatusChipButton>
-                </form>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        <form action={saveChildStatusAction} className="row mt-3" style={{ alignItems: "flex-end" }}>
-          <input type="hidden" name="childId" value={child.id as string} />
-          <input type="hidden" name="statusDate" value={reportDate} />
-          <div className="col field">
-            <label className="label">{t("profile.customEntry")}</label>
-            <div className="row">
-              <select className="select" name="kind" defaultValue="mood" style={{ maxWidth: 130 }}>
-                <option value="mood">{t("profile.mood")}</option>
-                <option value="diaper">{t("profile.diaper")}</option>
-                <option value="sleep">{t("profile.sleep")}</option>
-                <option value="sick">{t("profile.sick")}</option>
-              </select>
-              <input className="input" name="value" required placeholder="e.g. 'Rash on arm' or '12:45-13:30'" />
-            </div>
-          </div>
-          <div className="col field"><label className="label">{t("profile.note")}</label><input className="input" name="note" placeholder={t("profile.optional")} /></div>
-          <div><button className="btn btn-ghost" type="submit">{t("profile.logStatus")}</button></div>
-        </form>
-
-        {dayStatuses.length === 0 ? (
-          <p className="muted small mt-3">{t("profile.noStatusYet")}</p>
-        ) : (
-          <div className="mt-3" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            {dayStatuses.map((s: any) => (
-              <div className="list-item small daily-log-item" key={s.id}>
-                <span className={`status-chip status-chip-${String(s.kind)}`}>{kindName(String(s.kind), t)}</span>
-                <div>
-                  <strong>{displayValue(String(s.kind), String(s.value), t)}</strong>
-                  {s.note ? <span className="muted"> — {s.note}</span> : null}
-                </div>
-                <span className="muted">{time(s.recorded_at, locale, timeZone)}{s.recorded_by_name ? ` · ${s.recorded_by_name}` : ""}</span>
-                {canDeleteEntry(s) && (
-                  <form action={deleteChildStatusAction} style={{ marginLeft: 8 }}>
-                    <input type="hidden" name="childId" value={child.id as string} />
-                    <input type="hidden" name="statusId" value={String(s.id)} />
-                    <input type="hidden" name="statusDate" value={reportDate} />
-                    <DeleteEntryButton
-                      label={t("profile.deleteStatusEntry")}
-                      confirmText={t("profile.deleteStatusConfirm")}
-                    />
-                  </form>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
+        <ChildStatusLog
+          childId={String(child.id)}
+          statusDate={reportDate}
+          initialEntries={statusEntries}
+          dict={dict}
+          locale={locale}
+          timeZone={timeZone}
+        />
       </div>
 
       <div className="card mb-4">
@@ -1016,32 +919,7 @@ function pendingInviteIdForContact(
   return invite ? String(invite.id) : null;
 }
 function capital(s: unknown) { const v = String(s ?? ""); return v.charAt(0).toUpperCase() + v.slice(1); }
-function time(v?: unknown, loc: "en" | "ar" = "en", timeZone: string = "Africa/Cairo"): string {
-  if (!v) return "—";
-  return fmtTimeFor(loc, v, timeZone) || "—";
-}
-function displayValue(kind: string, value: string, t: any): string {
-  if (kind === "sick" && value === "yes") return t("child.feelingSick");
-  if (kind === "sick" && value === "no") return t("child.allGood");
-  if (kind === "mood") return mo(t, value as any);
-  if (kind === "diaper") return di(t, value as any);
-  if (kind === "sleep") return value === "Fell asleep" || value === "Woke up" ? value : cap(value);
-  return cap(value);
-}
 function mo(t: any, value: string): string {
   if (value === "happy" || value === "okay" || value === "fussy" || value === "tired") return t(`profile.${value}`);
   return cap(value);
-}
-function di(t: any, value: string): string {
-  if (value === "wet") return t("profile.wet");
-  if (value === "soiled") return t("profile.soiled");
-  if (value === "dry") return t("profile.dryCheck");
-  return cap(value);
-}
-function kindName(kind: string, t: any): string {
-  if (kind === "mood") return t("child.mood");
-  if (kind === "sleep") return t("child.sleep");
-  if (kind === "diaper") return t("child.diaper");
-  if (kind === "sick") return t("child.sickToday");
-  return cap(kind);
 }
