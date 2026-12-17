@@ -1,6 +1,8 @@
-import { getFormByShareToken } from "@/lib/store";
+import { findFormResponseForRespondent, getFormByShareToken } from "@/lib/store";
 import { safeJson } from "@/lib/helpers";
 import { submitPublicFormAction } from "@/lib/actions";
+import { readSessionFromCookieValue } from "@/lib/auth";
+import { FORM_RESPONDENT_COOKIE, formRespondentAnonKey, readFormRespondentId } from "@/lib/form-responses";
 import { cookies } from "next/headers";
 import { LANG_COOKIE, getDictionary, localeOf, tr } from "@/lib/i18n";
 
@@ -14,12 +16,13 @@ type Field = { id: string; label: string; type: string; required?: boolean; opti
 export default async function PublicFormFillPage(
   props: {
     params: Promise<{ token: string }>;
-    searchParams: Promise<{ sent?: string }>;
+    searchParams: Promise<{ sent?: string; already?: string }>;
   }
 ) {
   const searchParams = await props.searchParams;
   const params = await props.params;
-  const cookieLang = (await cookies()).get(LANG_COOKIE)?.value;
+  const cookieStore = await cookies();
+  const cookieLang = cookieStore.get(LANG_COOKIE)?.value;
   const dict = getDictionary(localeOf(cookieLang));
   const form = await getFormByShareToken(params.token);
   if (!form) return <p className="muted">{tr(dict, "formsPublic.invalidLink")}</p>;
@@ -29,6 +32,21 @@ export default async function PublicFormFillPage(
       <div className="card" style={{ maxWidth: 560, margin: "40px auto" }}>
         <h1 className="title">{tr(dict, "formsPublic.thanksTitle")}</h1>
         <p className="muted">{tr(dict, "formsPublic.thanksBody", { title: form.title })}</p>
+      </div>
+    );
+  }
+  // KID-2587: one response per parent — match by signed-in account id and by
+  // the respondent cookie set on the first public-path submit from this browser.
+  const session = readSessionFromCookieValue(cookieStore.get("kiddy_sess")?.value);
+  const accountId = session?.accountId;
+  const respondentId = readFormRespondentId(cookieStore.get(FORM_RESPONDENT_COOKIE)?.value);
+  const respondentKey = respondentId ? formRespondentAnonKey(respondentId) : undefined;
+  const existing = await findFormResponseForRespondent(String(form.id), { accountId, respondentKey });
+  if (searchParams.already || existing) {
+    return (
+      <div className="card" style={{ maxWidth: 560, margin: "40px auto" }}>
+        <h1 className="title">{tr(dict, "formsPublic.alreadyTitle")}</h1>
+        <p className="muted">{tr(dict, "formsPublic.alreadyBody", { title: form.title })}</p>
       </div>
     );
   }

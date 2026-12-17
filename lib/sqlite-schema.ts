@@ -494,6 +494,9 @@ export function sqliteSchema(db: any): void {
     child_id TEXT REFERENCES child(id) ON DELETE CASCADE,
     answers_json TEXT NOT NULL DEFAULT '{}',
     status TEXT NOT NULL DEFAULT 'new',
+    -- KID-2587: per-respondent dedupe key ('account:<id>' / 'anon:<uuid>').
+    -- Legacy duplicate rows keep NULL and are kept (mirror of migration 0072).
+    respondent_key TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
@@ -1488,6 +1491,10 @@ export function sqliteSchema(db: any): void {
     if (!frCols.some((c) => c.name === "status")) {
       db.exec("ALTER TABLE form_response ADD COLUMN status TEXT NOT NULL DEFAULT 'new'");
     }
+    // KID-2587: respondent dedupe key (mirror of 0072). Legacy rows stay NULL.
+    if (frCols.length > 0 && !frCols.some((c) => c.name === "respondent_key")) {
+      db.exec("ALTER TABLE form_response ADD COLUMN respondent_key TEXT");
+    }
   } catch {}
   try {
     const inviteCols = db.prepare("PRAGMA table_info(invite)").all() as { name: string }[];
@@ -1807,6 +1814,13 @@ export function sqliteSchema(db: any): void {
     "form_response",
     ["form_id", "status"],
     "CREATE INDEX IF NOT EXISTS idx_form_resp_status ON form_response (form_id, status)"
+  );
+  // KID-2587: one keyed response per form; legacy NULL-keyed duplicates stay.
+  createIndexIfColumns(
+    db,
+    "form_response",
+    ["form_id", "respondent_key"],
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_form_resp_respondent_unique ON form_response (form_id, respondent_key) WHERE respondent_key IS NOT NULL"
   );
   createIndexIfColumns(
     db,

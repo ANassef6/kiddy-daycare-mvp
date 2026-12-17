@@ -36,8 +36,10 @@ export default async function PortalSurveysPage({ searchParams }: { searchParams
   const childNames = new Map(
     children.map((c: any) => [String(c.id), `${String(c.first_name)} ${String(c.last_name)}`.trim()])
   );
-  const viewId = params.view;
-  const active = surveys.find((f: any) => f.id === viewId);
+  // KID-2587: viewId is a string from searchParams while f.id may be numeric
+  // on Postgres; compare as strings so the responses panel actually renders.
+  const viewId = params.view ? String(params.view) : undefined;
+  const active = viewId ? surveys.find((f: any) => String(f.id) === viewId) : undefined;
   const responses = active ? await formResponses(active.id) : [];
 
   return (

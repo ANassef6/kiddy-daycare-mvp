@@ -47,8 +47,10 @@ export default async function PortalFormsPage(
   if (!instituteId) return <p className="muted">{tr(dict, "formsAdmin.noInstitute")}</p>;
   await recordToolUsage({ instituteId: String(instituteId ?? "") || null, accountId: session.accountId, toolKey: "forms", source: "portal", metadata: null });
   const forms = await listForms(instituteId);
-  const viewId = searchParams.view;
-  const active = forms.find((f: any) => f.id === viewId);
+  // KID-2587: searchParams.view is a string while f.id may be numeric on
+  // Postgres; compare as strings so the submissions funnel actually renders.
+  const viewId = searchParams.view ? String(searchParams.view) : undefined;
+  const active = viewId ? forms.find((f: any) => String(f.id) === viewId) : undefined;
 
   // KID-86 #10: Inquiries live inside Smart Forms — every submission across all
   // forms, each row showing the source form title, with a filter by form.
