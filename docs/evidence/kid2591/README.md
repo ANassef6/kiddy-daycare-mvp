@@ -65,3 +65,11 @@ Raw checks are in [`staging-verification.json`](./staging-verification.json).
 | Settings item order in rendered `<aside>` | `General` → `Opening` → `Closings` → `Parents` → `Newsfeed posts` → `Messenger` |
 | All six Settings hrefs | present and unchanged |
 | Served portal layout chunk | `/_next/static/chunks/app/portal/layout-6e4f79de9e70b888.js`; SHA-256 matches local build, no `settingsCommunication` key, `settingsNewsfeed` / `settingsMessenger` present |
+
+## Production cut
+
+The founder pre-authorized an immediate production push with no staging gate.
+`staging` was merged into `master` at merge commit `51a018a` (PR #246); CI
+Verify and `audit` passed. Production was deployed and verified — full cut
+record, live checks, Chatwoot bundle smoke and SHA-verified chunks are in
+[`prod-cut.md`](./prod-cut.md). No database migration is part of this change.
