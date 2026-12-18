@@ -131,8 +131,6 @@ export const en = {
     settingsClosings: "Closings",
     // KID-2570: the Parents submenu item inside the Settings group.
     settingsParents: "Parents",
-    // KID-2569: the Communication section of the Settings group.
-    settingsCommunication: "Communication",
     settingsNewsfeed: "Newsfeed posts",
     settingsMessenger: "Messenger",
     centerDetails: "Center details",
@@ -3007,8 +3005,6 @@ export const ar = {
     settingsOpening: "أوقات العمل",
     settingsClosings: "أيام الإغلاق",
     settingsParents: "أولياء الأمور",
-    // KID-2569: the Communication section of the Settings group.
-    settingsCommunication: "التواصل",
     settingsNewsfeed: "منشورات الأخبار",
     settingsMessenger: "الرسائل",
     centerDetails: "بيانات المركز",

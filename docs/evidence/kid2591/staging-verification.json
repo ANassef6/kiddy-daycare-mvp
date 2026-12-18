@@ -1,0 +1,68 @@
+{
+  "verifiedAt": "2026-12-18T07:34:31.398Z",
+  "base": "https://staging.kiddyapp.net",
+  "commit": "2a36ec5",
+  "deployedVersion": "8ad950ce-adf9-4f8d-9b65-80ea696397e7",
+  "authGate": {
+    "/portal/settings": {
+      "status": 307,
+      "location": "https://staging.kiddyapp.net/login"
+    },
+    "/portal/settings/newsfeed": {
+      "status": 307,
+      "location": "https://staging.kiddyapp.net/login"
+    },
+    "/portal/settings/messenger": {
+      "status": 307,
+      "location": "https://staging.kiddyapp.net/login"
+    }
+  },
+  "loginPage": {
+    "status": 200
+  },
+  "signedInOwner": {
+    "login": "POST /api/mobile/login -> 200, role owner",
+    "page": "GET /portal/settings -> 200",
+    "sidebar": {
+      "hasPortalNavSectionCaption": false,
+      "mentionsCommunication": false,
+      "itemLabels": [
+        "General",
+        "Opening",
+        "Closings",
+        "Parents",
+        "Newsfeed posts",
+        "Messenger"
+      ],
+      "labelsInOrder": true,
+      "orderOffsets": [
+        2984,
+        3058,
+        3133,
+        3208,
+        3283,
+        3366
+      ],
+      "allHrefsPresent": true,
+      "hrefs": [
+        "/portal/settings",
+        "/portal/settings/opening",
+        "/portal/settings/closings",
+        "/portal/settings/parents",
+        "/portal/settings/newsfeed",
+        "/portal/settings/messenger"
+      ]
+    }
+  },
+  "chatwootBundleSmoke": {
+    "exitCode": 0,
+    "output": "KID-2538 smoke: OK — https://chatwoot.kiddyapp.net is inlined in the deployed bundle (/_next/static/chunks/app/layout-a8a3ab6d3c8c2bae.js; token checked)."
+  },
+  "servedChunks": {
+    "allMatchLocalBuild": true,
+    "count": 12,
+    "portalLayoutChunk": "/_next/static/chunks/app/portal/layout-6e4f79de9e70b888.js",
+    "portalLayoutContainsSettingsCommunicationKey": false,
+    "portalLayoutContainsSettingsMessenger": true
+  }
+}
