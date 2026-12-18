@@ -9,10 +9,12 @@ import { PAGE_CATALOG, type PageKey } from "@/lib/permissions";
 
 export type NavItem = { label: string; href: string; section?: string };
 // KID-2568: a group can carry one section caption above its items.
-// KID-2569: an item may start a new section (Settings has a
-// "Communication" section); the caption renders whenever the section changes.
+// KID-2569: an item may start a new section; the caption renders whenever the
+// section changes.
 // KID-2585: the Settings group's "Center" caption is removed — General,
 // Opening, Closings and Parents sit directly under the group label.
+// KID-2591: the Settings group's "Communication" caption is removed too —
+// Newsfeed posts and Messenger sit directly under the group label.
 export type NavGroup = { label: string; href: string; items: NavItem[]; sectionLabel?: string };
 
 // Confirmed menu tree (founder, 2026-09-13): five top-level menus. Every
@@ -22,7 +24,8 @@ export type NavGroup = { label: string; href: string; items: NavItem[]; sectionL
 // (/portal/account) live in the top-right user menu (app/portal/layout.tsx).
 // KID-2568: center settings return to the sidebar as a sixth, admin-only
 // "Settings" group after Tools (General / Opening / Closings). KID-2585:
-// the "Center" section caption is gone; the Communication section stays.
+// the "Center" section caption is gone; KID-2591 removed the Communication
+// caption as well, so every Settings item sits directly under the group.
 // The old top-right Center settings entry point is removed.
 // KID-478 item 8: Supplies and Rooms left the Tools group and sit inside the
 // Children group for admin roles (child-linked center operations); the
@@ -152,9 +155,9 @@ export function portalNav(dict: Dict, role?: string, customPages?: string[] | nu
         { label: t("nav.settingsOpening"), href: "/portal/settings/opening" },
         { label: t("nav.settingsClosings"), href: "/portal/settings/closings" },
         { label: t("nav.settingsParents"), href: "/portal/settings/parents" },
-        // KID-2569: Communication section (Newsfeed posts / Messenger).
-        { label: t("nav.settingsNewsfeed"), href: "/portal/settings/newsfeed", section: t("nav.settingsCommunication") },
-        { label: t("nav.settingsMessenger"), href: "/portal/settings/messenger", section: t("nav.settingsCommunication") },
+        // KID-2569: Newsfeed posts / Messenger. KID-2591: no section caption.
+        { label: t("nav.settingsNewsfeed"), href: "/portal/settings/newsfeed" },
+        { label: t("nav.settingsMessenger"), href: "/portal/settings/messenger" },
       ],
     });
   }

@@ -1,7 +1,7 @@
-// KID-2585: the Settings sidebar group no longer shows a "Center" section
-// heading. General / Opening / Closings / Parents sit directly under Settings;
-// every item and href stays unchanged and the Communication grouping for
-// Newsfeed posts / Messenger stays intact in both EN and AR.
+// KID-2585 + KID-2591: the Settings sidebar group shows no section captions.
+// KID-2585 removed the "Center" heading; KID-2591 removed the "Communication"
+// heading. General / Opening / Closings / Parents / Newsfeed posts / Messenger
+// sit directly under Settings with every item, order and href unchanged.
 
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -41,8 +41,24 @@ const SETTINGS_ITEMS = [
   { key: "settingsMessenger", href: "/portal/settings/messenger" },
 ] as const;
 
-describe("KID-2585: Settings group has no Center heading", () => {
-  it("keeps every Settings item and href, with no sectionLabel on the group", () => {
+function expectNoSettingsCaptions(html: string, dict: { nav: Record<string, string> }) {
+  for (const item of SETTINGS_ITEMS) {
+    expect(html).toContain(`href="${item.href}"`);
+    expect(html).toContain(dict.nav[item.key]);
+  }
+  expect(html).not.toContain("portal-nav-section");
+  expect(html).not.toMatch(/>\s*Communication\s*</);
+  expect(html).not.toMatch(/>\s*التواصل\s*</);
+  let last = -1;
+  for (const item of SETTINGS_ITEMS) {
+    const at = html.indexOf(dict.nav[item.key]);
+    expect(at).toBeGreaterThan(last);
+    last = at;
+  }
+}
+
+describe("KID-2585 + KID-2591: Settings group has no section captions", () => {
+  it("keeps every Settings item and href, with no sectionLabel or item section", () => {
     for (const dict of [dictionaries.en, dictionaries.ar]) {
       const group = portalNav(dict as never, "owner").find(
         (g) => g.href === "/portal/settings"
@@ -53,24 +69,32 @@ describe("KID-2585: Settings group has no Center heading", () => {
       expect(group!.items.map((i) => ({ label: i.label, href: i.href }))).toEqual(
         SETTINGS_ITEMS.map((item) => ({ label: t.nav[item.key], href: item.href }))
       );
+      expect(group!.items.every((i) => i.section === undefined)).toBe(true);
     }
   });
 
-  it("keeps the Communication section on Newsfeed posts and Messenger only", () => {
-    const group = portalNav(dictionaries.en as never, "admin").find(
-      (g) => g.href === "/portal/settings"
-    )!;
-    expect(group.items.map((i) => i.section)).toEqual([
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      dictionaries.en.nav.settingsCommunication,
-      dictionaries.en.nav.settingsCommunication,
-    ]);
+  it("keeps the Settings caption keys out of the EN and AR dictionaries", () => {
+    for (const dict of [dictionaries.en, dictionaries.ar]) {
+      const nav = dict.nav as unknown as Record<string, string | undefined>;
+      expect(nav.settingsCommunication).toBeUndefined();
+    }
   });
 
-  it("renders no Center heading in EN and keeps Communication before the last two items", () => {
+  it("leaves custom-role filtering untouched for the six Settings items", () => {
+    const group = portalNav(dictionaries.en as never, "staff", [
+      "settings-parents",
+      "settings-messenger",
+    ]).find((g) => g.label === dictionaries.en.nav.settings);
+    expect(group).toBeTruthy();
+    expect(group!.items.map((i) => i.href)).toEqual([
+      "/portal/settings/parents",
+      "/portal/settings/messenger",
+    ]);
+    expect(group!.sectionLabel).toBeUndefined();
+    expect(group!.items.every((i) => i.section === undefined)).toBe(true);
+  });
+
+  it("renders no section captions in EN and keeps the Settings items in order", () => {
     const html = renderToStaticMarkup(
       <PortalSidebar
         brandName="Sunshine Daycare"
@@ -80,24 +104,10 @@ describe("KID-2585: Settings group has no Center heading", () => {
       />
     );
     const sidebar = html.slice(html.indexOf('<aside class="shell-side"'));
-    expect(sidebar).not.toMatch(/>\s*Center\s*</);
-    const sections = sidebar.match(/<div class="portal-nav-section"[^>]*>[^<]*<\/div>/g) ?? [];
-    expect(sections).toHaveLength(1);
-    expect(sections[0]).toContain(dictionaries.en.nav.settingsCommunication);
-    for (const item of SETTINGS_ITEMS) {
-      expect(sidebar).toContain(`href="${item.href}"`);
-      expect(sidebar).toContain(dictionaries.en.nav[item.key]);
-    }
-    const communicationAt = sidebar.indexOf(dictionaries.en.nav.settingsCommunication);
-    const newsfeedAt = sidebar.indexOf(dictionaries.en.nav.settingsNewsfeed);
-    const messengerAt = sidebar.indexOf(dictionaries.en.nav.settingsMessenger);
-    expect(communicationAt).toBeGreaterThan(sidebar.indexOf(dictionaries.en.nav.settingsParents));
-    expect(newsfeedAt).toBeGreaterThan(communicationAt);
-    expect(messengerAt).toBeGreaterThan(newsfeedAt);
-    expect(sidebar.split(dictionaries.en.nav.settingsCommunication).length - 1).toBe(1);
+    expectNoSettingsCaptions(sidebar, dictionaries.en as unknown as { nav: Record<string, string> });
   });
 
-  it("renders no Center heading in AR and keeps the Arabic Communication heading", () => {
+  it("renders no section captions in AR and keeps the Settings items in order", () => {
     const html = renderToStaticMarkup(
       <PortalSidebar
         brandName="Sunshine Daycare"
@@ -107,12 +117,6 @@ describe("KID-2585: Settings group has no Center heading", () => {
       />
     );
     const sidebar = html.slice(html.indexOf('<aside class="shell-side"'));
-    expect(sidebar).not.toMatch(/>\s*المركز\s*</);
-    for (const item of SETTINGS_ITEMS) {
-      expect(sidebar).toContain(`href="${item.href}"`);
-      expect(sidebar).toContain(dictionaries.ar.nav[item.key]);
-    }
-    expect(sidebar).toContain(dictionaries.ar.nav.settingsCommunication);
-    expect(sidebar.split(dictionaries.ar.nav.settingsCommunication).length - 1).toBe(1);
+    expectNoSettingsCaptions(sidebar, dictionaries.ar as unknown as { nav: Record<string, string> });
   });
 });
