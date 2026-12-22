@@ -105,20 +105,32 @@ preferences were not copied; a tester can re-enable notifications in staging.
 | Cloudflare zone route | `sunshine.kiddyapp.net/*` → `kiddy-web-staging`; DNS CNAME unchanged, proxied |
 | Device/emulator TWA check | see "TWA device check" below |
 
-### TWA device check
+### TWA device/emulator check
 
 TWA full-screen behaviour depends on Android Chrome verifying Digital Asset
 Links for `sunshine.kiddyapp.net`. The published statement and Google's
-verifier both pass for both `sunshine.kiddy.app` fingerprints above. A live
-Android emulator check was attempted on this host; the Android SDK has no
-system image installed and the image download was too slow to complete in this
-run, so the on-device "no browser bar" check remains for the founder/QA on the
-Play closed-track build. Steps: open the installed Sunshine Daycare app from
-the Play testing link, sign in with an existing Sunshine account (credentials
-unchanged by the clone), and confirm there is no URL bar and the bottom
-navigation is the standalone app UI. If a URL bar appears, force-stop Chrome /
-clear its Tab "verified links" cache and retry while `assetlinks:check` still
-returns `linked: true`.
+verifier both pass for both `sunshine.kiddy.app` fingerprints above.
+
+A live check was attempted on a local Android 13 (`android-33`, google_apis,
+x86_64) emulator with the v7 universal APK (`sunshine.kiddy.app`,
+versionCode 7):
+
+- APK installed and `LauncherActivity` launched; the TWA splash screen rendered
+  edge-to-edge with no URL bar or browser chrome.
+- The host has no `/dev/kvm`, so the emulator ran in software emulation. Under
+  that load Chrome's sandboxed renderer processes repeatedly crashed and the
+  login page could not be driven inside the emulator, so the on-device login
+  step is **not** independently recorded here.
+- Login itself was verified over HTTP against the same staging Worker and data
+  (see table above), and Google's Digital Asset Links verifier reports
+  `linked: true` for both candidate fingerprints.
+
+Remaining manual check on the founder/QA phone with the Play closed-track
+build: open the installed Sunshine Daycare app from the Play testing link, sign
+in with an existing Sunshine account (credentials unchanged by the clone), and
+confirm there is no URL bar and the standalone app UI fills the screen. If a
+URL bar appears while `assetlinks:check` still returns `linked: true`,
+force-stop Chrome / clear its verified-links cache and retry.
 
 ## Flip-back runbook (Google production-access review window)
 
