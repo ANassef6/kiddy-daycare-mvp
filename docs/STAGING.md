@@ -19,6 +19,19 @@ happen after the founder signs off on staging.
 > **Use https://staging.kiddyapp.net for every test.** The old Vercel staging
 > URL below is frozen and must not be used.
 
+## Sunshine on staging (KID-2595)
+
+`sunshine.kiddyapp.net` is served by the staging Worker `kiddy-web-staging`
+through the zone route id `290823ce0c5d45b1b9b8b8e8370fb1a6`. The domain is
+bound to the Play closed-track TWA and must not change; only the Worker behind
+it changes. Staging sets `PUBLIC_APEX_DOMAIN=kiddyapp.net` (with `staging`
+reserved in `lib/subdomain.ts`) so the Sunshine tenant host resolves for
+tenancy, manifest and `/.well-known/assetlinks.json`. The staging database has
+a test clone of the Sunshine centre (same test accounts/passwords). During a
+Google production-access review window, flip the route back to `kiddy-web` and
+afterwards back to `kiddy-web-staging`; see the flip-back runbook in
+`docs/evidence/kid2595/README.md`.
+
 ## Frozen legacy staging (do not test here)
 
 `https://kiddy-staging-orcin.vercel.app` (Vercel project `kiddy-staging`,

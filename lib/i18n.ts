@@ -1242,6 +1242,9 @@ export const en = {
     daycare: "Daycare",
     // KID-230: the visible link to the daycare's own https://<prefix>.<apex>.
     openDaycare: "Open daycare",
+    // KID-2599: the public-site link is secondary beside the audited
+    // "Enter as admin" primary action.
+    publicSite: "Public site",
     brand: "Brand",
     created: "Created",
     owners: "Owners",
@@ -4089,6 +4092,7 @@ export const ar = {
     subdomainHint: "كلمة قصيرة لعنوان الحضانة على الويب (مثل sunshine). اتركه فارغًا ليُشتق من الاسم.",
     subdomainSave: "حفظ العنوان",
     openDaycare: "فتح الحضانة",
+    publicSite: "الموقع العام",
     editPrefix: "تعديل بادئة العنوان",
     copyUrl: "نسخ الرابط",
     copied: "تم النسخ",
