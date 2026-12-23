@@ -1,0 +1,77 @@
+{
+  "stamp": "2026-12-23T23:26:37.665Z",
+  "url": "https://staging.kiddyapp.net",
+  "commit": "e73c4db",
+  "deployVersion": "9ffcd3cd-7c00-4f0c-a7a7-dac92e71d3a2",
+  "childName": "Layla Founder",
+  "consentTitle": "KID-2611 consent 1798068347705",
+  "activityTitle": "KID-2611 activity 1798068347705",
+  "observationText": "KID-2611 observation 1798068347705",
+  "results": [
+    {
+      "id": "settings-rows-en",
+      "ok": true,
+      "detail": "[\"Messages\",\"Daily reports\",\"Newsfeed posts\",\"Events\",\"Attendance\",\"Incidents\",\"Billing\",\"Consents\",\"Activities\",\"Observations\"]"
+    },
+    {
+      "id": "settings-toggles",
+      "ok": true,
+      "detail": "[{\"name\":\"consents_email\",\"checked\":false},{\"name\":\"consents_inapp\",\"checked\":true},{\"name\":\"consents_push\",\"checked\":true},{\"name\":\"activities_email\",\"checked\":false},{\"name\":\"activities_inapp\",\"checked\":true},{\"name\":\"activities_push\",\"checked\":true},{\"name\":\"observations_email\",\"checked\":false},{\"name\":\"observations_inapp\",\"checked\":true},{\"name\":\"observations_push\",\"checked\":true}]"
+    },
+    {
+      "id": "settings-rows-ar",
+      "ok": true,
+      "detail": "[\"الرسائل\",\"التقارير اليومية\",\"منشورات الأخبار\",\"الفعاليات\",\"الحضور\",\"الحوادث\",\"الفواتير\",\"الموافقات\",\"الأنشطة\",\"الملاحظات\"]"
+    },
+    {
+      "id": "push-subscribed",
+      "ok": true,
+      "detail": "endpoint=https://jmt17.google.com/fcm/send/[redacted]...dfuIbyH9iTk... reqs=POST /api/push/subscribe (200)"
+    },
+    {
+      "id": "create-consent",
+      "ok": true,
+      "detail": "KID-2611 consent 1798068347705"
+    },
+    {
+      "id": "create-activity",
+      "ok": true,
+      "detail": "KID-2611 activity 1798068347705"
+    },
+    {
+      "id": "create-observation",
+      "ok": true,
+      "detail": "KID-2611 observation 1798068347705 for Layla Founder"
+    },
+    {
+      "id": "push-consent",
+      "ok": true,
+      "detail": "[{\"title\":\"New consent request for Layla Founder\",\"body\":\"KID-2611 consent 1798068347705\",\"tag\":\"consent-created-my0rhepr-oe9fcxr8\",\"url\":\"/child/consents#consent-my0rhepr-oe9fcxr8\"},{\"title\":\"New consent request for Omar Founder\",\"body\":\"KID-2611 consent 1798068347705\",\"tag\":\"consent-created-my0rherc-yh9kyhby\",\"url\":\"/child/consents#consent-my0rherc-yh9kyhby\"}]"
+    },
+    {
+      "id": "push-activity",
+      "ok": true,
+      "detail": "[{\"title\":\"New activity: KID-2611 activity 1798068347705\",\"body\":\"2026-12-28 · Staging Yard\",\"tag\":\"event-created-my0rhlbw-lz8e71eo\",\"url\":\"/child/events#event-my0rhlbw-lz8e71eo\"}]"
+    },
+    {
+      "id": "push-observation",
+      "ok": true,
+      "detail": "[{\"title\":\"New observation for Layla Founder\",\"body\":\"KID-2611 observation 1798068347705\",\"tag\":\"observation-created-my0rht6h-474mrayd\",\"url\":\"/child/learning#observation-my0rht6h-474mrayd\"}]"
+    },
+    {
+      "id": "inapp-consent",
+      "ok": true,
+      "detail": "KID-2611 consent 1798068347705"
+    },
+    {
+      "id": "inapp-activity",
+      "ok": true,
+      "detail": "KID-2611 activity 1798068347705"
+    },
+    {
+      "id": "inapp-observation",
+      "ok": true,
+      "detail": "KID-2611 observation 1798068347705"
+    }
+  ]
+}
