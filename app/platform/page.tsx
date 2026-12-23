@@ -293,11 +293,12 @@ export default async function PlatformDaycaresPage(
               const openUrl = daycarePublicUrl(storedSubdomain);
               return (
                 <tr key={instId} style={{ borderTop: "1px solid #e5e7eb" }}>
-                  {/* KID-230: the daycare name keeps its own visible
-                      "Open daycare" link to https://<prefix>.<apex>. Only a
-                      linkable URL renders the link — with no apex, no prefix,
-                      or a reserved prefix, the cell shows a hint instead,
-                      never a link to a host that cannot resolve. */}
+                  {/* KID-230 + KID-2599: linkable daycares lead with the
+                      audited "Enter as admin" primary action; the public
+                      https://<prefix>.<apex> site stays as a clearly-labeled
+                      secondary link. With no apex, no prefix, or a reserved
+                      prefix the cell shows a hint instead, never a link to a
+                      host that cannot resolve. */}
                   <td style={{ padding: 8 }} data-label={tr(dict, "platform.daycare")}>
                     <span style={{ fontWeight: 700 }}>{String(inst.name)}</span>
                     {/* KID-2486: institute.name is the single source of truth
@@ -332,28 +333,30 @@ export default async function PlatformDaycaresPage(
                     ) : null}
                     {openUrl ? (
                       <>
+                        {/* KID-236 + KID-2599: two distinct meanings per the
+                            board — "Enter as admin" starts the audited
+                            operator view inside that daycare's own portal and
+                            is the row's primary action. The public site (the
+                            branded landing/login, what visitors see) stays a
+                            labeled secondary link. The mint action refuses a
+                            disabled daycare with a friendly message;
+                            consumption on the daycare's own host re-checks
+                            everything again. */}
+                        <form action={enterDaycareAsAdminAction} style={{ display: "block", marginTop: 6 }}>
+                          <input type="hidden" name="instituteId" value={instId} />
+                          <button className="btn btn-primary" type="submit">
+                            {tr(dict, "platform.enterAsAdmin")}
+                          </button>
+                        </form>
                         <a
                           href={openUrl}
                           target="_blank"
                           rel="noreferrer"
-                          style={{ display: "block", marginTop: 2, fontWeight: 700 }}
+                          className="small"
+                          style={{ display: "inline-block", marginTop: 6 }}
                         >
-                          {tr(dict, "platform.openDaycare")}
+                          {tr(dict, "platform.publicSite")} ↗
                         </a>
-                        {/* KID-236: two distinct meanings per the board —
-                            "Open daycare" is the daycare's public site (the
-                            branded landing/login, what visitors see) and
-                            "Enter as admin" starts the audited operator view
-                            inside that daycare's own portal. The mint action
-                            refuses a disabled daycare with a friendly
-                            message; consumption on the daycare's own host
-                            re-checks everything again. */}
-                        <form action={enterDaycareAsAdminAction} style={{ display: "block", marginTop: 6 }}>
-                          <input type="hidden" name="instituteId" value={instId} />
-                          <button className="btn" type="submit">
-                            {tr(dict, "platform.enterAsAdmin")}
-                          </button>
-                        </form>
                       </>
                     ) : (
                       <span className="small muted" style={{ display: "block", marginTop: 2 }}>

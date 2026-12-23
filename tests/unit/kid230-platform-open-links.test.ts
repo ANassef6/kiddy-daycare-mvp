@@ -71,12 +71,16 @@ describe("KID-230 Open daycare URL derivation (pure)", () => {
   });
 });
 
-describe("i18n: the Open daycare label exists in EN and AR", () => {
-  it("platform.openDaycare is present in both dictionaries", () => {
+describe("i18n: the public-site label exists in EN and AR", () => {
+  it("platform.publicSite (KID-2599 secondary label) and openDaycare are present in both dictionaries", () => {
     const enKeys = new Set(keysOf(dictionaries.en));
     const arKeys = new Set(keysOf(dictionaries.ar));
     expect(enKeys.has("platform.openDaycare")).toBe(true);
     expect(arKeys.has("platform.openDaycare")).toBe(true);
+    // KID-2599: the row's secondary public link is labeled "Public site" so it
+    // cannot be mistaken for the audited "Enter as admin" primary action.
+    expect(enKeys.has("platform.publicSite")).toBe(true);
+    expect(arKeys.has("platform.publicSite")).toBe(true);
     // The dictionaries must stay key-aligned (kid199/kid227 pin this too).
     expect([...arKeys].sort()).toEqual([...enKeys].sort());
   });
