@@ -67,7 +67,19 @@ No application code, copy or EN/AR strings changed. `docs/STAGING.md` now
 records the staging R2 CORS requirement so a future staging host move checks
 it before testers use uploads.
 
-## Verification (2026-12-23)
+## Deploy
+
+| Item | Value |
+| --- | --- |
+| Branch | `staging` |
+| Commit | `a6216c7` |
+| Worker | `kiddy-web-staging` |
+| Version | `cf87d008-2a3c-4b39-916f-13e132bd40f3` |
+| Deploy message | `KID-2607-staging-a6216c7` |
+| Build inputs | `NEXT_PUBLIC_SITE_URL=https://staging.kiddyapp.net`, `NEXT_PUBLIC_CHATWOOT_BASE_URL=https://chatwoot.kiddyapp.net`, existing `NEXT_PUBLIC_CHATWOOT_WEBSITE_TOKEN`, `KIDDY_CSP_MODE=enforce`, build-only placeholder `SESSION_SECRET` |
+| Login checks | `200` on `https://staging.kiddyapp.net/login` and `https://sunshine.kiddyapp.net/login`; CSP enforced on both |
+
+## Verification (2026-12-23, after deploy)
 
 Bucket preflight checks after the update:
 
@@ -88,7 +100,8 @@ Chromium through Playwright as the staging Sunshine parent fixture
 3. Browser preflight and `PUT` to R2 succeeded with
    `Access-Control-Allow-Origin: https://sunshine.kiddyapp.net` and `PUT 200`.
 4. The sent message and attachment link (`kid2607-upload-test.webm`) rendered
-   in the message list.
+   in the message list; the attachment link in the new message points at the
+   same object key (`messages/.../1c9fe41e-....webm`) that the browser uploaded.
 5. The signed playback URL returned `206`, `Content-Type: video/webm`,
    `Content-Range: bytes 0-1023/71666`,
    `Cache-Control: private, max-age=3600`, proving the stored object is the

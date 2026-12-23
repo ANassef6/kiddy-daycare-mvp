@@ -1,5 +1,5 @@
 {
-  "marker": "KID-2607 staging video upload 2026-12-23T22:38:34.350Z",
+  "marker": "KID-2607 staging video upload 2026-12-23T22:46:17.492Z",
   "results": [
     {
       "id": "login",
@@ -14,7 +14,7 @@
     {
       "id": "message-visible",
       "ok": true,
-      "detail": "marker=KID-2607 staging video upload 2026-12-23T22:38:34.350Z"
+      "detail": "marker=KID-2607 staging video upload 2026-12-23T22:46:17.492Z"
     },
     {
       "id": "attachment-visible",
@@ -34,12 +34,12 @@
     {
       "id": "r2-put-200-with-cors",
       "ok": true,
-      "detail": "{\"put\":{\"url\":\"https://85c675833ff17bc65e8b5b5ae43455cd.r2.cloudflarestorage.com/kiddy-media-staging/messages/mtnfwlhn-jokgnsiw/0d13603a-c55e-4c35-a65f-13ac007fdb49.webm?...\",\"method\":\"PUT\",\"status\":200,\"origin\":\"https://sunshine.kiddyapp.net\",\"contentType\":\"text/plain;charset=UTF-8\",\"reqHeaders\":null},\"net\":[{\"url\":\"https://sunshine.kiddyapp.net/api/media/presign\",\"method\":\"POST\",\"status\":200,\"origin\":null,\"contentType\":\"application/json\",\"reqHeaders\":null},{\"url\":\"https://85c675833ff17bc65e8b5b5ae43455cd.r2.cloudflarestorage.com/kiddy-media-staging/messages/mtnfwlhn-jokgnsiw/0d13603a-c55e-4c35-a65f-13ac007fdb49.webm?...\",\"method\":\"PUT\",\"status\":200,\"origin\":\"https://sunshine.kiddyapp.net\",\"contentType\":\"text/plain;charset=UTF-8\",\"reqHeaders\":null}]}"
+      "detail": "{\"put\":{\"url\":\"https://85c675833ff17bc65e8b5b5ae43455cd.r2.cloudflarestorage.com/kiddy-media-staging/messages/mtnfwlhn-jokgnsiw/1c9fe41e-dca3-4852-b3f5-a2a04d5a9013.webm?...\",\"method\":\"PUT\",\"status\":200,\"origin\":\"https://sunshine.kiddyapp.net\",\"contentType\":\"text/plain;charset=UTF-8\",\"reqHeaders\":null},\"net\":[{\"url\":\"https://sunshine.kiddyapp.net/api/media/presign\",\"method\":\"POST\",\"status\":200,\"origin\":null,\"contentType\":\"application/json\",\"reqHeaders\":null},{\"url\":\"https://85c675833ff17bc65e8b5b5ae43455cd.r2.cloudflarestorage.com/kiddy-media-staging/messages/mtnfwlhn-jokgnsiw/1c9fe41e-dca3-4852-b3f5-a2a04d5a9013.webm?...\",\"method\":\"PUT\",\"status\":200,\"origin\":\"https://sunshine.kiddyapp.net\",\"contentType\":\"text/plain;charset=UTF-8\",\"reqHeaders\":null}]}"
     },
     {
       "id": "no-failed-cors",
       "ok": true,
-      "detail": "[{\"url\":\"https://sunshine.kiddyapp.net/api/media/presign\",\"method\":\"POST\",\"status\":200,\"origin\":null,\"contentType\":\"application/json\",\"reqHeaders\":null},{\"url\":\"https://85c675833ff17bc65e8b5b5ae43455cd.r2.cloudflarestorage.com/kiddy-media-staging/messages/mtnfwlhn-jokgnsiw/0d13603a-c55e-4c35-a65f-13ac007fdb49.webm?...\",\"method\":\"PUT\",\"status\":200,\"origin\":\"https://sunshine.kiddyapp.net\",\"contentType\":\"text/plain;charset=UTF-8\",\"reqHeaders\":null}]"
+      "detail": "[{\"url\":\"https://sunshine.kiddyapp.net/api/media/presign\",\"method\":\"POST\",\"status\":200,\"origin\":null,\"contentType\":\"application/json\",\"reqHeaders\":null},{\"url\":\"https://85c675833ff17bc65e8b5b5ae43455cd.r2.cloudflarestorage.com/kiddy-media-staging/messages/mtnfwlhn-jokgnsiw/1c9fe41e-dca3-4852-b3f5-a2a04d5a9013.webm?...\",\"method\":\"PUT\",\"status\":200,\"origin\":\"https://sunshine.kiddyapp.net\",\"contentType\":\"text/plain;charset=UTF-8\",\"reqHeaders\":null}]"
     }
   ],
   "network": [
@@ -52,7 +52,7 @@
       "reqHeaders": null
     },
     {
-      "url": "https://85c675833ff17bc65e8b5b5ae43455cd.r2.cloudflarestorage.com/kiddy-media-staging/messages/mtnfwlhn-jokgnsiw/0d13603a-c55e-4c35-a65f-13ac007fdb49.webm?...",
+      "url": "https://85c675833ff17bc65e8b5b5ae43455cd.r2.cloudflarestorage.com/kiddy-media-staging/messages/mtnfwlhn-jokgnsiw/1c9fe41e-dca3-4852-b3f5-a2a04d5a9013.webm?...",
       "method": "PUT",
       "status": 200,
       "origin": "https://sunshine.kiddyapp.net",
