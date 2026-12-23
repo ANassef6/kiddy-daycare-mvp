@@ -57,6 +57,7 @@ import {
 } from "@/lib/notification-routes";
 import { pushDeepUrl } from "@/lib/push";
 import { dictionaries, tr, type Locale } from "@/lib/i18n";
+import { emitNotifications, listNotificationsFor } from "@/lib/store";
 import NotificationsCenter from "@/components/NotificationsCenter";
 import { resetDb } from "../helpers";
 
@@ -324,6 +325,25 @@ describe("KID-2609 push deep links survive the notification drawer", () => {
     expect(sw).toContain("target.origin !== self.location.origin");
     expect(sw).toContain("client.navigate(target.href)");
     expect(sw).toContain("self.clients.openWindow(target.href)");
+  });
+});
+
+describe("KID-2609 Postgres timestamp normalization", () => {
+  it("stores an ISO created_at even when the emitter passes String(Date)", async () => {
+    const parentId = await account("parent");
+    const when = new Date("2026-12-23T23:06:23.000Z");
+    const emitted = await emitNotifications({
+      instituteId: null,
+      accountIds: [parentId],
+      activity: "consents",
+      kind: "consent",
+      payload: { consentId: "c1", childName: "Layla", title: "Trip" },
+      ref: "kid2609-ts-row",
+      createdAt: String(when),
+    });
+    expect(emitted).toBe(1);
+    const rows = await listNotificationsFor(parentId);
+    expect(String(rows[0]?.created_at)).toBe(when.toISOString());
   });
 });
 

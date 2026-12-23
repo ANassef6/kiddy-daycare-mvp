@@ -5849,6 +5849,20 @@ export const PARENT_NOTIFICATION_ACTIVITIES = [
 /** Locale-independent event payload — the view copies per account locale. */
 export type NotificationPayload = Record<string, unknown>;
 
+// KID-2609: Postgres returns TIMESTAMPTZ columns as Date objects, so a
+// caller doing String(row.created_at) hands the driver a human date string
+// ("Wed Dec 23 ..."). Normalize every created_at to ISO before the insert so
+// consent/activity/observation notifications land on Postgres too (SQLite
+// rows are already ISO text and stay unchanged).
+function normalizeNotificationCreatedAt(value: unknown): string | null {
+  if (value === null || value === undefined || value === "") return null;
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? null : value.toISOString();
+  }
+  const parsed = new Date(String(value));
+  return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
+}
+
 /** Best-effort fan-out: skips delivery when the account disabled the
  *  activity's in-app pref, dedupes on (account_id, ref), and never lets a
  *  notification failure break the underlying write (failures are logged,
@@ -5882,7 +5896,8 @@ export async function emitNotifications(data: {
     // A plain ISO timestamp keeps the insert portable across SQLite (no
     // now()) and Postgres (TIMESTAMPTZ accepts it), and ISO strings still
     // sort chronologically as TEXT in SQLite.
-    const createdAt = data.createdAt ?? new Date().toISOString();
+    const createdAt =
+      normalizeNotificationCreatedAt(data.createdAt) ?? new Date().toISOString();
     for (const accountId of accountIds) {
       if (disabled.has(accountId)) continue;
       try {
