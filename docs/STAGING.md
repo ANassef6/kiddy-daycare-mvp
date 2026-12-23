@@ -32,6 +32,22 @@ Google production-access review window, flip the route back to `kiddy-web` and
 afterwards back to `kiddy-web-staging`; see the flip-back runbook in
 `docs/evidence/kid2595/README.md`.
 
+## Media uploads on staging (KID-2607)
+
+Staging serves media from the private R2 bucket `kiddy-media-staging` via
+presigned uploads (`R2_*` Worker secrets). Direct uploads are a browser `PUT`
+to the bucket origin, so the bucket's CORS policy is part of the staging
+configuration even though it is not stored in `wrangler.jsonc`.
+
+The bucket CORS policy must allow every host the staging Worker serves:
+`https://staging.kiddyapp.net` and `https://sunshine.kiddyapp.net` (the
+policy uses `https://*.kiddyapp.net`, plus the frozen legacy origin and
+localhost). If a new hostname is routed to `kiddy-web-staging`, add its origin
+to `kiddy-media-staging` CORS before asking testers to upload. Otherwise the
+presigned `PUT` fails preflight, the client falls back to a multipart form,
+and videos over the 6 MB server-action body limit fail to upload. See
+`docs/evidence/kid2607/README.md`.
+
 ## Frozen legacy staging (do not test here)
 
 `https://kiddy-staging-orcin.vercel.app` (Vercel project `kiddy-staging`,

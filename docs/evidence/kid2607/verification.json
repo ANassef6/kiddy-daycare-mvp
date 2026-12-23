@@ -1,0 +1,66 @@
+{
+  "marker": "KID-2607 staging video upload 2026-12-23T22:38:34.350Z",
+  "results": [
+    {
+      "id": "login",
+      "ok": true,
+      "detail": "https://sunshine.kiddyapp.net/child"
+    },
+    {
+      "id": "composer-visible",
+      "ok": true,
+      "detail": "url=https://sunshine.kiddyapp.net/child/messages body=Skip to content Sunshine Daycare 20 My children News feed Events Learning Parent drive Surveys Consents Chat Notifications Support Settings Sign out Messages Live messages between "
+    },
+    {
+      "id": "message-visible",
+      "ok": true,
+      "detail": "marker=KID-2607 staging video upload 2026-12-23T22:38:34.350Z"
+    },
+    {
+      "id": "attachment-visible",
+      "ok": true,
+      "detail": "{\"text\":\"📎 kid2607-upload-test.webm\",\"href\":\"https://85c675833ff17bc65e8b5b5ae43455cd.r2.cloudflarestorage.com/kiddy-media-staging/messages/mtnfwlhn-jokgnsiw/0d13603a-c55e-4c35-a65f-13ac007fdb49.webm?<signed-query-redacted>\",\"download\":\"kid2607-upload-test.webm\"}"
+    },
+    {
+      "id": "attachment-playback",
+      "ok": true,
+      "detail": "status=206 type=video/webm bytes=1024 range=bytes 0-1023/71666 cache=private, max-age=3600"
+    },
+    {
+      "id": "presign-200",
+      "ok": true,
+      "detail": "{\"url\":\"https://sunshine.kiddyapp.net/api/media/presign\",\"method\":\"POST\",\"status\":200,\"origin\":null,\"contentType\":\"application/json\",\"reqHeaders\":null}"
+    },
+    {
+      "id": "r2-put-200-with-cors",
+      "ok": true,
+      "detail": "{\"put\":{\"url\":\"https://85c675833ff17bc65e8b5b5ae43455cd.r2.cloudflarestorage.com/kiddy-media-staging/messages/mtnfwlhn-jokgnsiw/0d13603a-c55e-4c35-a65f-13ac007fdb49.webm?...\",\"method\":\"PUT\",\"status\":200,\"origin\":\"https://sunshine.kiddyapp.net\",\"contentType\":\"text/plain;charset=UTF-8\",\"reqHeaders\":null},\"net\":[{\"url\":\"https://sunshine.kiddyapp.net/api/media/presign\",\"method\":\"POST\",\"status\":200,\"origin\":null,\"contentType\":\"application/json\",\"reqHeaders\":null},{\"url\":\"https://85c675833ff17bc65e8b5b5ae43455cd.r2.cloudflarestorage.com/kiddy-media-staging/messages/mtnfwlhn-jokgnsiw/0d13603a-c55e-4c35-a65f-13ac007fdb49.webm?...\",\"method\":\"PUT\",\"status\":200,\"origin\":\"https://sunshine.kiddyapp.net\",\"contentType\":\"text/plain;charset=UTF-8\",\"reqHeaders\":null}]}"
+    },
+    {
+      "id": "no-failed-cors",
+      "ok": true,
+      "detail": "[{\"url\":\"https://sunshine.kiddyapp.net/api/media/presign\",\"method\":\"POST\",\"status\":200,\"origin\":null,\"contentType\":\"application/json\",\"reqHeaders\":null},{\"url\":\"https://85c675833ff17bc65e8b5b5ae43455cd.r2.cloudflarestorage.com/kiddy-media-staging/messages/mtnfwlhn-jokgnsiw/0d13603a-c55e-4c35-a65f-13ac007fdb49.webm?...\",\"method\":\"PUT\",\"status\":200,\"origin\":\"https://sunshine.kiddyapp.net\",\"contentType\":\"text/plain;charset=UTF-8\",\"reqHeaders\":null}]"
+    }
+  ],
+  "network": [
+    {
+      "url": "https://sunshine.kiddyapp.net/api/media/presign",
+      "method": "POST",
+      "status": 200,
+      "origin": null,
+      "contentType": "application/json",
+      "reqHeaders": null
+    },
+    {
+      "url": "https://85c675833ff17bc65e8b5b5ae43455cd.r2.cloudflarestorage.com/kiddy-media-staging/messages/mtnfwlhn-jokgnsiw/0d13603a-c55e-4c35-a65f-13ac007fdb49.webm?...",
+      "method": "PUT",
+      "status": 200,
+      "origin": "https://sunshine.kiddyapp.net",
+      "contentType": "text/plain;charset=UTF-8",
+      "reqHeaders": null
+    }
+  ],
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 ()"
+  ]
+}
