@@ -90,8 +90,12 @@ is bootstrapped from two Worker secrets on `kiddy-web-staging`:
 
 | Secret | Value |
 | --- | --- |
-| `PLATFORM_ADMIN_EMAIL` | `founder.superadmin@staging.kiddy.test` |
-| `PLATFORM_OPERATOR_PASSWORD` | `12345678` |
+| `PLATFORM_ADMIN_EMAIL` | `trois4ever+stagingsuperadmin@gmail.com` |
+| `PLATFORM_OPERATOR_PASSWORD` | `200390` |
+
+These platform-operator credentials exist **only** in the staging Worker
+secrets (`kiddy-web-staging`), the staging operator account, and this staging
+runbook. They are staging-only: never reuse them on production.
 
 On the first request after a deploy, `ensurePlatformOperator()` creates the
 account (the normal `/login` page triggers it), so no manual database step is
@@ -100,7 +104,7 @@ needed. The account carries the internal `platform` sentinel role and lands on
 
 | Role | Email | Password |
 | --- | --- | --- |
-| Superadmin (platform operator) | `founder.superadmin@staging.kiddy.test` | `12345678` |
+| Superadmin (platform operator) | `trois4ever+stagingsuperadmin@gmail.com` | `200390` |
 
 Operator pages (sign in at `/login` first):
 
