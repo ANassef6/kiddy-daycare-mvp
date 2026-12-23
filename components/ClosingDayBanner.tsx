@@ -14,7 +14,7 @@ export type ClosingBannerData = {
 export default function ClosingDayBanner({ data, dict }: { data: ClosingBannerData; dict: Dict }) {
   if (!data || data.closings.length === 0) return null;
   return (
-    <div role="status" className="card" style={{ padding: "10px 12px", marginBottom: 16, borderLeft: "4px solid #b45309" }} dir="auto">
+    <div id="closings" role="status" className="card" style={{ padding: "10px 12px", marginBottom: 16, borderLeft: "4px solid #b45309" }} dir="auto">
       {data.closings.map((c, i) => {
         const name =
           c.scope === "classroom"

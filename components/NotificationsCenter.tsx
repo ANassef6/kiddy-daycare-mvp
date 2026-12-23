@@ -13,6 +13,7 @@ export type NotificationRowView = {
   body: string;
   meta: string;
   href: string | null;
+  targetHint?: string;
   fullTime: string;
   timeAgo: string;
 };
@@ -95,42 +96,70 @@ export default function NotificationsCenter({
                   paddingLeft: row.unread ? 10 : 13,
                 }}
               >
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div className="row" style={{ justifyContent: "space-between", gap: 8 }}>
-                    {row.href ? (
-                      internalLinks ? (
-                        <Link
-                          href={row.href}
-                          className="small"
-                          style={{ fontWeight: row.unread ? 700 : 500, color: "var(--brand-primary)" }}
-                        >
-                          {row.title}
-                        </Link>
-                      ) : (
-                        <a
-                          href={row.href}
-                          className="small"
-                          style={{ fontWeight: row.unread ? 700 : 500, color: "var(--brand-primary)" }}
-                        >
-                          {row.title}
-                        </a>
-                      )
+                {/* KID-2609: the whole row body is the tap target, not only
+                    the title text — on a phone the body is what users tap. */}
+                {row.href ? (
+                  (() => {
+                    const inner = (
+                      <>
+                        <div className="row" style={{ justifyContent: "space-between", gap: 8 }}>
+                          <span
+                            className="small"
+                            style={{
+                              fontWeight: row.unread ? 700 : 500,
+                              color: "var(--brand-primary)",
+                            }}
+                          >
+                            {row.title}
+                          </span>
+                          <span className="small muted" title={row.fullTime}>
+                            {row.timeAgo}
+                          </span>
+                        </div>
+                        {row.body && (
+                          <p className="small muted" style={{ margin: "4px 0 0", whiteSpace: "pre-line" }}>
+                            {row.body}
+                          </p>
+                        )}
+                        {row.meta && <div className="small muted mt-1">{row.meta}</div>}
+                      </>
+                    );
+                    const linkStyle = {
+                      flex: 1,
+                      minWidth: 0,
+                      display: "block",
+                      textDecoration: "none",
+                      color: "inherit",
+                      cursor: "pointer",
+                    } as const;
+                    return internalLinks ? (
+                      <Link href={row.href} style={linkStyle} title={row.targetHint}>
+                        {inner}
+                      </Link>
                     ) : (
+                      <a href={row.href} style={linkStyle} title={row.targetHint}>
+                        {inner}
+                      </a>
+                    );
+                  })()
+                ) : (
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div className="row" style={{ justifyContent: "space-between", gap: 8 }}>
                       <span className="small" style={{ fontWeight: row.unread ? 700 : 500 }}>
                         {row.title}
                       </span>
+                      <span className="small muted" title={row.fullTime}>
+                        {row.timeAgo}
+                      </span>
+                    </div>
+                    {row.body && (
+                      <p className="small muted" style={{ margin: "4px 0 0", whiteSpace: "pre-line" }}>
+                        {row.body}
+                      </p>
                     )}
-                    <span className="small muted" title={row.fullTime}>
-                      {row.timeAgo}
-                    </span>
+                    {row.meta && <div className="small muted mt-1">{row.meta}</div>}
                   </div>
-                  {row.body && (
-                    <p className="small muted" style={{ margin: "4px 0 0", whiteSpace: "pre-line" }}>
-                      {row.body}
-                    </p>
-                  )}
-                  {row.meta && <div className="small muted mt-1">{row.meta}</div>}
-                </div>
+                )}
                 {row.unread && (
                   <form style={{ margin: 0 }} action={() => mark(row.id)}>
                     <button

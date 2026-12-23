@@ -9,6 +9,7 @@ import {
   type NotificationPayload,
 } from "@/lib/store";
 import NotificationsCenter from "@/components/NotificationsCenter";
+import { parentNotificationHref } from "@/lib/notification-routes";
 
 export const dynamic = "force-dynamic";
 
@@ -46,6 +47,9 @@ export default async function ChildNotificationsPage() {
     }
     const view = notificationViewCopy(String(row.kind ?? ""), parsed, copy);
     const href = `/api/notifications/open?id=${encodeURIComponent(String(row.id))}`;
+    // KID-2609: keep the entity target on the row (used as the link title)
+    // while the open route marks the row read and performs the redirect.
+    const targetHint = parentNotificationHref(String(row.kind ?? ""), parsed);
     const when = new Date(String(row.created_at));
     return {
       id: String(row.id),
@@ -54,6 +58,7 @@ export default async function ChildNotificationsPage() {
       body: view.body ?? "",
       meta: view.meta ?? "",
       href,
+      targetHint,
       fullTime: fmtDateTimeFor(locale, String(row.created_at), timeZone),
       timeAgo: timeAgo(locale, dict, when, timeZone),
     };

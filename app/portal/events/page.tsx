@@ -154,7 +154,7 @@ export default async function PortalEventsPage({ searchParams }: { searchParams:
 
       <div className="grid">
         {withMedia.map((e: any) => (
-          <div className="card" key={e.id}>
+          <div className="card" key={e.id} id={`event-${String(e.id)}`}>
             <div className="status-card">
               <div>
                 <span className="badge">{weekdayLabel(e.event_date)}</span>

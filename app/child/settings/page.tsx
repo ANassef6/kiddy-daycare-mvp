@@ -100,21 +100,48 @@ export default async function ParentSettingsPage(
           <table className="data">
             <thead>
               <tr>
-                <th>{tr(dict, "account.activity")}</th>
-                <th>{tr(dict, "account.email")}</th>
-                <th>{tr(dict, "account.inApp")}</th>
-                <th>{tr(dict, "account.push")}</th>
+                <th scope="col">{tr(dict, "account.activity")}</th>
+                <th scope="col" title={tr(dict, "parent.notifChannelEmailHint")}>{tr(dict, "account.email")}</th>
+                <th scope="col" title={tr(dict, "parent.notifChannelInAppHint")}>{tr(dict, "account.inApp")}</th>
+                <th scope="col" title={tr(dict, "parent.notifChannelPushHint")}>{tr(dict, "account.push")}</th>
               </tr>
             </thead>
             <tbody>
-              {(PARENT_NOTIFICATION_ACTIVITIES as readonly string[]).map((a) => (
-                <tr key={a}>
-                  <td style={{ fontWeight: 600 }}>{tr(dict, PARENT_ACTIVITY_LABEL_KEYS[a] ?? a)}</td>
-                  <td><input type="checkbox" name={`${a}_email`} defaultChecked={on(a, "email")} /></td>
-                  <td><input type="checkbox" name={`${a}_inapp`} defaultChecked={on(a, "inapp")} /></td>
-                  <td><input type="checkbox" name={`${a}_push`} defaultChecked={on(a, "push")} /></td>
-                </tr>
-              ))}
+              {(PARENT_NOTIFICATION_ACTIVITIES as readonly string[]).map((a) => {
+                const activityLabel = tr(dict, PARENT_ACTIVITY_LABEL_KEYS[a] ?? a);
+                const emailLabel = tr(dict, "account.email");
+                const inAppLabel = tr(dict, "account.inApp");
+                const pushLabel = tr(dict, "account.push");
+                return (
+                  <tr key={a}>
+                    <td data-label={tr(dict, "account.activity")} style={{ fontWeight: 600 }}>{activityLabel}</td>
+                    <td data-label={emailLabel}>
+                      <input
+                        type="checkbox"
+                        name={`${a}_email`}
+                        defaultChecked={on(a, "email")}
+                        aria-label={tr(dict, "parent.notifToggleAria", { activity: activityLabel, channel: emailLabel })}
+                      />
+                    </td>
+                    <td data-label={inAppLabel}>
+                      <input
+                        type="checkbox"
+                        name={`${a}_inapp`}
+                        defaultChecked={on(a, "inapp")}
+                        aria-label={tr(dict, "parent.notifToggleAria", { activity: activityLabel, channel: inAppLabel })}
+                      />
+                    </td>
+                    <td data-label={pushLabel}>
+                      <input
+                        type="checkbox"
+                        name={`${a}_push`}
+                        defaultChecked={on(a, "push")}
+                        aria-label={tr(dict, "parent.notifToggleAria", { activity: activityLabel, channel: pushLabel })}
+                      />
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
           <button className="btn btn-primary mt-3" type="submit">

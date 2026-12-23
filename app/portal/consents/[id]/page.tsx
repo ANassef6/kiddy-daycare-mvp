@@ -102,7 +102,7 @@ export default async function PortalConsentDetailPage({
                         ? `${row.first_name} ${row.last_name ?? ""}`.trim()
                         : t("consents.generalAudience");
                       return (
-                        <tr key={String(row.id)} style={{ borderTop: "1px solid var(--color-border)" }}>
+                        <tr key={String(row.id)} id={`consent-${String(row.id)}`} style={{ borderTop: "1px solid var(--color-border)" }}>
                           <td data-label={t("consents.childColumn")} style={{ padding: "8px", fontWeight: 600 }}>{childName}</td>
                           <td data-label={t("consents.parentColumn")} style={{ padding: "8px" }} dir="auto">{row.parent_names ?? t("consents.awaitingResponse")}</td>
                           <td data-label={t("consents.responseColumn")} style={{ padding: "8px" }}>

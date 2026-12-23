@@ -107,15 +107,40 @@ export default async function PortalAccountPage({ searchParams }: { searchParams
         {search.saved && <div className="card mb-3" role="status"><strong>{tr(dict, "account.prefsSaved")}</strong></div>}
         <InlineSaveForm action={saveNotificationPrefsAction} dict={dict} successMessage={tr(dict, "account.prefsSaved")}>
           <table className="data">
-            <thead><tr><th>{tr(dict, "account.activity")}</th><th>{tr(dict, "account.email")}</th><th>{tr(dict, "account.inApp")}</th></tr></thead>
+            <thead>
+              <tr>
+                <th scope="col">{tr(dict, "account.activity")}</th>
+                <th scope="col" title={tr(dict, "parent.notifChannelEmailHint")}>{tr(dict, "account.email")}</th>
+                <th scope="col" title={tr(dict, "parent.notifChannelInAppHint")}>{tr(dict, "account.inApp")}</th>
+              </tr>
+            </thead>
             <tbody>
-              {(NOTIFICATION_ACTIVITIES as readonly string[]).map((a) => (
-                <tr key={a}>
-                  <td data-label={tr(dict, "account.activity")} style={{ fontWeight: 600 }}>{NOTIFICATION_LABEL_KEYS[a] ? tr(dict, NOTIFICATION_LABEL_KEYS[a]) : a}</td>
-                  <td data-label={tr(dict, "account.email")}><input type="checkbox" name={`${a}_email`} defaultChecked={on(a, "email")} /></td>
-                  <td data-label={tr(dict, "account.inApp")}><input type="checkbox" name={`${a}_inapp`} defaultChecked={on(a, "inapp")} /></td>
-                </tr>
-              ))}
+              {(NOTIFICATION_ACTIVITIES as readonly string[]).map((a) => {
+                const activityLabel = NOTIFICATION_LABEL_KEYS[a] ? tr(dict, NOTIFICATION_LABEL_KEYS[a]) : a;
+                const emailLabel = tr(dict, "account.email");
+                const inAppLabel = tr(dict, "account.inApp");
+                return (
+                  <tr key={a}>
+                    <td data-label={tr(dict, "account.activity")} style={{ fontWeight: 600 }}>{activityLabel}</td>
+                    <td data-label={emailLabel}>
+                      <input
+                        type="checkbox"
+                        name={`${a}_email`}
+                        defaultChecked={on(a, "email")}
+                        aria-label={tr(dict, "parent.notifToggleAria", { activity: activityLabel, channel: emailLabel })}
+                      />
+                    </td>
+                    <td data-label={inAppLabel}>
+                      <input
+                        type="checkbox"
+                        name={`${a}_inapp`}
+                        defaultChecked={on(a, "inapp")}
+                        aria-label={tr(dict, "parent.notifToggleAria", { activity: activityLabel, channel: inAppLabel })}
+                      />
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
           <button className="btn btn-primary mt-3" type="submit">{tr(dict, "account.saveNotificationPrefs")}</button>

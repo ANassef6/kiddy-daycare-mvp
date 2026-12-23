@@ -172,7 +172,7 @@ export default async function PortalNewsfeedPage(props: {
           : "other";
         const mediaSrc = mediaSrcs.get(String(post.media_url)) ?? "";
         return (
-          <div className="card mb-4" key={post.id}>
+          <div className="card mb-4" key={post.id} id={`post-${String(post.id)}`}>
             <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
               <div className="small muted row" style={{ gap: 8, alignItems: "center" }}>
                 <Avatar src={null} name={post.author_name} size={24} />

@@ -11,6 +11,7 @@ import {
   type NotificationPayload,
 } from "@/lib/store";
 import NotificationsCenter from "@/components/NotificationsCenter";
+import { staffNotificationHref } from "@/lib/notification-routes";
 
 export const dynamic = "force-dynamic";
 
@@ -37,35 +38,18 @@ function timeAgo(locale: Locale, dict: Dict, when: Date, timeZone: string): stri
   return fmtDateFor(locale, when, timeZone);
 }
 
-// KID-685: staff deep links mirror the parent surface but land on the portal
-// pages the role can actually open (threads open the portal messaging viewer;
-// reports jump to the child's page; support replies open the staff inbox).
-function staffHrefFor(kind: string, parsed: NotificationPayload): string | null {
-  if (kind === "message") {
-    const threadId = parsed.threadId ? String(parsed.threadId) : null;
-    return threadId ? `/portal/messages?thread=${threadId}` : "/portal/messages";
-  }
-  if (kind === "announcement") return "/portal/newsfeed";
-  if (kind === "daily_report") {
-    const childId = parsed.childId ? String(parsed.childId) : "";
-    return childId ? `/child/${childId}` : "/portal/children";
-  }
-  if (kind === "chatwoot_message") return "/portal/support-inbox";
-  if (kind === "invoice_created") return "/portal/finance";
+// KID-685/KID-2609: staff deep links land on the portal pages the role can
+// actually open. The shared staffNotificationHref maps every durable kind
+// (including consents, activities, observations, incidents, closures and
+// surveys) so no row is ever a dead click; pickup_time keeps its explicit
+// KID-1385 child-profile link here too.
+function staffHrefFor(kind: string, parsed: NotificationPayload): string {
   // KID-1385: a pickup-time notification opens the child's portal profile.
   if (kind === "pickup_time") {
     const childId = parsed.childId ? String(parsed.childId) : "";
     return childId ? `/portal/children/${childId}` : "/portal/attendance";
   }
-  // KID-2447: the auto check-out summary opens the attendance roster.
-  if (kind === "auto_checkout") return "/portal/attendance";
-  // KID-2502: staff check-in / check-out opens the staff member's profile.
-  if (kind === "staff_checkin" || kind === "staff_checkout") {
-    const staffId = parsed.staffId ? String(parsed.staffId) : "";
-    return staffId ? `/portal/staff/${staffId}` : "/portal/staff";
-  }
-  if (kind === "test") return "/portal/notifications";
-  return null;
+  return staffNotificationHref(kind, parsed);
 }
 
 function ActivityRow({ item, locale, dict, timeZone }: { item: ActivityItem; locale: Locale; dict: Dict; timeZone: string }) {
@@ -74,16 +58,20 @@ function ActivityRow({ item, locale, dict, timeZone }: { item: ActivityItem; loc
   return (
     <div className="list-item" style={{ alignItems: "flex-start", gap: 12 }}>
       <span style={{ fontSize: 20 }} aria-hidden="true">{TYPE_ICONS[item.type] ?? "•"}</span>
-      <div style={{ flex: 1, minWidth: 0 }}>
+      {/* KID-2609: the whole activity row opens its topic, not only its title. */}
+      <Link
+        href={item.link}
+        style={{ flex: 1, minWidth: 0, display: "block", textDecoration: "none", color: "inherit" }}
+      >
         <div className="row" style={{ justifyContent: "space-between", gap: 8 }}>
-          <Link href={item.link} className="small" style={{ fontWeight: 700, color: "var(--brand-primary)" }}>
+          <span className="small" style={{ fontWeight: 700, color: "var(--brand-primary)" }}>
             {item.title}
-          </Link>
+          </span>
           <span className="small muted" title={fmtDateTimeFor(locale, item.timestamp, timeZone)}>{timeAgoText}</span>
         </div>
         {item.body && <p className="small muted" style={{ margin: "4px 0 0", whiteSpace: "pre-line" }}>{item.body}</p>}
         {item.meta && <div className="small muted mt-1">{item.meta}</div>}
-      </div>
+      </Link>
     </div>
   );
 }

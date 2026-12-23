@@ -936,7 +936,8 @@ export const en = {
     photoError:
       "The photo was not saved. Use a JPEG, PNG, WebP, GIF or HEIC image under 4 MB.",
     notificationPrefs: "Notification preferences",
-    notificationPrefsHint: "Choose how (email / in-app) and for which activities you get notified.",
+    notificationPrefsHint:
+      "Choose how (email / in-app) and for which activities you get notified. Each row is one activity; tick the Email or In-app box to pick the channel.",
     prefsSaved: "Preferences saved.",
     activity: "Activity",
     activityNewsfeed: "Newsfeed posts",
@@ -1970,7 +1971,14 @@ export const en = {
     notificationsUnreadAria: "Unread notification",
     notificationsBadgeAria: "{count} unread notifications",
     notifPrefsTitle: "Notification preferences",
-    notifPrefsHint: "Choose which activities notify you in the app.",
+    // KID-2609: explain the three channel boxes (Email / In-app / Push).
+    notifPrefsHint:
+      "Each row is one activity. Tick the channels that should notify you for that activity: Email (a message to your email address), In-app (the notification list inside this app), and Push (a notification on this device). Email is off by default; In-app and Push are on by default.",
+    notifChannelEmailHint: "Send an email to your account address.",
+    notifChannelInAppHint: "Show this in the in-app notification list.",
+    notifChannelPushHint:
+      "Show a push notification on this device (needs notification permission).",
+    notifToggleAria: "Notify by {channel} for {activity}",
     notifPrefsSaved: "Preferences saved.",
     // KID-480: web push + in-app notification sound.
     pushTitle: "Push notifications",
@@ -3781,7 +3789,8 @@ export const ar = {
     photoError:
       "لم تُحفظ الصورة. استخدم صورة JPEG أو PNG أو WebP أو GIF أو HEIC بحجم أقل من 4 ميجابايت.",
     notificationPrefs: "تفضيلات الإشعارات",
-    notificationPrefsHint: "اختر كيف (بريد إلكتروني / داخل التطبيق) وأي الأنشطة تتلقى عنها إشعارات.",
+    notificationPrefsHint:
+      "اختر كيف (بريد إلكتروني / داخل التطبيق) وأي الأنشطة تتلقى عنها إشعارات. كل صف نشاط واحد؛ فعّل مربع البريد الإلكتروني أو داخل التطبيق لاختيار القناة.",
     prefsSaved: "تم حفظ التفضيلات.",
     activity: "النشاط",
     activityNewsfeed: "منشورات الأخبار",
@@ -4707,7 +4716,14 @@ export const ar = {
     notificationsUnreadAria: "إشعار غير مقروء",
     notificationsBadgeAria: "إشعارات غير مقروءة: {count}",
     notifPrefsTitle: "تفضيلات الإشعارات",
-    notifPrefsHint: "اختر الأنشطة التي تريد أن تُعلمك داخل التطبيق.",
+    // KID-2609: شرح مربعات القنوات الثلاث (بريد إلكتروني / داخل التطبيق / إشعار فوري).
+    notifPrefsHint:
+      "كل صف نشاط واحد. فعّل القنوات التي تُعلمك بهذا النشاط: البريد الإلكتروني (رسالة إلى بريدك الإلكتروني)، داخل التطبيق (قائمة الإشعارات داخل التطبيق)، والإشعار الفوري (إشعار على هذا الجهاز). البريد الإلكتروني متوقف افتراضيًا؛ وداخل التطبيق والإشعار الفوري مفعّلان افتراضيًا.",
+    notifChannelEmailHint: "إرسال بريد إلكتروني إلى عنوان حسابك.",
+    notifChannelInAppHint: "عرض هذا الإشعار في قائمة الإشعارات داخل التطبيق.",
+    notifChannelPushHint:
+      "إظهار إشعار فوري على هذا الجهاز (يتطلب إذن الإشعارات).",
+    notifToggleAria: "إشعار عبر {channel} لـ {activity}",
     notifPrefsSaved: "تم حفظ التفضيلات.",
     // KID-480: web push + in-app notification sound.
     pushTitle: "الإشعارات الفورية",

@@ -70,7 +70,7 @@ export default async function PortalLearningPage() {
         <h3 className="subtitle">{t("learning.allObservations")}</h3>
         {observations.length === 0 && <p className="muted small">{t("learning.nothingRecorded")}</p>}
         {observations.map((o: any) => (
-          <div className="list-item" key={o.id}>
+          <div className="list-item" key={o.id} id={`observation-${String(o.id)}`}>
             <div className="small">
               <span className="badge">{kindLabel(String(o.kind ?? ""))}</span>{" "}
               <strong>{o.first_name} {o.last_name}</strong> · {fmtDateTimeFor(locale, o.recorded_at ?? o.created_at, timeZone)}

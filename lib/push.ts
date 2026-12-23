@@ -19,7 +19,11 @@
 //     and every caller survives the sender being unavailable.
 
 import { queryAll, queryGet, queryRun, uid, type Row } from "./db";
-import { parentNotificationHref } from "./notification-routes";
+import {
+  isParentSurfaceRole,
+  parentNotificationHref,
+  staffNotificationHref,
+} from "./notification-routes";
 
 export type VapidConfig = {
   subject: string;
@@ -85,19 +89,33 @@ export async function pushCopyFor(
 }
 
 /** Deep link the service worker opens / focuses on notification click. */
-export function pushDeepUrl(kind: string, payload: Record<string, unknown>): string {
+export function pushDeepUrl(
+  kind: string,
+  payload: Record<string, unknown> = {},
+  role?: string
+): string {
+  // KID-746: new contract drafts open the platform operator's contract card
+  // for that daycare (the operator is the only push recipient of this kind).
+  if (kind === "contract_draft") {
+    const deepLink = String(payload.deepLink ?? "");
+    return deepLink || "/platform";
+  }
+  // KID-2609: the same notification kind can reach a parent or a staff
+  // account (closing notices, for example). Pick the matching surface by
+  // role when the caller knows it, so a push tap from the device notification
+  // drawer always lands on a page that account can actually open.
+  const surfaceRole = String(role ?? "").trim().toLowerCase();
+  if (surfaceRole) {
+    return isParentSurfaceRole(surfaceRole)
+      ? parentNotificationHref(kind, payload)
+      : staffNotificationHref(kind, payload);
+  }
   // KID-1385: pickup-time teacher notifications open the consuming
   // teacher's portal surface: the child's portal profile (staffHrefFor's
   // twin) or the attendance board when the id is missing.
   if (kind === "pickup_time") {
     const childId = String(payload.childId ?? "");
     return childId ? `/portal/children/${childId}` : "/portal/attendance";
-  }
-  // KID-746: new contract drafts open the platform operator's contract card
-  // for that daycare (the operator is the only push recipient of this kind).
-  if (kind === "contract_draft") {
-    const deepLink = String(payload.deepLink ?? "");
-    return deepLink || "/platform";
   }
   if (kind === "auto_checkout") return "/portal/attendance";
   // KID-2502: staff check-in / check-out pushes open the staff profile in the
@@ -240,6 +258,19 @@ export async function sendPushToAccounts(
   if (ids.length === 0) return 0;
   const sender = opts.sender ?? defaultSender;
   let delivered = 0;
+  // KID-2609: resolve the recipient roles once so the deep link matches the
+  // surface the push will open (parent /child vs staff /portal).
+  let roleById = new Map<string, string>();
+  try {
+    const placeholders = ids.map(() => "?").join(", ");
+    const roleRows = await queryAll(
+      `SELECT id, role FROM account WHERE id IN (${placeholders})`,
+      ...ids
+    );
+    roleById = new Map(roleRows.map((r) => [String(r.id), String(r.role ?? "")]));
+  } catch (err) {
+    console.error(`KID-2609 push role lookup failed (ref=${data.ref}):`, err);
+  }
   for (const accountId of ids) {
     try {
       if (data.activity && !(await isPushEnabled(accountId, data.activity))) continue;
@@ -257,7 +288,7 @@ export async function sendPushToAccounts(
         title,
         body,
         icon: "/brand-icon.svg",
-        url: pushDeepUrl(data.kind, data.payload),
+        url: pushDeepUrl(data.kind, data.payload, roleById.get(accountId)),
         tag: data.ref,
       };
       for (const subscription of subscriptions) {

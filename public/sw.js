@@ -39,30 +39,51 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const url = (event.notification.data && event.notification.data.url) || "/child";
+  const rawUrl = (event.notification.data && event.notification.data.url) || "/child";
+  // KID-2609: resolve the deep link against our origin (a relative path with
+  // a query or #anchor is normal) and never let a push leave the app origin.
+  let target;
+  try {
+    target = new URL(rawUrl, self.location.origin);
+  } catch (err) {
+    console.error("KID-480 notificationclick url parse failed:", err);
+    target = new URL("/child", self.location.origin);
+  }
+  if (target.origin !== self.location.origin) {
+    target = new URL("/child", self.location.origin);
+  }
   event.waitUntil(
     (async () => {
       const all = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-      for (const client of all) {
+      const sameOrigin = all.filter((client) => {
         try {
-          if (new URL(client.url).pathname === url || client.url.endsWith(url)) {
-            if ("focus" in client) return client.focus();
-          }
+          return new URL(client.url).origin === target.origin;
         } catch (err) {
           console.error("KID-480 notificationclick match failed:", err);
+          return false;
+        }
+      });
+      for (const client of sameOrigin) {
+        if (client.url === target.href) {
+          if ("focus" in client) return client.focus();
         }
       }
-      for (const client of all) {
-        if (client.url.includes(self.location.origin) && "focus" in client) {
+      for (const client of sameOrigin) {
+        if ("focus" in client) {
           try {
-            await client.navigate(url);
+            // KID-2609: navigate to the absolute target (query + #anchor
+            // preserved) so mobile browsers that reopened from the
+            // notification drawer still land on the entity, not the list.
+            const navigated =
+              "navigate" in client ? await client.navigate(target.href) : null;
+            if (navigated && "focus" in navigated) return navigated.focus();
             return client.focus();
           } catch (err) {
             console.error("KID-480 notificationclick navigate failed:", err);
           }
         }
       }
-      return self.clients.openWindow(url);
+      return self.clients.openWindow(target.href);
     })()
   );
 });
