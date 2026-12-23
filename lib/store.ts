@@ -2299,6 +2299,31 @@ async function parentAccountIdsForChild(childId: string): Promise<string[]> {
   return rows.map((r) => String(r.account_id));
 }
 
+/** KID-2608: parent audience for an activity — a classroom's linked parents,
+ *  or every parent of the daycare when the activity is center-wide. */
+async function parentAccountIdsForAudience(
+  instituteId: string,
+  classroomId?: string | null
+): Promise<string[]> {
+  const rows = classroomId
+    ? await queryAll(
+        `SELECT DISTINCT fm.account_id FROM family_member fm
+         JOIN child c ON c.id = fm.child_id
+         JOIN account a ON a.id = fm.account_id
+         WHERE c.institute_id = ? AND c.room_id = ? AND a.role = 'parent'`,
+        instituteId,
+        classroomId
+      )
+    : await queryAll(
+        `SELECT DISTINCT fm.account_id FROM family_member fm
+         JOIN child c ON c.id = fm.child_id
+         JOIN account a ON a.id = fm.account_id
+         WHERE c.institute_id = ? AND a.role = 'parent'`,
+        instituteId
+      );
+  return rows.map((r) => String(r.account_id));
+}
+
 /** Records one bus cycle transition (staff button or the close+2h sweep).
  *
  *  Guards (KID-2448): the day's events must alternate on, off, on, off. An
@@ -4062,6 +4087,49 @@ export async function listMedia(instituteId: string, childId?: string): Promise<
 }
 
 // ---------- Consents ----------
+// KID-2608: a newly sent consent reaches the child's parents in-app and by
+// web push (the shared KID-474/KID-480 pipeline). Best-effort: the consent
+// row always stands and a missing child (legacy general row) has no audience.
+async function emitConsentCreatedNotification(data: {
+  instituteId: string;
+  consent: Row;
+  batchId?: string;
+  title: string;
+}): Promise<void> {
+  const childId = data.consent.child_id ? String(data.consent.child_id) : "";
+  if (!childId) return;
+  try {
+    const parents = await parentAccountIdsForChild(childId);
+    if (parents.length === 0) return;
+    const child = await queryGet(
+      "SELECT first_name, last_name FROM child WHERE id = ?",
+      childId
+    );
+    await emitNotifications({
+      instituteId: data.instituteId,
+      accountIds: parents,
+      activity: "consents",
+      kind: "consent",
+      payload: {
+        consentId: String(data.consent.id),
+        batchId: data.batchId ?? String(data.consent.batch_id ?? data.consent.id),
+        childId,
+        childName: child
+          ? `${String(child.first_name ?? "")} ${String(child.last_name ?? "")}`.trim()
+          : "",
+        title: data.title,
+      },
+      ref: `consent-created-${String(data.consent.id)}`,
+      createdAt: data.consent.created_at ? String(data.consent.created_at) : undefined,
+    });
+  } catch (err) {
+    console.error(
+      `KID-2608 consent-created notification failed (consent=${String(data.consent.id)}, child=${childId}):`,
+      err
+    );
+  }
+}
+
 export async function createConsent(data: {
   instituteId: string;
   title: string;
@@ -4078,7 +4146,14 @@ export async function createConsent(data: {
     data.childId ?? null,
     id
   );
-  return (await queryGet("SELECT * FROM consent_request WHERE id = ?", id))!;
+  const row = (await queryGet("SELECT * FROM consent_request WHERE id = ?", id))!;
+  await emitConsentCreatedNotification({
+    instituteId: data.instituteId,
+    consent: row,
+    batchId: id,
+    title: data.title,
+  });
+  return row;
 }
 
 // KID-2494: a consent sent to classrooms (or All / general) creates one
@@ -4097,8 +4172,8 @@ export async function createConsents(data: {
   const childIds = Array.from(new Set((data.childIds ?? []).filter(Boolean)));
   const targets: (string | null)[] = childIds.length > 0 ? childIds : [null];
   const batchId = uid();
-  return withTransaction(async (tx) => {
-    const rows: Row[] = [];
+  const rows = await withTransaction(async (tx) => {
+    const created: Row[] = [];
     for (const childId of targets) {
       const id = uid();
       await tx.queryRun(
@@ -4110,10 +4185,21 @@ export async function createConsents(data: {
         childId,
         batchId
       );
-      rows.push((await tx.queryGet("SELECT * FROM consent_request WHERE id = ?", id))!);
+      created.push((await tx.queryGet("SELECT * FROM consent_request WHERE id = ?", id))!);
     }
-    return rows;
+    return created;
   });
+  // KID-2608: every per-child consent notifies that child's parents (in-app
+  // and push). Best-effort after the atomic batch write.
+  for (const row of rows) {
+    await emitConsentCreatedNotification({
+      instituteId: data.instituteId,
+      consent: row,
+      batchId,
+      title: data.title,
+    });
+  }
+  return rows;
 }
 
 // KID-2494: record WHO answered and WHEN. The recipient list needs both, and
@@ -4400,7 +4486,38 @@ export async function createEvent(data: {
     data.classroomId ?? null,
     data.accountId ?? null
   );
-  return (await queryGet("SELECT * FROM event WHERE id = ?", id))!;
+  const row = (await queryGet("SELECT * FROM event WHERE id = ?", id))!;
+  // KID-2608: a newly created activity (event) notifies its audience — the
+  // classroom's parents, or every parent in the daycare for a center-wide
+  // activity — in-app and by web push through the shared pipeline.
+  try {
+    const parents = await parentAccountIdsForAudience(
+      data.instituteId,
+      data.classroomId ?? null
+    );
+    if (parents.length > 0) {
+      await emitNotifications({
+        instituteId: data.instituteId,
+        accountIds: parents,
+        activity: "activities",
+        kind: "event",
+        payload: {
+          eventId: id,
+          classroomId: data.classroomId ?? null,
+          title: data.title,
+          eventDate: data.eventDate,
+          startTime: data.startTime ?? "",
+          location: data.location ?? "",
+          description: String(data.description ?? "").slice(0, 160),
+        },
+        ref: `event-created-${id}`,
+        createdAt: row.created_at ? String(row.created_at) : undefined,
+      });
+    }
+  } catch (err) {
+    console.error(`KID-2608 activity-created notification failed (event=${id}):`, err);
+  }
+  return row;
 }
 
 /** KID-2480: one event with its classroom name for the edit form. */
@@ -4865,7 +4982,39 @@ export async function createObservation(data: {
     (data.curriculumGoalIds?.length ?? 0) > 0 ? data.curriculumGoalIds!.join(",") : null,
     data.recordedAt ?? null
   );
-  return (await queryGet("SELECT * FROM learning_observation WHERE id = ?", id))!;
+  const row = (await queryGet("SELECT * FROM learning_observation WHERE id = ?", id))!;
+  // KID-2608: a new observation reaches the child's parents in-app and by
+  // web push through the shared KID-474/KID-480 pipeline.
+  try {
+    const parents = await parentAccountIdsForChild(data.childId);
+    if (parents.length > 0) {
+      const child = await queryGet(
+        "SELECT first_name, last_name FROM child WHERE id = ?",
+        data.childId
+      );
+      await emitNotifications({
+        instituteId: data.instituteId,
+        accountIds: parents,
+        activity: "observations",
+        kind: "observation",
+        payload: {
+          observationId: id,
+          childId: data.childId,
+          childName: child
+            ? `${String(child.first_name ?? "")} ${String(child.last_name ?? "")}`.trim()
+            : "",
+          kind: data.kind ?? "observation",
+          title: data.title ?? "",
+          body: String(data.body ?? "").slice(0, 160),
+        },
+        ref: `observation-created-${id}`,
+        createdAt: row.created_at ? String(row.created_at) : undefined,
+      });
+    }
+  } catch (err) {
+    console.error(`KID-2608 observation-created notification failed (observation=${id}):`, err);
+  }
+  return row;
 }
 
 const OBSERVATION_SELECT = `
@@ -5614,6 +5763,11 @@ export const NOTIFICATION_ACTIVITIES = [
   "messages",
   "daily_report",
   "events",
+  // KID-2608: consents, learning activities and observations are parent-facing
+  // notification categories with their own per-channel controls.
+  "consents",
+  "activities",
+  "observations",
 ] as const;
 
 export async function getNotificationPrefs(accountId: string): Promise<Row[]> {
@@ -5686,6 +5840,10 @@ export const PARENT_NOTIFICATION_ACTIVITIES = [
   "attendance",
   "incidents",
   "billing",
+  // KID-2608: parent-controlled consents, activities and observations.
+  "consents",
+  "activities",
+  "observations",
 ] as const;
 
 /** Locale-independent event payload — the view copies per account locale. */
@@ -5941,6 +6099,30 @@ export function notificationViewCopy(
       title,
       body: copy.closingBody(name, String(payload.dates ?? "")),
       meta: note ? copy.closingNoteMeta(note) : undefined,
+    };
+  }
+  // KID-2608: parent-facing consent requests, activities (events) and
+  // observations. Payloads stay locale-independent; the title localizes per
+  // account locale and the user-authored title/snippet rides the body.
+  if (kind === "consent" || kind === "consent_request" || kind === "consent_created") {
+    return { title: copy.consentTitle(childName), body: String(payload.title ?? "") };
+  }
+  if (kind === "event" || kind === "event_created" || kind === "activity") {
+    const title = String(payload.title ?? "");
+    const details = [String(payload.eventDate ?? ""), String(payload.location ?? "")]
+      .filter((v) => v.length > 0)
+      .join(" · ");
+    return {
+      title: copy.activityTitle(title),
+      body: details,
+      meta: String(payload.description ?? ""),
+    };
+  }
+  if (kind === "observation") {
+    const title = String(payload.title ?? "").trim();
+    return {
+      title: copy.observationTitle(childName),
+      body: title && body ? `${title} — ${body}` : title || body,
     };
   }
   return { title: String(payload.title ?? ""), body };

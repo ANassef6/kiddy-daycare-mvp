@@ -962,6 +962,9 @@ export const en = {
     notifMessages: "Messages",
     notifDailyReport: "Daily reports",
     notifEvents: "Events",
+    notifConsents: "Consents",
+    notifActivities: "Activities",
+    notifObservations: "Observations",
     // KID-495: change password (staff/admin + parent) and the temp-password
     // prompt that follows a login made with a shared temporary password.
     changePasswordTitle: "Change password",
@@ -1947,6 +1950,10 @@ export const en = {
     closingClassName: "Class {room}",
     closingBody: "{name} is closed on {dates}.",
     closingNoteMeta: "Note: {note}",
+    // KID-2608: parent notifications for consents, activities and observations.
+    consentTitle: "New consent request for {child}",
+    activityTitle: "New activity: {title}",
+    observationTitle: "New observation for {child}",
   },
   // KID-221: the staff newsfeed composer (Home group) — it had no localized
   // keys and spoke English inside the translated shell.
@@ -1989,6 +1996,9 @@ export const en = {
     prefAttendance: "Attendance",
     prefIncidents: "Incidents",
     prefBilling: "Billing",
+    prefConsents: "Consents",
+    prefActivities: "Activities",
+    prefObservations: "Observations",
     notificationsHoursAgo: "{count}h ago",
     notificationsDaysAgo: "{count}d ago",
     pickerChoose: "Choose recipients…",
@@ -3796,6 +3806,9 @@ export const ar = {
     notifMessages: "الرسائل",
     notifDailyReport: "التقارير اليومية",
     notifEvents: "الفعاليات",
+    notifConsents: "الموافقات",
+    notifActivities: "الأنشطة",
+    notifObservations: "الملاحظات",
     // KID-495: تغيير كلمة المرور (للموظفين/الإدارة + أولياء الأمور) والتنبيه
     // المؤقت الذي يلي تسجيل دخول بكلمة مرور مشتركة مؤقتة.
     changePasswordTitle: "تغيير كلمة المرور",
@@ -4674,6 +4687,10 @@ export const ar = {
     closingClassName: "فصل {room}",
     closingBody: "{name} مغلق في {dates}.",
     closingNoteMeta: "ملاحظة: {note}",
+    // KID-2608: إشعارات ولي الأمر للموافقات والأنشطة والملاحظات (AR).
+    consentTitle: "طلب موافقة جديد لـ {child}",
+    activityTitle: "نشاط جديد: {title}",
+    observationTitle: "ملاحظة جديدة لـ {child}",
   },
   // KID-221: محرّر الأخبار الخاص بالفريق (قائمة الرئيسية) — لم تكن له مفاتيح
   // مترجمة وكان يتحدث بالإنجليزية داخل الهيكل المترجم.
@@ -4716,6 +4733,9 @@ export const ar = {
     prefAttendance: "الحضور",
     prefIncidents: "الحوادث",
     prefBilling: "الفواتير",
+    prefConsents: "الموافقات",
+    prefActivities: "الأنشطة",
+    prefObservations: "الملاحظات",
     notificationsHoursAgo: "قبل {count} ساعة",
     notificationsDaysAgo: "قبل {count} يوم",
     pickerChoose: "اختر المستلمين…",
@@ -5857,6 +5877,10 @@ export type FeedCopy = {
   closingClassName: (room: string) => string;
   closingBody: (name: string, dates: string) => string;
   closingNoteMeta: (note: string) => string;
+  // KID-2608: consent, activity and observation parent notifications.
+  consentTitle: (child: string) => string;
+  activityTitle: (title: string) => string;
+  observationTitle: (child: string) => string;
   // status label resolvers for the raw DB enums that surface in the feed.
   supplyStatusLabel: (status: string) => string;
   billingStatusLabel: (status: string) => string;
@@ -5924,6 +5948,9 @@ export function feedCopyFor(locale: Locale, timeZone: string = DEFAULT_CENTER_TI
     closingClassName: (room) => t("feed.closingClassName", { room }),
     closingBody: (name, dates) => t("feed.closingBody", { name, dates }),
     closingNoteMeta: (note) => t("feed.closingNoteMeta", { note }),
+    consentTitle: (child) => t("feed.consentTitle", { child }),
+    activityTitle: (title) => t("feed.activityTitle", { title }),
+    observationTitle: (child) => t("feed.observationTitle", { child }),
     supplyStatusLabel: (status) =>
       status === "fulfilled"
         ? t("supplies.fulfilled")

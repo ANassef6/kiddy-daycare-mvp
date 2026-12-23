@@ -25,6 +25,9 @@ const NOTIFICATION_LABEL_KEYS: Record<string, string> = {
   messages: "account.notifMessages",
   daily_report: "account.notifDailyReport",
   events: "account.notifEvents",
+  consents: "account.notifConsents",
+  activities: "account.notifActivities",
+  observations: "account.notifObservations",
 };
 
 export default async function PortalAccountPage({ searchParams }: { searchParams: Promise<{ saved?: string; pw?: string; error?: string }> }) {

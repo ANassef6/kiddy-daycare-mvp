@@ -64,9 +64,16 @@ export function parentNotificationHref(
       return anchor("/child/incidents", incidentId ? `incident-${incidentId}` : "");
     }
     case "event":
-    case "event_created": {
-      const eventId = text(payload, "eventId", "event_id");
+    case "event_created":
+    case "activity":
+    case "activity_created": {
+      const eventId = text(payload, "eventId", "event_id", "activityId", "activity_id");
       return anchor("/child/events", eventId ? `event-${eventId}` : "");
+    }
+    case "observation":
+    case "observation_created": {
+      const observationId = text(payload, "observationId", "observation_id");
+      return anchor("/child/learning", observationId ? `observation-${observationId}` : "");
     }
     case "form":
     case "form_created":

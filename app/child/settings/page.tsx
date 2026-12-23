@@ -23,6 +23,9 @@ const PARENT_ACTIVITY_LABEL_KEYS: Record<string, string> = {
   attendance: "parent.prefAttendance",
   incidents: "parent.prefIncidents",
   billing: "parent.prefBilling",
+  consents: "parent.prefConsents",
+  activities: "parent.prefActivities",
+  observations: "parent.prefObservations",
 };
 
 export default async function ParentSettingsPage(

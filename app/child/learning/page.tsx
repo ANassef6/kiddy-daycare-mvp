@@ -29,7 +29,7 @@ export default async function ParentLearningPage() {
           <h3 className="subtitle">{child.first_name} {child.last_name}</h3>
           {observations.length === 0 && <p className="muted small">{t("learning.nothingRecorded")}</p>}
           {observations.map((o: any) => (
-            <div className="list-item" key={o.id}>
+            <div className="list-item" key={o.id} id={`observation-${o.id}`}>
               <div>
                 <div className="small">
                   <span className="badge">{cap(o.kind)}</span>{" "}
