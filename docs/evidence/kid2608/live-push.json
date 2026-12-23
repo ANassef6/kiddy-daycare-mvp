@@ -1,0 +1,102 @@
+{
+  "stamp": "2026-12-23T23:21:27.497Z",
+  "url": "https://staging.kiddyapp.net",
+  "consentTitle": "KID-2608 live consent 1798068049192",
+  "activityTitle": "KID-2608 live activity 1798068049192",
+  "observationText": "KID-2608 live observation 1798068049192 — Layla counted to ten.",
+  "childName": "Layla Founder",
+  "results": [
+    {
+      "id": "settings-rows",
+      "ok": true,
+      "detail": "[\"Messages\",\"Daily reports\",\"Newsfeed posts\",\"Events\",\"Attendance\",\"Incidents\",\"Billing\",\"Consents\",\"Activities\",\"Observations\"]"
+    },
+    {
+      "id": "push-subscribed",
+      "ok": true,
+      "detail": "endpoint=https://jmt17.google.com/fcm/send/dkiFJKpKx3I:AP... reqs=GET /api/push/public-key,GET /api/push/public-key,POST /api/push/subscribe"
+    },
+    {
+      "id": "create-consent",
+      "ok": true,
+      "detail": "KID-2608 live consent 1798068049192"
+    },
+    {
+      "id": "push-consent",
+      "ok": true,
+      "detail": "[{\"title\":\"New consent request for Layla Founder\",\"body\":\"KID-2608 live consent 1798068049192\",\"tag\":\"consent-created-my0raw52-6vyo7jnb\",\"url\":\"/child/consents#consent-my0raw52-6vyo7jnb\"}]"
+    },
+    {
+      "id": "create-activity",
+      "ok": true,
+      "detail": "KID-2608 live activity 1798068049192"
+    },
+    {
+      "id": "push-activity",
+      "ok": true,
+      "detail": "[{\"title\":\"New activity: KID-2608 live activity 1798068049192\",\"body\":\"2026-12-24 · Staging Yard\",\"tag\":\"event-created-my0rb0eq-r9p2vqoi\",\"url\":\"/child/events#event-my0rb0eq-r9p2vqoi\"}]"
+    },
+    {
+      "id": "create-observation",
+      "ok": true,
+      "detail": "KID-2608 live observation 1798068049192 — Layla counted to ten. for Layla Founder"
+    },
+    {
+      "id": "push-observation",
+      "ok": true,
+      "detail": "[{\"title\":\"New observation for Layla Founder\",\"body\":\"KID-2608 live observation 1798068049192 — Layla counted to ten.\",\"tag\":\"observation-created-my0rb4f7-5ttcv84t\",\"url\":\"/child/learning#observation-my0rb4f7-5ttcv84t\"}]"
+    },
+    {
+      "id": "inapp-consent",
+      "ok": true,
+      "detail": "KID-2608 live consent 1798068049192"
+    },
+    {
+      "id": "inapp-activity",
+      "ok": true,
+      "detail": "KID-2608 live activity 1798068049192"
+    },
+    {
+      "id": "inapp-observation",
+      "ok": true,
+      "detail": "KID-2608 live observation 1798068049192 — Layla counted to ten."
+    },
+    {
+      "id": "push-unsubscribed",
+      "ok": true,
+      "detail": "{\"status\":200,\"body\":\"{\\\"ok\\\":true}\"}"
+    }
+  ],
+  "allShown": [
+    {
+      "title": "New consent request for Layla Founder",
+      "body": "KID-2608 live consent 1798068049192",
+      "tag": "consent-created-my0raw52-6vyo7jnb",
+      "url": "/child/consents#consent-my0raw52-6vyo7jnb"
+    },
+    {
+      "title": "New consent request for Omar Founder",
+      "body": "KID-2608 live consent 1798068049192",
+      "tag": "consent-created-my0raw6x-uatvqwih",
+      "url": "/child/consents#consent-my0raw6x-uatvqwih"
+    },
+    {
+      "title": "New activity: KID-2608 live activity 1798068049192",
+      "body": "2026-12-24 · Staging Yard",
+      "tag": "event-created-my0rb0eq-r9p2vqoi",
+      "url": "/child/events#event-my0rb0eq-r9p2vqoi"
+    },
+    {
+      "title": "New observation for Layla Founder",
+      "body": "KID-2608 live observation 1798068049192 — Layla counted to ten.",
+      "tag": "observation-created-my0rb4f7-5ttcv84t",
+      "url": "/child/learning#observation-my0rb4f7-5ttcv84t"
+    },
+    {
+      "title": "New post from Founder Test Owner",
+      "body": "Activity: KID-2608 live activity 1798068049192 (2026-12-24) @ Staging Yard — KID-2608 live push verification activity.",
+      "tag": "post-my0rb1jf-uazune3c",
+      "url": "/child/newsfeed#post-my0rb1jf-uazune3c"
+    }
+  ]
+}

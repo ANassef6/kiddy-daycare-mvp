@@ -38,10 +38,18 @@ never breaks messaging or the notification center.
 | Daily report | `daily_report` | `/child/<childId>` |
 | Announcement (newsfeed post) | `newsfeed` | `/child/newsfeed` |
 | Chatwoot agent reply | `messages` | `/child/support` |
+| Consent request | `consents` | `/child/consents#consent-<id>` |
+| Activity (event) | `activities` | `/child/events#event-<id>` |
+| Observation | `observations` | `/child/learning#observation-<id>` |
 
 Pushes reuse the KID-474 locale pipeline: the raw, locale-unaware payload is
 rendered per account language at send time (`notificationViewCopy` +
 `feedCopyFor`), so an Arabic parent gets Arabic titles.
+
+The same activity keys are the per-channel settings rows: `/child/settings`
+(Email / In-app / Push for parents) and `/portal/account` (Email / In-app for
+staff/admin). A missing preference row defaults to enabled for In-app and Push
+and off for Email.
 
 ## Environment / secrets (never commit values)
 
