@@ -94,7 +94,11 @@ staging `/platform` directly rather than clicking Exit. Production's Exit
 behavior (and KID-236 refusals/audit) is unchanged and covered by the passing
 KID-236 unit suite.
 
-## Production cut gate
+## Production cut
 
-Not cut to production. Per the task and standing rule, the `staging` → `master`
-merge waits for the founder's sign-off on staging, relayed via KID-215.
+The founder signed off on staging via KID-215 (comment
+`a9731c76-1b02-4ddc-bf4a-5a55729eb57a`, 2026-12-23T13:39Z). `staging` merged
+into `master` (PR [#248](https://github.com/ANassef6/kiddy-daycare-mvp/pull/248),
+merge commit `101e94d`) and production was deployed as Worker version
+`09086e63-a31e-44cf-9df4-232c27ac4a0d`. See [`prod-cut.md`](./prod-cut.md) and
+[`prod-verification.json`](./prod-verification.json).

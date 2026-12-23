@@ -1,0 +1,179 @@
+{
+  "stamp": "2026-12-23T13:58:10.716Z",
+  "base": "https://kiddyapp.net",
+  "masterMerge": "101e94df32b7c59e403ce09ee7aeca478d8a327e",
+  "stagingHead": "a0dc1e1f6f9a7ab0b004d51101b809087a85c6ec",
+  "deployedVersion": "09086e63-a31e-44cf-9df4-232c27ac4a0d",
+  "rollbackVersion": "a60a3483-711c-4826-88c5-5f1a2c8f094c",
+  "results": [
+    {
+      "id": "R1-apex-root",
+      "ok": true,
+      "detail": "200 "
+    },
+    {
+      "id": "R2-apex-login",
+      "ok": true,
+      "detail": "200 "
+    },
+    {
+      "id": "R3-www-login",
+      "ok": true,
+      "detail": "200 "
+    },
+    {
+      "id": "R4-platform-auth-gate",
+      "ok": true,
+      "detail": "307 https://kiddyapp.net/login"
+    },
+    {
+      "id": "R5-portal-dashboard-gate",
+      "ok": true,
+      "detail": "307 https://kiddyapp.net/login"
+    },
+    {
+      "id": "R6-portal-attendance-gate",
+      "ok": true,
+      "detail": "307 https://kiddyapp.net/login"
+    },
+    {
+      "id": "R7-child-gate",
+      "ok": true,
+      "detail": "307 https://kiddyapp.net/login"
+    },
+    {
+      "id": "R8-sunshine-root",
+      "ok": true,
+      "detail": "200 "
+    },
+    {
+      "id": "R9-sunshine-login",
+      "ok": true,
+      "detail": "200 "
+    },
+    {
+      "id": "R10-sunshine-dashboard-gate",
+      "ok": true,
+      "detail": "307 https://sunshine.kiddyapp.net/login"
+    },
+    {
+      "id": "R11-sunshine-assetlinks",
+      "ok": true,
+      "detail": "200 "
+    },
+    {
+      "id": "H1-headers",
+      "ok": true,
+      "detail": "{\"server\":\"cloudflare\",\"xOpenNext\":\"1\",\"hsts\":\"max-age=2592000\",\"cspReportOnly\":true,\"cspEnforce\":false}"
+    },
+    {
+      "id": "C1-served-chunks-match-local-build",
+      "ok": true,
+      "detail": "12/12 match; mismatches=[]"
+    },
+    {
+      "id": "C2-platform-page-chunk-served",
+      "ok": true,
+      "detail": "e1c71c29f4f8346b952d39ae45989fb372e6c961f3e9eef8f4d214ed37c321fe"
+    }
+  ],
+  "allPass": true,
+  "chunks": [
+    {
+      "path": "/_next/static/chunks/1255-5c52f9904c02958a.js",
+      "status": 200,
+      "localExists": true,
+      "localHash": "c8511081406a364b066a10f4922ad5e1e9d5510f84657a6e31cfd571098eceff",
+      "remoteHash": "c8511081406a364b066a10f4922ad5e1e9d5510f84657a6e31cfd571098eceff",
+      "match": true
+    },
+    {
+      "path": "/_next/static/chunks/2619-3c9e02e22d10480a.js",
+      "status": 200,
+      "localExists": true,
+      "localHash": "7fe044bde88179fcddab68e119ff3f40e55f3a0ecd8cec7fc420b14c9f350f9b",
+      "remoteHash": "7fe044bde88179fcddab68e119ff3f40e55f3a0ecd8cec7fc420b14c9f350f9b",
+      "match": true
+    },
+    {
+      "path": "/_next/static/chunks/4bd1b696-f785427dddbba9fb.js",
+      "status": 200,
+      "localExists": true,
+      "localHash": "51a7146e32f6a18a96676813fd791cd1b0265c675292acb31196720ca9e79726",
+      "remoteHash": "51a7146e32f6a18a96676813fd791cd1b0265c675292acb31196720ca9e79726",
+      "match": true
+    },
+    {
+      "path": "/_next/static/chunks/9082-a7473782e721569a.js",
+      "status": 200,
+      "localExists": true,
+      "localHash": "da4ba75e1501907c794e8b6150cc1f950063ac3de55845e56aa72ecf27d99863",
+      "remoteHash": "da4ba75e1501907c794e8b6150cc1f950063ac3de55845e56aa72ecf27d99863",
+      "match": true
+    },
+    {
+      "path": "/_next/static/chunks/app/error-b55040067f616bd5.js",
+      "status": 200,
+      "localExists": true,
+      "localHash": "af21f1bb9ca0126ebe111e2972024e8fcf73a1bdac1e1b91540d5949fe065ca4",
+      "remoteHash": "af21f1bb9ca0126ebe111e2972024e8fcf73a1bdac1e1b91540d5949fe065ca4",
+      "match": true
+    },
+    {
+      "path": "/_next/static/chunks/app/layout-60166a4ef4996361.js",
+      "status": 200,
+      "localExists": true,
+      "localHash": "c600197a39469ea07681637361dee67d181736f2f2c93e3576fbe55b5b495049",
+      "remoteHash": "c600197a39469ea07681637361dee67d181736f2f2c93e3576fbe55b5b495049",
+      "match": true
+    },
+    {
+      "path": "/_next/static/chunks/app/login/page-3583ee573125ffa7.js",
+      "status": 200,
+      "localExists": true,
+      "localHash": "4a2e21672c0230b84373e91a789ee5bd07313871229c910e5b7618bc4e651da8",
+      "remoteHash": "4a2e21672c0230b84373e91a789ee5bd07313871229c910e5b7618bc4e651da8",
+      "match": true
+    },
+    {
+      "path": "/_next/static/chunks/app/page-70c58db25680ee87.js",
+      "status": 200,
+      "localExists": true,
+      "localHash": "6e7c5ba3c173cd446742c70f84233214c5be3c73e415406253cba33db2b6b716",
+      "remoteHash": "6e7c5ba3c173cd446742c70f84233214c5be3c73e415406253cba33db2b6b716",
+      "match": true
+    },
+    {
+      "path": "/_next/static/chunks/app/platform/page-2e89e1d433125fc4.js",
+      "status": 200,
+      "localExists": true,
+      "localHash": "e1c71c29f4f8346b952d39ae45989fb372e6c961f3e9eef8f4d214ed37c321fe",
+      "remoteHash": "e1c71c29f4f8346b952d39ae45989fb372e6c961f3e9eef8f4d214ed37c321fe",
+      "match": true
+    },
+    {
+      "path": "/_next/static/chunks/main-app-d31102e3f66ad446.js",
+      "status": 200,
+      "localExists": true,
+      "localHash": "9cebdd51d836389757b7223e9d995ee92fcdefdc1fa2fba2ca19b8a672de2c9d",
+      "remoteHash": "9cebdd51d836389757b7223e9d995ee92fcdefdc1fa2fba2ca19b8a672de2c9d",
+      "match": true
+    },
+    {
+      "path": "/_next/static/chunks/polyfills-42372ed130431b0a.js",
+      "status": 200,
+      "localExists": true,
+      "localHash": "0973c1d64c88adc8e3c950410cb58b288f72118d5965b78049438deb8f2f9683",
+      "remoteHash": "0973c1d64c88adc8e3c950410cb58b288f72118d5965b78049438deb8f2f9683",
+      "match": true
+    },
+    {
+      "path": "/_next/static/chunks/webpack-d282787ed3063711.js",
+      "status": 200,
+      "localExists": true,
+      "localHash": "1018f88d85b854078ec2de44898a9928e477ecb66e674734a3c2812311b95e7f",
+      "remoteHash": "1018f88d85b854078ec2de44898a9928e477ecb66e674734a3c2812311b95e7f",
+      "match": true
+    }
+  ]
+}
