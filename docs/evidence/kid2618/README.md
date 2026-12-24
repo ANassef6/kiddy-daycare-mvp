@@ -130,3 +130,7 @@ move: open the app once (any parent page) — the shell re-registers the existin
 subscription automatically. If the card shows the stale hint, tap **Enable
 push notifications**. If the browser has no subscription at all, open
 `/child/settings` and enable push. Full details in `docs/PUSH_NOTIFICATIONS.md`.
+
+## Relay
+
+Reported to KID-215 (founder chat) via relay courier task **KID-2628**.
