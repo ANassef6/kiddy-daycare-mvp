@@ -25,8 +25,8 @@ export const dynamic = "force-dynamic";
 export default async function PortalActivitiesPage({
   searchParams,
 }: {
-  searchParams?: Promise<{ edit?: string; error?: string }>;
-} = {}) {
+  searchParams: Promise<{ edit?: string; error?: string }>;
+}) {
   const session = await requireSession();
   const { dict, locale, timeZone } = await i18nForAccount(session.accountId);
   const t = (key: string, vars?: Record<string, string | number>) => tr(dict, key, vars);
