@@ -37,10 +37,19 @@ import {
   type ObservationAttachment,
 } from "./observation-attachments";
 import { withPerfTiming } from "./perf";
+import { memo } from "./request-memo";
+import { hotMemo, invalidateHotCache } from "./hot-cache";
 
 // ---------- Institute / branding (white-label) ----------
 export async function getInstitute(instituteId: string): Promise<Row | undefined> {
-  return queryGet("SELECT * FROM institute WHERE id = ?", instituteId);
+  // KID-2617: branding, locale timezone and working-hours gates all resolve the
+  // same institute row several times per request. Cache it per request and for
+  // a short isolate TTL; the institute write paths below invalidate both.
+  return memo(`institute:${instituteId}`, () =>
+    hotMemo(`institute:${instituteId}`, () =>
+      queryGet("SELECT * FROM institute WHERE id = ?", instituteId)
+    )
+  );
 }
 
 export async function listInstitutes(): Promise<Row[]> {
@@ -106,14 +115,24 @@ export async function seedInstitute(data: {
       day
     );
   }
+  invalidateHotCache("subdomain:");
+  invalidateHotCache("fallback-institute");
   return (await getInstitute(id))!;
 }
 
 /** KID-199.3r: the institute id owning a wildcard subdomain slug, or "" when
  *  no daycare claims it (unknown host — pages show the neutral error). */
 export async function instituteIdBySubdomain(slug: string): Promise<string> {
-  const row = await queryGet("SELECT id FROM institute WHERE subdomain = ?", slug);
-  return row ? String(row.id) : "";
+  // KID-2617: every request on a daycare host (sunshine.kiddyapp.net) resolves
+  // this slug in the root layout, metadata, tenant guard and locale helper.
+  // Cache the mapping per request and for a short isolate TTL (negative hits
+  // included, so unknown hosts do not query on every asset request).
+  return memo(`subdomain:${slug}`, () =>
+    hotMemo(`subdomain:${slug}`, async () => {
+      const row = await queryGet("SELECT id FROM institute WHERE subdomain = ?", slug);
+      return row ? String(row.id) : "";
+    })
+  );
 }
 
 /** KID-199.3r: set (or clear with "") a daycare's subdomain from the /platform
@@ -125,6 +144,8 @@ export async function setInstituteSubdomain(instituteId: string, raw: string): P
   const clash = await queryGet("SELECT id FROM institute WHERE subdomain = ?", slug);
   if (clash && String(clash.id) !== String(instituteId)) throw new Error("subdomain-taken");
   await queryRun("UPDATE institute SET subdomain = ? WHERE id = ?", slug, instituteId);
+  invalidateHotCache("subdomain:");
+  invalidateHotCache(`institute:${instituteId}`);
   return slug;
 }
 
@@ -161,6 +182,8 @@ export async function updateInstitute(instituteId: string, patch: Record<string,
   const values = Object.values(patch);
   values.push(instituteId);
   await queryRun(`UPDATE institute SET ${fields} WHERE id = ?`, ...values);
+  invalidateHotCache(`institute:${instituteId}`);
+  if ("subdomain" in patch) invalidateHotCache("subdomain:");
 }
 
 // ---------- Rooms ----------
@@ -676,14 +699,18 @@ export async function linkFamily(accountId: string, childId: string, role: strin
 
 /** KID-112: all family-link roles for an account (drives access enforcement). */
 export async function familyRolesForAccount(accountId: string): Promise<string[]> {
-  const rows = await queryAll("SELECT role FROM family_member WHERE account_id = ?", accountId);
-  return rows.map((r) => String(r.role ?? "parent"));
+  return memo(`familyRoles:${accountId}`, async () => {
+    const rows = await queryAll("SELECT role FROM family_member WHERE account_id = ?", accountId);
+    return rows.map((r) => String(r.role ?? "parent"));
+  });
 }
 
 /** KID-112: effective access across all linked children (most permissive wins). */
 export async function familyAccessForAccount(accountId: string): Promise<"parent" | "family" | "pickup" | "no_access" | null> {
-  const { effectiveAccess } = await import("./contact-relationship");
-  return effectiveAccess(await familyRolesForAccount(accountId));
+  return memo(`familyAccess:${accountId}`, async () => {
+    const { effectiveAccess } = await import("./contact-relationship");
+    return effectiveAccess(await familyRolesForAccount(accountId));
+  });
 }
 
 /** KID-2570: the account's family-link role for ONE child. The account-wide
@@ -741,23 +768,25 @@ export async function familiesForAccount(accountId: string): Promise<Row[]> {
  *  daycare's own action rather than a guess made from an email address.
  */
 export async function instituteIdsForAccount(accountId: string): Promise<string[]> {
-  const rows = await queryAll(
-    `SELECT institute_id FROM (
-       SELECT c.institute_id AS institute_id
-       FROM family_member fm
-       JOIN child c ON c.id = fm.child_id
-       WHERE fm.account_id = ?
-       UNION
-       SELECT i.institute_id AS institute_id
-       FROM account a
-       JOIN invite i ON lower(trim(i.email)) = lower(trim(a.email))
-       WHERE a.id = ?
-     ) owned
-     WHERE institute_id IS NOT NULL`,
-    accountId,
-    accountId
-  );
-  return rows.map((r) => String(r.institute_id));
+  return memo(`instituteIds:${accountId}`, async () => {
+    const rows = await queryAll(
+      `SELECT institute_id FROM (
+         SELECT c.institute_id AS institute_id
+         FROM family_member fm
+         JOIN child c ON c.id = fm.child_id
+         WHERE fm.account_id = ?
+         UNION
+         SELECT i.institute_id AS institute_id
+         FROM account a
+         JOIN invite i ON lower(trim(i.email)) = lower(trim(a.email))
+         WHERE a.id = ?
+       ) owned
+       WHERE institute_id IS NOT NULL`,
+      accountId,
+      accountId
+    );
+    return rows.map((r) => String(r.institute_id));
+  });
 }
 
 /** KID-199.3: the staff row an account is linked to implies its institute —
@@ -766,11 +795,13 @@ export async function instituteIdsForAccount(accountId: string): Promise<string[
  *  gate's own definition).
  */
 export async function staffInstituteIdForAccount(accountId: string): Promise<string | undefined> {
-  const row = await queryGet(
-    "SELECT s.institute_id FROM account a JOIN staff s ON s.id = a.staff_id WHERE a.id = ?",
-    accountId
-  );
-  return row?.institute_id ? String(row.institute_id) : undefined;
+  return memo(`staffInstitute:${accountId}`, async () => {
+    const row = await queryGet(
+      "SELECT s.institute_id FROM account a JOIN staff s ON s.id = a.staff_id WHERE a.id = ?",
+      accountId
+    );
+    return row?.institute_id ? String(row.institute_id) : undefined;
+  });
 }
 
 /** KID-199.3: the institutes the account is that daycare's own record of —
@@ -783,17 +814,19 @@ export async function staffInstituteIdForAccount(accountId: string): Promise<str
  *  rather than crashing every portal page.
  */
 export async function tenancyInstitutesForAccount(accountId: string): Promise<Row[]> {
-  const ids = new Set<string>();
-  const staffIid = await staffInstituteIdForAccount(accountId);
-  if (staffIid) ids.add(staffIid);
-  for (const iid of await instituteIdsForAccount(accountId)) ids.add(iid);
-  if (ids.size === 0) return [];
-  const placeholders = [...ids].map(() => "?").join(", ");
-  const rows = await queryAll(
-    `SELECT * FROM institute WHERE id IN (${placeholders}) ORDER BY created_at`,
-    ...[...ids]
-  );
-  return rows;
+  return memo(`tenancy:${accountId}`, async () => {
+    const ids = new Set<string>();
+    const staffIid = await staffInstituteIdForAccount(accountId);
+    if (staffIid) ids.add(staffIid);
+    for (const iid of await instituteIdsForAccount(accountId)) ids.add(iid);
+    if (ids.size === 0) return [];
+    const placeholders = [...ids].map(() => "?").join(", ");
+    const rows = await queryAll(
+      `SELECT * FROM institute WHERE id IN (${placeholders}) ORDER BY created_at`,
+      ...[...ids]
+    );
+    return rows;
+  });
 }
 
 /** KID-199.3: session-aware tenant primary. Staff resolve to their own
@@ -803,10 +836,12 @@ export async function tenancyInstitutesForAccount(accountId: string): Promise<Ro
  *  keep working exactly as before.
  */
 export async function primaryInstituteIdForAccount(accountId: string): Promise<string> {
-  const insts = await tenancyInstitutesForAccount(accountId);
-  if (insts.length > 0) return String(insts[0].id);
-  const row = await queryGet("SELECT id FROM institute ORDER BY created_at LIMIT 1");
-  return String(row?.id ?? "");
+  return memo(`primaryInstitute:${accountId}`, async () => {
+    const insts = await tenancyInstitutesForAccount(accountId);
+    if (insts.length > 0) return String(insts[0].id);
+    const row = await queryGet("SELECT id FROM institute ORDER BY created_at LIMIT 1");
+    return String(row?.id ?? "");
+  });
 }
 
 /** KID-199.3: true when every institute the account belongs to is disabled.
@@ -815,8 +850,10 @@ export async function primaryInstituteIdForAccount(accountId: string): Promise<s
  *  never "disabled" by this check — they are handled by their own paths.
  */
 export async function isTenancyDisabled(accountId: string): Promise<boolean> {
-  const insts = await tenancyInstitutesForAccount(accountId);
-  return insts.length > 0 && insts.every((i) => Number(i.active ?? 1) === 0);
+  return memo(`tenancyDisabled:${accountId}`, async () => {
+    const insts = await tenancyInstitutesForAccount(accountId);
+    return insts.length > 0 && insts.every((i) => Number(i.active ?? 1) === 0);
+  });
 }
 
 /** KID-245: true when the account's whole tenancy is disabled BECAUSE OF
@@ -826,12 +863,14 @@ export async function isTenancyDisabled(accountId: string): Promise<boolean> {
  *  message; lib/actions.ts tenancyDisabledError and lib/require.ts both use
  *  it. An institute disabled by hand (no overdue invoice) reads false. */
 export async function isTenancyBillingBlocked(accountId: string): Promise<boolean> {
-  const insts = await tenancyInstitutesForAccount(accountId);
-  if (insts.length === 0 || !insts.every((i) => Number(i.active ?? 1) === 0)) return false;
-  for (const inst of insts) {
-    if (await hasOverdueInvoice(String(inst.id))) return true;
-  }
-  return false;
+  return memo(`tenancyBillingBlocked:${accountId}`, async () => {
+    const insts = await tenancyInstitutesForAccount(accountId);
+    if (insts.length === 0 || !insts.every((i) => Number(i.active ?? 1) === 0)) return false;
+    for (const inst of insts) {
+      if (await hasOverdueInvoice(String(inst.id))) return true;
+    }
+    return false;
+  });
 }
 
 /** KID-199.4: every daycare for the /platform surface — subscription flag plus
@@ -973,6 +1012,7 @@ export async function setInstituteActive(
     active ? null : reason,
     instituteId
   );
+  invalidateHotCache(`institute:${instituteId}`);
 }
 
 /** KID-152: read-only tenant check for the deploy gate — the measurement QA
@@ -1554,11 +1594,13 @@ export async function getCenterSchedule(instituteId: string): Promise<{
   week: WorkingWeek;
   timeZone: string;
 }> {
-  const inst = await getInstitute(instituteId);
-  return {
-    week: normalizeWorkingHours(inst?.opening_hours),
-    timeZone: normalizeTimeZone(inst?.timezone),
-  };
+  return memo(`schedule:${instituteId}`, async () => {
+    const inst = await getInstitute(instituteId);
+    return {
+      week: normalizeWorkingHours(inst?.opening_hours),
+      timeZone: normalizeTimeZone(inst?.timezone),
+    };
+  });
 }
 
 // Early check-in gate used by both the child and the staff attendance flows.
@@ -5970,11 +6012,13 @@ export async function notificationForAccount(
 }
 
 export async function unreadNotificationCount(accountId: string): Promise<number> {
-  const row = await queryGet(
-    `SELECT COUNT(*) c FROM notification WHERE account_id = ? AND read_at IS NULL`,
-    accountId
-  );
-  return Number(row?.c ?? 0);
+  return memo(`unread:${accountId}`, async () => {
+    const row = await queryGet(
+      `SELECT COUNT(*) c FROM notification WHERE account_id = ? AND read_at IS NULL`,
+      accountId
+    );
+    return Number(row?.c ?? 0);
+  });
 }
 
 export async function markAllNotificationsRead(accountId: string): Promise<void> {
@@ -6722,30 +6766,32 @@ export async function updateStaffInfo(
 // every authenticated page load (requireSession) so withdrawal happens on the
 // date automatically without an external scheduler.
 export async function isAccountAccessWithdrawn(accountId: string): Promise<boolean> {
-  const account = await queryGet("SELECT role, staff_id FROM account WHERE id = ?", accountId);
-  if (!account) return true;
+  return memo(`withdrawn:${accountId}`, async () => {
+    const account = await queryGet("SELECT role, staff_id FROM account WHERE id = ?", accountId);
+    if (!account) return true;
 
-  // Staff withdrawal: last_date reached => access removed.
-  if (account.staff_id) {
-    const staff = await queryGet("SELECT last_date, active FROM staff WHERE id = ?", account.staff_id);
-    if (staff) {
-      if (String(staff.active) === "0") return true;
-      if (staff.last_date && !isFutureDate(String(staff.last_date))) return true;
+    // Staff withdrawal: last_date reached => access removed.
+    if (account.staff_id) {
+      const staff = await queryGet("SELECT last_date, active FROM staff WHERE id = ?", account.staff_id);
+      if (staff) {
+        if (String(staff.active) === "0") return true;
+        if (staff.last_date && !isFutureDate(String(staff.last_date))) return true;
+      }
     }
-  }
 
-  // Parent withdrawal: only when every linked child is withdrawn.
-  if (account.role === "parent") {
-    const activeChildren = await queryGet(
-      `SELECT COUNT(*) c FROM family_member fm
-       JOIN child c ON c.id = fm.child_id
-       WHERE fm.account_id = ? AND c.status != 'withdrawn'`,
-      accountId
-    );
-    return Number((activeChildren as { c: number })?.c ?? 0) === 0;
-  }
+    // Parent withdrawal: only when every linked child is withdrawn.
+    if (account.role === "parent") {
+      const activeChildren = await queryGet(
+        `SELECT COUNT(*) c FROM family_member fm
+         JOIN child c ON c.id = fm.child_id
+         WHERE fm.account_id = ? AND c.status != 'withdrawn'`,
+        accountId
+      );
+      return Number((activeChildren as { c: number })?.c ?? 0) === 0;
+    }
 
-  return false;
+    return false;
+  });
 }
 
 // Runs the withdrawal sweep for children and staff whose last_date is today

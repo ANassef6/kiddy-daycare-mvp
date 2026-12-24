@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { queryGet, queryRun, type Row } from "./db";
+import { memo, memoValue } from "./request-memo";
 import { ROLES } from "./role";
 import { PLATFORM_OPERATOR_ROLE } from "./platform";
 
@@ -85,7 +86,7 @@ export function signToken(payload: object): string {
   return `${body}.${sig}`;
 }
 
-export function verifyToken(token: string): Record<string, unknown> | null {
+function verifyTokenUncached(token: string): Record<string, unknown> | null {
   const [body, sig] = token.split(".");
   if (!body || !sig) return null;
   const expected = crypto.createHmac("sha256", TOKEN_SECRET).update(body).digest("base64url");
@@ -101,6 +102,13 @@ export function verifyToken(token: string): Record<string, unknown> | null {
   } catch {
     return null;
   }
+}
+
+// KID-2617: the same cookie is verified by the root layout, metadata, tenant
+// resolver and page guards on every render. HMAC verification is CPU work on
+// Workers, so verify the token once per request.
+export function verifyToken(token: string): Record<string, unknown> | null {
+  return memoValue(`verifyToken:${token}`, () => verifyTokenUncached(token));
 }
 
 export type Session = {
@@ -307,7 +315,11 @@ export async function findAccountByEmail(email: string): Promise<DbRow | undefin
 }
 
 export async function getAccount(accountId: string): Promise<DbRow | undefined> {
-  return (await queryGet(`SELECT ${ACCOUNT_SELECT} FROM account WHERE id = ?`, accountId)) as DbRow | undefined;
+  // KID-2617: layout, i18n, temp-password gate and page all read the same
+  // account row for one request. Writes evict the memo via queryRun.
+  return memo(`account:${accountId}`, async () =>
+    (await queryGet(`SELECT ${ACCOUNT_SELECT} FROM account WHERE id = ?`, accountId)) as DbRow | undefined
+  );
 }
 
 export async function accountProfile(accountId: string): Promise<{
@@ -318,6 +330,7 @@ export async function accountProfile(accountId: string): Promise<{
   staffId?: string;
   photoUrl?: string | null;
 }> {
+  return memo(`profile:${accountId}`, async () => {
   const row = await queryGet(
     `SELECT a.id, a.email, a.full_name, a.role, a.staff_id, s.photo_url
      FROM account a
@@ -333,6 +346,7 @@ export async function accountProfile(accountId: string): Promise<{
     staffId: row?.staff_id ? String(row.staff_id) : undefined,
     photoUrl: row?.photo_url ? String(row.photo_url) : null,
   };
+  });
 }
 
 export async function staffIdForAccount(accountId: string): Promise<string | undefined> {
