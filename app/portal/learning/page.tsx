@@ -21,7 +21,7 @@ export default async function PortalLearningPage({
   searchParams,
 }: {
   searchParams?: Promise<{ error?: string }>;
-} = {}) {
+}) {
   const session = await requireSession();
   const params = (await searchParams) ?? {};
   const { locale, dict, timeZone } = await i18nForAccount(session.accountId);
