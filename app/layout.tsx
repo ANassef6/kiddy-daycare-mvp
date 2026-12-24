@@ -135,8 +135,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {/* KID-306: env-configured Chatwoot support widget (bottom-right,
             Chatwoot default). Renders nothing (no request, no bubble) unless
             both NEXT_PUBLIC_CHATWOOT_* vars are set. Client boundary lives
-            inside the component; the server layout above is untouched. */}
-        <ChatwootWidget />
+            inside the component; the server layout above is untouched.
+            KID-2621: pass the resolved app/site locale so the widget chrome
+            and Help Center articles open in the same EN/AR language. */}
+        <ChatwootWidget locale={locale} />
       </body>
     </html>
   );

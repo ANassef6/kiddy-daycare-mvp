@@ -69,6 +69,31 @@ chat logs. The production/staging value lives in the Paperclip secret
 `chatwoot_website_token` and is delivered to the build as
 `NEXT_PUBLIC_CHATWOOT_WEBSITE_TOKEN`.
 
+## Locale follows the app language (KID-2621)
+
+The root layout resolves the request locale (the account's app language for
+signed-in surfaces, the site cookie/override on the public marketing pages)
+and passes it to `<ChatwootWidget locale={locale} />`:
+
+- Before `chatwootSDK.run`, the widget writes `locale` into
+  `window.chatwootSettings`. The SDK reads that value for the initial iframe
+  `config-set`, so the widget chrome and the Help Center "Popular Articles"
+  list open in the same EN/AR language as the app.
+- If the locale changes while the widget is already loaded, the widget calls
+  `$chatwoot.setLocale(locale)` (the SDK posts `set-locale` to the iframe),
+  which switches both the widget chrome and the article list without a page
+  reload. The app language save itself is a 303 document POST (KID-2460), so
+  in practice the widget simply boots with the new locale from the fresh
+  request.
+- While the iframe is still booting, only `$chatwoot.locale` is updated: the
+  SDK sends it in its `config-set` on load, so no premature message is lost.
+
+Chatwoot's Help Center portal (`help-center`) publishes both `en` and `ar`
+(enabled languages in the portal config; 49 published articles/category set
+in each language, paired per the KID-2445 Markdown convention). The widget's
+article locale is the portal locale matching the selected app language, not
+a separate setting.
+
 ## Known limitation: one shared inbox
 
 All tenants and white-label subdomains share a **single platform support

@@ -18,6 +18,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import Script from "next/script";
+import type { Locale } from "@/lib/i18n";
 
 export type ChatwootIdentity = {
   identifier: string;
@@ -47,15 +48,22 @@ export type ChatwootApi = {
   // itself still programmatically available). Optional because it was added to
   // the SDK after this integration shipped.
   toggleBubbleVisibility?: (visibility: "hide" | "show") => void;
+  // KID-2621: runtime locale switch so the widget chrome and its Help Center
+  // article list follow the app language without a page reload.
+  setLocale?: (locale: string) => void;
+  locale?: string;
+  hasLoaded?: boolean;
 };
 
 declare global {
   interface Window {
     chatwootSDK?: { run: (options: { websiteToken: string; baseUrl: string }) => void };
+    chatwootSettings?: { locale?: string; [key: string]: unknown };
     $chatwoot?: ChatwootApi;
     __kiddyChatwootRan?: boolean;
     __kiddyChatwootIdentified?: string | null;
     __kiddyChatwootBubbleHidden?: boolean;
+    __kiddyChatwootLocale?: string;
   }
 }
 
@@ -160,12 +168,52 @@ export function applyChatwootIdentity(
   window.__kiddyChatwootIdentified = identity.identifier;
 }
 
+/**
+ * KID-2621: apply the app locale to the live Chatwoot widget.
+ *
+ * The SDK reads `window.chatwootSettings.locale` when it first builds the
+ * iframe (sent in the iframe's `config-set` message), so `runChatwootSdk`
+ * seeds it before `chatwootSDK.run`. After load, `$chatwoot.setLocale` posts
+ * `set-locale` to the iframe: Chatwoot switches both its chrome and the
+ * popular-articles list (the list watcher on the iframe's i18n locale
+ * re-fetches the portal locale) without reloading the page.
+ *
+ * While the iframe is still loading (`hasLoaded === false`), only the cached
+ * `$chatwoot.locale` is updated: the SDK sends that value in its `config-set`
+ * message as soon as the iframe reports loaded, so a premature postMessage is
+ * not lost. Exported for tests.
+ */
+export function applyChatwootLocale(
+  chatwoot: ChatwootApi | undefined,
+  locale: Locale,
+  win?: Window,
+): boolean {
+  if (!chatwoot) return false;
+  const targetWindow = win ?? (typeof window !== "undefined" ? window : undefined);
+  chatwoot.locale = locale;
+  if (chatwoot.hasLoaded === false) return true;
+  if (targetWindow?.__kiddyChatwootLocale === locale) return true;
+  if (typeof chatwoot.setLocale !== "function") return false;
+  try {
+    chatwoot.setLocale(locale);
+    if (targetWindow) targetWindow.__kiddyChatwootLocale = locale;
+    return true;
+  } catch (err) {
+    console.error("Chatwoot locale switch failed:", err);
+    return false;
+  }
+}
+
 /** Run the Chatwoot SDK once per page load. Exported for tests. */
 export function runChatwootSdk(
   win: Window | undefined,
   options: { websiteToken: string; baseUrl: string },
+  locale?: Locale,
 ): void {
   if (!win || win.__kiddyChatwootRan) return;
+  if (locale) {
+    win.chatwootSettings = { ...(win.chatwootSettings ?? {}), locale };
+  }
   win.__kiddyChatwootRan = true;
   win.chatwootSDK?.run(options);
 }
@@ -185,7 +233,7 @@ export function ChatwootScript({ onLoad }: { onLoad: () => void }) {
   );
 }
 
-export default function ChatwootWidget() {
+export default function ChatwootWidget({ locale = "en" }: { locale?: Locale }) {
   const pathname = usePathname();
   const identityRef = useRef<ChatwootIdentity | null>(null);
   // KID-2406: nothing is fetched until the deferred SDK actually loads.
@@ -197,6 +245,18 @@ export default function ChatwootWidget() {
     if (!chatwoot) return;
     applyChatwootIdentity(chatwoot, identityRef.current);
   }, []);
+
+  // KID-2621: the widget chrome and its Help Center article list must follow
+  // the app locale (EN/AR). Seed chatwootSettings with the request's locale so
+  // the initial iframe config-set is already localized, then switch the live
+  // widget through $chatwoot.setLocale if the locale changes without a full
+  // page reload (the app-language switch itself stays a 303 document load).
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    window.chatwootSettings = { ...(window.chatwootSettings ?? {}), locale };
+    if (!sdkLoaded) return;
+    applyChatwootLocale(window.$chatwoot, locale, window);
+  }, [locale, sdkLoaded]);
 
   // Re-resolve the identity on every navigation so login, logout and profile
   // changes apply without a hard reload (the SDK itself only runs once).
@@ -234,7 +294,7 @@ export default function ChatwootWidget() {
   // window flag guarantees chatwootSDK.run fires exactly once per page load.
   const run = () => {
     if (typeof window === "undefined") return;
-    runChatwootSdk(window, { websiteToken: WEBSITE_TOKEN, baseUrl: BASE_URL });
+    runChatwootSdk(window, { websiteToken: WEBSITE_TOKEN, baseUrl: BASE_URL }, locale);
     // The initial route may already be a messaging surface, so start the
     // schedule right after the SDK is live (its DOM is still building).
     scheduleChatwootBubbleVisibility(pathname);
