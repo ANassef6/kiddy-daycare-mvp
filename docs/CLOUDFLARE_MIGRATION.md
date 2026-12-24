@@ -116,8 +116,11 @@ Wrangler's local platform proxy during the CLI command; the remote Worker uses
 the real binding.
 
 Secrets are set out of band with `wrangler secret put <NAME> --env staging`.
-The GitHub Actions workflow verifies on every PR/push and deploys staging only
-when the `CF_DEPLOY_ENABLED` repository variable is `true`.
+The GitHub Actions workflow verifies on every PR/push. The `Deploy staging
+Worker` job runs on `staging` pushes only when the `CF_DEPLOY_ENABLED`
+repository variable is `true` and the required staging deploy secrets are
+configured; until those secrets exist, the manual deploy path in
+`docs/STAGING.md#deploy-automation-kid-2630` is the deliberate standard.
 
 ### Logs and cron
 

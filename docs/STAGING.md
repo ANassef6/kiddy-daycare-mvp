@@ -73,6 +73,10 @@ fixture accounts work on both hosts.
      (`lib/pg-migrations.generated.ts`) includes it — the deployed Worker cannot
      read `supabase/migrations` from disk, and the drift-guard unit test fails
      without the regenerated mirror.
+   - KID-2630: pushing to `staging` does **not** deploy the Worker while the
+     staging GitHub Actions secrets are missing (see
+     [Deploy automation](#deploy-automation-kid-2630)). Step 2 is the manual
+     standard until those secrets are configured.
 2. Deploy the staging Worker from the `staging` head:
    ```sh
    # KID-2538: the Chatwoot widget is baked in at build time. Export both
@@ -103,6 +107,77 @@ fixture accounts work on both hosts.
 
 `master` is reserved for verified production cuts. Do not commit directly to
 `master`.
+
+## Deploy automation (KID-2630)
+
+The `Deploy staging Worker` job in `.github/workflows/cloudflare-verify.yml`
+runs on every `staging` push when the repository variable `CF_DEPLOY_ENABLED`
+is `true` (it currently is). It needs these GitHub Actions repository secrets:
+
+| GitHub Actions secret | Used for | Current state |
+| --- | --- | --- |
+| `CLOUDFLARE_API_TOKEN` | `wrangler deploy --env staging` authentication | **missing** |
+| `CLOUDFLARE_ACCOUNT_ID` | Wrangler target account for `kiddy-web-staging` | **missing** |
+| `STAGING_NEXT_PUBLIC_SITE_URL` | build-time canonical URL (`https://staging.kiddyapp.net`) | **missing** |
+| `STAGING_NEXT_PUBLIC_CHATWOOT_BASE_URL` | build-time Chatwoot widget origin | set |
+| `STAGING_NEXT_PUBLIC_CHATWOOT_WEBSITE_TOKEN` | build-time Chatwoot widget token | set |
+| `STAGING_SESSION_SECRET` | optional build-time `SESSION_SECRET`; falls back to a build-only placeholder | optional |
+
+Do not add `STAGING_NEXT_PUBLIC_SUPABASE_*` secrets: the verified staging build
+runs with those unset, and inlining them changes the browser auth flow.
+
+**Until the three missing secrets are configured, the manual deploy path in
+[Flow](#flow) step 2 is the deliberate standard.** Merging to `staging` deploys
+nothing by itself. The deploy job now has a preflight step that fails in seconds
+and names every missing secret; it never runs a two-minute build just to fail
+inside Wrangler. Add or re-run the secrets as below to turn automation on.
+
+### Founder steps: enable automated staging deploys
+
+1. **Create a Cloudflare API token.** Open the Cloudflare dashboard → My
+   Profile → API Tokens → Create Token → use the **Edit Cloudflare Workers**
+   template. Keep these permissions: Account → Workers Scripts → Edit, and Zone
+   → Workers Routes → Edit for `kiddyapp.net`. *Why:* GitHub Actions needs a
+   token that can upload Worker code and keep the `staging.kiddyapp.net` custom
+   domain attached. Copy the token once; Cloudflare never shows it again.
+2. **Find the Cloudflare account ID.** Open Cloudflare dashboard → Workers &
+   Pages; the account ID is shown on the right (or in the dashboard URL after
+   `/accounts/`). *Why:* Wrangler must know which account owns
+   `kiddy-web-staging`.
+3. **Save the three values as GitHub Actions repository secrets** with the
+   copy-paste block below (requires the `gh` CLI logged in as a repo admin), or
+   add them in GitHub → repository → Settings → Secrets and variables → Actions
+   → New repository secret. *Why:* the workflow reads repository secrets, not
+   local shell values or Worker secrets.
+4. **Verify a workflow-triggered deploy end to end.** The last line of the
+   copy-paste block starts a run on `staging` (or push a commit), then confirm
+   the `Deploy staging Worker` job is green, `https://staging.kiddyapp.net/login`
+   returns 200, and `node scripts/verify-chatwoot-bundle.mjs
+   https://staging.kiddyapp.net` exits 0. This doc can then make automated
+   deploys the standard.
+
+Single copy-paste block for steps 3–4 (run it on your computer; the token is
+not echoed or written to shell history):
+
+```sh
+read -rsp 'Cloudflare API token: ' CLOUDFLARE_API_TOKEN; echo
+read -rp 'Cloudflare account ID: ' CLOUDFLARE_ACCOUNT_ID
+gh secret set CLOUDFLARE_API_TOKEN --repo ANassef6/kiddy-daycare-mvp --body "$CLOUDFLARE_API_TOKEN"
+gh secret set CLOUDFLARE_ACCOUNT_ID --repo ANassef6/kiddy-daycare-mvp --body "$CLOUDFLARE_ACCOUNT_ID"
+gh secret set STAGING_NEXT_PUBLIC_SITE_URL --repo ANassef6/kiddy-daycare-mvp --body 'https://staging.kiddyapp.net'
+unset CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID
+gh workflow run "Cloudflare Workers verify" --repo ANassef6/kiddy-daycare-mvp --ref staging
+```
+
+### Alternative: keep manual deploys as the standard
+
+If automated deploys are not wanted yet, set the repository variable
+`CF_DEPLOY_ENABLED` to `false` (GitHub → repository → Settings → Secrets and
+variables → Actions → Variables → `CF_DEPLOY_ENABLED` → Edit → `false`). *Why:*
+the `Deploy staging Worker` job is skipped, so `staging` pushes keep a green
+workflow while [Flow](#flow) step 2 stays the deployment standard. Tell the
+team when the variable changes; a skipped deploy job does **not** deploy
+anything.
 
 ## Fixtures and test credentials
 
