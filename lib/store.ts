@@ -2971,6 +2971,12 @@ export async function createNewsfeedPost(data: {
   return (await queryGet("SELECT * FROM newsfeed_post WHERE id = ?", id))!;
 }
 
+// KID-2619: activities (events) are no longer posted to the newsfeed. Legacy
+// activity rows written before this change carry the generated "Activity: "
+// body prefix; every newsfeed read hides them while leaving the backing rows
+// untouched, so notifications and audit history keep resolving.
+const NEWSFEED_ACTIVITY_PREFIX_PATTERN = 'Activity: %';
+
 // KID-103: when forAccountId is a scoped staff account, only posts that tag at
 // least one child in an assigned classroom are returned. Owners/admins/parents
 // remain unscoped.
@@ -2998,7 +3004,7 @@ async function listNewsfeedImpl(instituteId: string, forAccountId?: string): Pro
             EXISTS(SELECT 1 FROM newsfeed_like l WHERE l.post_id = p.id AND l.account_id = ?) AS liked
      FROM newsfeed_post p
      JOIN account a ON a.id = p.account_id
-     WHERE p.institute_id = ? ${scopeFilter}
+     WHERE p.institute_id = ? AND p.body NOT LIKE '${NEWSFEED_ACTIVITY_PREFIX_PATTERN}' ${scopeFilter}
      ORDER BY p.created_at DESC`,
     ...args
   );
@@ -3090,7 +3096,7 @@ export async function newsfeedForChild(childId: string, forAccountId?: string): 
      FROM newsfeed_post p
      JOIN newsfeed_tag t ON t.post_id = p.id
      JOIN account a ON a.id = p.account_id
-     WHERE t.child_id = ?
+     WHERE t.child_id = ? AND p.body NOT LIKE '${NEWSFEED_ACTIVITY_PREFIX_PATTERN}'
      ORDER BY p.created_at DESC, p.id DESC`,
     forAccountId ?? "",
     childId
@@ -3193,8 +3199,12 @@ export async function newsfeedPostVisibleToStaff(
   role: string,
   postId: string
 ): Promise<boolean> {
-  const post = await queryGet("SELECT institute_id FROM newsfeed_post WHERE id = ?", postId);
+  const post = await queryGet(
+    "SELECT institute_id, body FROM newsfeed_post WHERE id = ?",
+    postId
+  );
   if (!post || String(post.institute_id) !== instituteId) return false;
+  if (String(post.body ?? "").startsWith("Activity: ")) return false;
   const roomIds = await newsfeedManageableRoomIds(instituteId, accountId, role);
   if (roomIds === null) return true;
   if (roomIds.length === 0) return false;
@@ -3373,8 +3383,12 @@ export async function newsfeedPostVisibleToAccount(
   postId: string
 ): Promise<boolean> {
   if (!instituteId || !postId) return false;
-  const post = await queryGet("SELECT institute_id FROM newsfeed_post WHERE id = ? LIMIT 1", postId);
+  const post = await queryGet(
+    "SELECT institute_id, body FROM newsfeed_post WHERE id = ? LIMIT 1",
+    postId
+  );
   if (!post || String(post.institute_id ?? "") !== instituteId) return false;
+  if (String(post.body ?? "").startsWith("Activity: ")) return false;
 
   if (role === "parent") {
     const linked = await queryGet(
@@ -4651,15 +4665,27 @@ export function canTargetClassroom(
   return (allowedRoomIds ?? []).includes(classroomId);
 }
 
-/** KID-2480: teachers/caregivers may edit only events already targeted at
- *  one of their rooms. Owners/admins may edit anything, including
- *  center-wide events. */
+/** KID-2480/KID-2619: owners/admins may edit anything, including center-wide
+ *  events; teachers/caregivers may edit events already targeted at one of
+ *  their rooms, and the staff account that posted an activity may always edit
+ *  its own activity afterwards. */
 export function eventEditableBy(
   role: string,
   allowedRoomIds: string[] | null,
-  eventClassroomId: string | null
+  eventClassroomId: string | null,
+  opts: {
+    eventCreatedByAccountId?: string | null;
+    viewerAccountId?: string | null;
+  } = {}
 ): boolean {
   if (canTargetWholeCenter(role)) return true;
+  if (
+    opts.eventCreatedByAccountId &&
+    opts.viewerAccountId &&
+    String(opts.eventCreatedByAccountId) === String(opts.viewerAccountId)
+  ) {
+    return true;
+  }
   if (!eventClassroomId) return false;
   return (allowedRoomIds ?? []).includes(eventClassroomId);
 }
@@ -5276,7 +5302,14 @@ export async function reportCenterStats(instituteId: string, accountId?: string)
   );
   const newsfeedCount = accountId
     ? (await listNewsfeed(instituteId, accountId)).length
-    : Number((await queryGet("SELECT COUNT(*) c FROM newsfeed_post WHERE institute_id = ?", instituteId))?.c ?? 0);
+    : Number(
+        (
+          await queryGet(
+            `SELECT COUNT(*) c FROM newsfeed_post WHERE institute_id = ? AND body NOT LIKE '${NEWSFEED_ACTIVITY_PREFIX_PATTERN}'`,
+            instituteId
+          )
+        )?.c ?? 0
+      );
   const media =
     allowedRoomIds === null
       ? await queryGet("SELECT COUNT(*) c FROM media WHERE institute_id = ?", instituteId)

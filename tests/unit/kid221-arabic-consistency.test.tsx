@@ -292,7 +292,7 @@ describe("KID-221: Arabic staff/admin pages render without English UI strings", 
       name: "/portal/learning/activities",
       render: async () => {
         const { default: Page } = await import("@/app/portal/learning/activities/page");
-        return renderToStaticMarkup((await Page()) as never);
+        return renderToStaticMarkup((await Page({ searchParams: Promise.resolve({}) })) as never);
       },
     },
     {
