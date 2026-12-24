@@ -60,7 +60,10 @@ export default async function PortalEventsPage({ searchParams }: { searchParams:
   const params = await searchParams;
   const openId = params.open;
   const canEdit = (e: any) =>
-    eventEditableBy(session.role, allowedRoomIds, e.classroom_id ? String(e.classroom_id) : null);
+    eventEditableBy(session.role, allowedRoomIds, e.classroom_id ? String(e.classroom_id) : null, {
+      eventCreatedByAccountId: e.created_by_account_id ? String(e.created_by_account_id) : null,
+      viewerAccountId: session.accountId,
+    });
   const editing = params.edit
     ? (events.find((e: any) => String(e.id) === params.edit && canEdit(e)) as any)
     : undefined;
@@ -105,6 +108,10 @@ export default async function PortalEventsPage({ searchParams }: { searchParams:
                 <label className="label">{t("events.classLabel")}</label>
                 <select className="select" name="classroomId" defaultValue={editing.classroom_id ?? ""} required={!canManageAll}>
                   {canManageAll && <option value="">{t("events.allClasses")}</option>}
+                  {editing.classroom_id &&
+                    !(rooms as any[]).some((r: any) => String(r.id) === String(editing.classroom_id)) && (
+                      <option value={editing.classroom_id}>{editing.classroom_name ?? editing.classroom_id}</option>
+                    )}
                   {(rooms as any[]).map((r: any) => <option key={r.id} value={r.id}>{r.name}</option>)}
                 </select>
               </div>

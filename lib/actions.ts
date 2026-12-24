@@ -3952,10 +3952,8 @@ export async function createEventAction(formData: FormData) {
       : null;
     // null = whole center; a room id = that classroom.
     const eventTargets: (string | null)[] = [];
-    let tagChildIds: string[] = [];
 
     if (audience) {
-      tagChildIds = audience.childIds;
       if (audience.channel === "center") {
         eventTargets.push(null);
       } else if (audience.channel === "rooms") {
@@ -3989,13 +3987,9 @@ export async function createEventAction(formData: FormData) {
         redirect("/portal/events?error=eventClass");
       }
       eventTargets.push(legacyClassroomId);
-      const { childrenByRooms } = await import("@/lib/store");
-      tagChildIds = (await childrenByRooms([legacyClassroomId])).map((c) => String(c.id));
     } else {
       if (!isAdmin) redirect("/portal/events?error=eventClass");
       eventTargets.push(null);
-      const { listChildren } = await import("@/lib/store");
-      tagChildIds = (await listChildren(instituteId)).map((c) => String(c.id));
     }
 
     for (const classroomId of eventTargets) {
@@ -4023,47 +4017,59 @@ export async function createEventAction(formData: FormData) {
       });
     }
 
-    // KID-104 #11: activities respect the selected recipients by posting the
-    // new activity to the newsfeed tagged to the chosen children/rooms.
-    if (tagChildIds.length > 0) {
-      const title = String(formData.get("title") ?? "").trim();
-      const eventDate = String(formData.get("eventDate") ?? "").trim();
-      const location = String(formData.get("location") ?? "").trim();
-      const description = String(formData.get("description") ?? "").trim();
-      const body = `Activity: ${title}${eventDate ? ` (${eventDate})` : ""}${location ? ` @ ${location}` : ""}${description ? ` — ${description}` : ""}`;
-      await createNewsfeedPost({ instituteId, accountId: me.accountId, body, tagChildIds });
-    }
+    // KID-2619: activities stay on the Activities/Events surfaces only — the
+    // event row and its parent notification are the whole write; no newsfeed post.
   }
   // KID-55 #10: activities page posts inline with returnTo=/portal/learning/activities.
   const returnTo = String(formData.get("returnTo") ?? "");
   redirect(returnTo.startsWith("/portal/") ? returnTo : "/portal/events");
 }
 
-// KID-2480: edit an existing activity, including its classroom target.
+// KID-2480/KID-2619: edit an existing activity, including its classroom target.
 export async function updateEventAction(formData: FormData) {
   const me = await authAccount();
   const instituteId = await requireInstitute();
   const eventId = String(formData.get("eventId") ?? "").trim();
-  if (!instituteId || !eventId) redirect("/portal/events");
+  const returnTo = String(formData.get("returnTo") ?? "");
+  const back = returnTo.startsWith("/portal/") ? returnTo : "/portal/events";
+  const errorUrl = (code: string) => `${back}${back.includes("?") ? "&" : "?"}error=${code}`;
+  if (!instituteId || !eventId) redirect(back);
   if (!canTargetWholeCenter(me.role) && me.role !== "staff") {
-    redirect("/portal/events");
+    redirect(back);
   }
   await assertInstituteOwned(me, "event", eventId, "institute_id");
   const existing = await getEvent(eventId);
-  if (!existing) redirect("/portal/events");
+  if (!existing) redirect(back);
   const allowedRoomIds = canTargetWholeCenter(me.role)
     ? null
     : (await scopedRoomIds(instituteId, me.accountId)) ?? [];
-  // KID-2480 (founder rule): a teacher may edit only events already targeted
-  // at one of their rooms — never a center-wide or another class's event.
+  // KID-2480 (founder rule): a teacher may edit events targeted at one of
+  // their rooms. KID-2619: the staff account that posted the activity may also
+  // edit its own activity afterwards; owners/admins may edit anything.
   const existingClassroomId = existing.classroom_id ? String(existing.classroom_id) : null;
-  if (!eventEditableBy(me.role, allowedRoomIds, existingClassroomId)) {
-    redirect("/portal/events?error=eventClass");
+  const isCreator =
+    !!me.accountId &&
+    String(existing.created_by_account_id ?? "") === String(me.accountId);
+  if (
+    !eventEditableBy(me.role, allowedRoomIds, existingClassroomId, {
+      eventCreatedByAccountId: existing.created_by_account_id
+        ? String(existing.created_by_account_id)
+        : null,
+      viewerAccountId: me.accountId,
+    })
+  ) {
+    redirect(errorUrl("eventClass"));
   }
   const classroomId = String(formData.get("classroomId") ?? "").trim() || null;
   if (classroomId) await assertInstituteOwned(me, "room", classroomId, "institute_id");
-  if (!canTargetClassroom(me.role, allowedRoomIds, classroomId)) {
-    redirect("/portal/events?error=eventClass");
+  // The creator keeps the ability to save edits to their own activity even if
+  // they are no longer assigned to its classroom, but cannot move it to a
+  // classroom outside their current scope.
+  if (
+    !canTargetClassroom(me.role, allowedRoomIds, classroomId) &&
+    !(isCreator && classroomId === existingClassroomId)
+  ) {
+    redirect(errorUrl("eventClass"));
   }
   await updateEvent(eventId, {
     title: String(formData.get("title") ?? ""),
@@ -4083,7 +4089,7 @@ export async function updateEventAction(formData: FormData) {
     summary: `Updated the activity “${String(formData.get("title") ?? "")}”`,
     metadata: { classroomId: classroomId ?? null },
   });
-  redirect("/portal/events");
+  redirect(back);
 }
 
 export async function addEventMediaAction(formData: FormData) {
