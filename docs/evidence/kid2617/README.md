@@ -80,7 +80,7 @@ What changed (no schema change, no production data touched):
    same as `/api/branding`), keeping repeat PWA asset fetches off the Worker.
 
 Unit/regression coverage: `tests/unit/kid2617-request-cpu-mitigations.test.ts`
-(6 tests: memo dedupe/serial/concurrent/reject eviction/invalidation, hot-cache
+(8 tests: memo dedupe/serial/concurrent/reject eviction/invalidation, hot-cache
 TTL/prefix invalidation/disabled-in-tests, and write-evicts-memo integration).
 Targeted run including KID-2457/683/216/256 suites: **39/39 pass**.
 `npx tsc --noEmit` and `npm run lint` (standard Chatwoot build env) exit 0.
