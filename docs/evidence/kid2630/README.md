@@ -80,15 +80,38 @@ steps, reasons, and one copy-paste block instead of being executed here.
   - This confirms the fail-fast preflight and that the missing GitHub secrets
     are the only blocker to a green workflow-triggered staging deploy.
 
-## Founder handoff
+## Founder decision and resolution
 
-Pending interaction card `504c146d-c0c5-40d5-8c58-bded7dd0eb59` on KID-2630
-(`ask_user_questions`, `human_only`) asks the founder to choose:
+Interaction card `504c146d-c0c5-40d5-8c58-bded7dd0eb59` was answered on
+2026-12-24T19:45:15Z: **Add the GitHub secrets**.
 
-1. **Add the GitHub secrets** using the steps and copy-paste block in
-   `docs/STAGING.md#deploy-automation-kid-2630`, then re-run the workflow so the
-   team can verify a green automated staging deploy; or
-2. **Keep manual deploys** and set the `CF_DEPLOY_ENABLED` repository variable
-   to `false` so the staging workflow's deploy job is skipped.
+- The three repository secrets were set on `ANassef6/kiddy-daycare-mvp` at
+  2026-12-24T19:46Z: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`,
+  `STAGING_NEXT_PUBLIC_SITE_URL` (no `staging` environment secrets override
+  them).
+- `gh workflow run "Cloudflare Workers verify" --ref staging` started run
+  `51655640073` (2026-12-24T19:46:54Z, `staging` @ `9e210fc`):
+  - `Test + build + wrangler dry-run`: pass.
+  - `Deploy staging Worker`: `Require staging deploy secrets` passed; `npm ci`,
+    `opennextjs-cloudflare build` and `wrangler deploy --env staging` ran;
+    Wrangler reported `Deployed kiddy-web-staging` (version
+    `fc122c86-e9eb-4719-86c8-c749b6a1b905`).
+  - The run was then marked `cancelled` because KID-2617 pushed to `staging`
+    during the deploy and the workflow concurrency group
+    (`cf-refs/heads/staging`, `cancel-in-progress: true`) cancelled the older
+    run before the Chatwoot bundle check. This was a concurrency cancel, not a
+    deploy error.
+- The KID-2617 staging push run `51656205395` (2026-12-24T19:50:50Z,
+  `staging` @ `0de756c`) then completed green end to end:
+  - `Test + build + wrangler dry-run`: success.
+  - `Deploy staging Worker`: success (preflight, build, `wrangler deploy --env
+    staging`, and `Verify the Chatwoot build values reached the deployed
+    bundle` all passed).
+- Live checks after the green deploy:
+  - `https://staging.kiddyapp.net/login` returned HTTP 200.
+  - `node scripts/verify-chatwoot-bundle.mjs https://staging.kiddyapp.net` exited
+    0 and reported the Chatwoot URL inlined in the deployed bundle.
 
-The manual deploy path stays the standard until the founder answers.
+Automated staging deploys are now the standard. `docs/STAGING.md` and
+`docs/CLOUDFLARE_MIGRATION.md` were updated to remove the missing-secret
+standard and keep the manual path as the fallback/rollback.
