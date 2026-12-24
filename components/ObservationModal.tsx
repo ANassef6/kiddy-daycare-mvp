@@ -4,6 +4,13 @@ import { useMemo, useState } from "react";
 import { createObservationAction } from "@/lib/actions";
 import type { Locale, Dict } from "@/lib/i18n";
 import { tr } from "@/lib/i18n";
+import MediaUploadForm from "@/components/MediaUploadForm";
+import { mediaUploadLabels } from "@/lib/media-i18n";
+import {
+  MAX_OBSERVATION_ATTACHMENT_BYTES,
+  MAX_VIDEO_DURATION_SECONDS,
+  MAX_VIDEO_UPLOAD_BYTES,
+} from "@/lib/media-limits";
 
 type Milestone = { id: string; name: string; description?: string; age_group?: string; learning_point_name?: string };
 type LearningPoint = { id: string; name: string; age_group?: string; milestones?: Milestone[] };
@@ -113,7 +120,15 @@ export default function ObservationModal({
           </button>
         </div>
 
-        <form action={createObservationAction}>
+        <MediaUploadForm
+          action={createObservationAction}
+          maxImageBytes={MAX_OBSERVATION_ATTACHMENT_BYTES}
+          maxVideoBytes={MAX_VIDEO_UPLOAD_BYTES}
+          maxVideoSeconds={MAX_VIDEO_DURATION_SECONDS}
+          maxFileBytes={MAX_OBSERVATION_ATTACHMENT_BYTES}
+          labels={mediaUploadLabels(dict)}
+          directUpload={{ purpose: "observation", fileField: "attachments" }}
+        >
           <div className="row" style={{ alignItems: "center" }}>
             <div className="col field" style={{ minWidth: 0 }}>
               <label className="label">{t("learning.by")}</label>
@@ -181,7 +196,7 @@ export default function ObservationModal({
             </div>
             <button className="btn btn-primary" type="submit">{t("learning.post")}</button>
           </div>
-        </form>
+        </MediaUploadForm>
 
         {showGoals && (
           <div className="card mt-3" style={{ borderColor: "var(--color-border)", background: "color-mix(in srgb, var(--color-surface) 85%, #eef2ff)" }}>

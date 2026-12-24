@@ -24,7 +24,11 @@ const src = fs.readFileSync(
 describe("KID-2444: push card enabled state follows the real subscription", () => {
   it("uses the PushManager subscription, not the permission alone, to decide 'subscribed'", () => {
     expect(src).toContain("const existing = await reg?.pushManager.getSubscription();");
-    expect(src).toContain('setState(existing ? "subscribed" : "default");');
+    expect(src).toContain("if (!existing) {");
+    expect(src).toContain('setState("default");');
+    expect(src).toContain('setState("subscribed");');
+    // KID-2618: a subscription tied to a different VAPID key must re-subscribe.
+    expect(src).toContain('setState("stale");');
     // regression: the old permission-only branch must not come back
     expect(src).not.toContain('Notification.permission === "granted" ? "subscribed" : "default"');
   });

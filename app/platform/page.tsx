@@ -257,6 +257,7 @@ export default async function PlatformDaycaresPage(
             notConfigured: tr(dict, "parent.pushNotConfigured"),
             testButton: tr(dict, "parent.pushTestButton"),
             testSent: tr(dict, "parent.pushTestSent"),
+            stale: tr(dict, "parent.pushStale"),
             soundLabel: tr(dict, "parent.soundLabel"),
             soundHint: tr(dict, "parent.soundHint"),
           }}

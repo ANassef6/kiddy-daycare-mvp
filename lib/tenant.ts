@@ -44,6 +44,8 @@ import { isPlatformOperatorRole } from "./platform";
 import { primaryInstituteIdForAccount, instituteIdBySubdomain, tenancyInstitutesForAccount } from "./store";
 import { splitSubdomainHost, subdomainUrl } from "./subdomain";
 import { LANG_COOKIE, getDictionary, localeOf, tr, type Locale } from "./i18n";
+import { memo } from "./request-memo";
+import { hotMemo } from "./hot-cache";
 
 // KID-368 (DEF-004): the login host gate's wording follows the visitor's
 // language — the kiddy_lang cookie wins (same precedence as app/layout.tsx
@@ -64,27 +66,35 @@ async function loginGateDict(): Promise<{ lang: Locale; t: (key: string, vars?: 
  *  (login/landing branding) and single-institute deployments on generic hosts.
  */
 export async function fallbackInstituteId(): Promise<string> {
-  const { queryGet } = await import("./db");
-  const row = await queryGet("SELECT id FROM institute ORDER BY created_at LIMIT 1");
-  return String(row?.id ?? "");
+  // KID-2617: anonymous generic-host requests resolved the first institute on
+  // every call; cache it per request and for a short isolate TTL.
+  return memo("fallbackInstitute", () =>
+    hotMemo("fallback-institute", async () => {
+      const { queryGet } = await import("./db");
+      const row = await queryGet("SELECT id FROM institute ORDER BY created_at LIMIT 1");
+      return String(row?.id ?? "");
+    })
+  );
 }
 
 /** Resolve the session's tenant from a raw Cookie header (no next/headers
  *  dependency, so it is directly testable). Generic hosts only — on a daycare
  *  subdomain `resolveRequestTenantFor` decides. */
 export async function tenantInstituteIdForCookie(cookie: string | null | undefined): Promise<string> {
-  const { readSessionFromCookie } = await import("./auth");
-  const session = readSessionFromCookie(cookie);
-  // KID-236: an operator-view session is bound to one daycare subdomain and
-  // exists only on that host. On any generic host it resolves NO tenant —
-  // fail closed, exactly like the platform sentinel below — so a copied view
-  // cookie can never borrow a generic host's legacy first-institute fallback.
-  if (session?.operatorViewInstituteId) return "";
-  if (session && isPlatformOperatorRole(session.role)) return "";
-  if (session) {
-    return primaryInstituteIdForAccount(session.accountId);
-  }
-  return fallbackInstituteId();
+  return memo(`tenantCookie:${cookie ?? ""}`, async () => {
+    const { readSessionFromCookie } = await import("./auth");
+    const session = readSessionFromCookie(cookie);
+    // KID-236: an operator-view session is bound to one daycare subdomain and
+    // exists only on that host. On any generic host it resolves NO tenant —
+    // fail closed, exactly like the platform sentinel below — so a copied view
+    // cookie can never borrow a generic host's legacy first-institute fallback.
+    if (session?.operatorViewInstituteId) return "";
+    if (session && isPlatformOperatorRole(session.role)) return "";
+    if (session) {
+      return primaryInstituteIdForAccount(session.accountId);
+    }
+    return fallbackInstituteId();
+  });
 }
 
 export type RequestTenant =
@@ -100,35 +110,39 @@ export async function resolveRequestTenantFor(
   cookie: string | null | undefined,
   host: string | null | undefined
 ): Promise<RequestTenant> {
-  const ctx = splitSubdomainHost(host);
-  if (ctx.kind !== "subdomain") {
-    return { kind: "generic", instituteId: await tenantInstituteIdForCookie(cookie) };
-  }
-  const hostIid = await instituteIdBySubdomain(ctx.slug);
-  if (!hostIid) return { kind: "unknown-host", instituteId: "" };
-  const { readSessionFromCookie } = await import("./auth");
-  const session = readSessionFromCookie(cookie);
-  // KID-236: an operator-view session is accepted ONLY for its bound
-  // institute on its own host. A view cookie presented on any other daycare
-  // subdomain is a cross-tenant refusal (fail closed) — the same treatment a
-  // foreign daycare account gets. This check must precede the role checks:
-  // the session's effective role reads back as the daycare admin, and only
-  // the marker can tell it apart from a real admin session.
-  if (session?.operatorViewInstituteId) {
-    return String(session.operatorViewInstituteId) === hostIid
-      ? { kind: "host", instituteId: hostIid }
-      : { kind: "cross-tenant", instituteId: "" };
-  }
-  // Anonymous visitors and the platform operator (no daycare tenancy, and
-  // /platform is an apex surface) both see the host's own tenant.
-  if (!session || isPlatformOperatorRole(session.role)) {
-    return { kind: "host", instituteId: hostIid };
-  }
-  // Fail closed on tenancy evidence, never on the first-institute fallback: an
-  // account belongs to this subdomain only when its OWN records say so.
-  const tenancy = await tenancyInstitutesForAccount(session.accountId);
-  const belongs = tenancy.some((i) => String(i.id) === hostIid);
-  return belongs ? { kind: "host", instituteId: hostIid } : { kind: "cross-tenant", instituteId: "" };
+  // KID-2617: the tenant guard, locale timezone and branding all resolve the
+  // same (cookie, host) pair per request; memoize the whole decision.
+  return memo(`tenantResolve:${host ?? ""}:${cookie ?? ""}`, async () => {
+    const ctx = splitSubdomainHost(host);
+    if (ctx.kind !== "subdomain") {
+      return { kind: "generic", instituteId: await tenantInstituteIdForCookie(cookie) };
+    }
+    const hostIid = await instituteIdBySubdomain(ctx.slug);
+    if (!hostIid) return { kind: "unknown-host", instituteId: "" };
+    const { readSessionFromCookie } = await import("./auth");
+    const session = readSessionFromCookie(cookie);
+    // KID-236: an operator-view session is accepted ONLY for its bound
+    // institute on its own host. A view cookie presented on any other daycare
+    // subdomain is a cross-tenant refusal (fail closed) — the same treatment a
+    // foreign daycare account gets. This check must precede the role checks:
+    // the session's effective role reads back as the daycare admin, and only
+    // the marker can tell it apart from a real admin session.
+    if (session?.operatorViewInstituteId) {
+      return String(session.operatorViewInstituteId) === hostIid
+        ? { kind: "host", instituteId: hostIid }
+        : { kind: "cross-tenant", instituteId: "" };
+    }
+    // Anonymous visitors and the platform operator (no daycare tenancy, and
+    // /platform is an apex surface) both see the host's own tenant.
+    if (!session || isPlatformOperatorRole(session.role)) {
+      return { kind: "host", instituteId: hostIid };
+    }
+    // Fail closed on tenancy evidence, never on the first-institute fallback: an
+    // account belongs to this subdomain only when its OWN records say so.
+    const tenancy = await tenancyInstitutesForAccount(session.accountId);
+    const belongs = tenancy.some((i) => String(i.id) === hostIid);
+    return belongs ? { kind: "host", instituteId: hostIid } : { kind: "cross-tenant", instituteId: "" };
+  });
 }
 
 /** The resolver pages and actions call. Falls back to the generic (apex) rule

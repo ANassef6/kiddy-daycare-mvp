@@ -1,5 +1,6 @@
 import { sessionFromHeaders } from "@/lib/auth";
 import { headers } from "next/headers";
+import { requestMemoActive } from "@/lib/request-memo";
 import { notFound, redirect } from "next/navigation";
 import { isAccountAccessWithdrawn, runWithdrawalSweep } from "@/lib/store";
 import { isPlatformOperatorRole } from "@/lib/platform";
@@ -41,6 +42,38 @@ export async function requireFamilyPage(pathname: string) {
   return session;
 }
 
+// KID-2617: the sweep is two UPDATE statements and used to run on every
+// authenticated request (each portal/child navigation). On Workers Free that
+// is pure CPU/write overhead for a date-boundary job. Run it at most once per
+// minute per isolate in a Worker request; the per-account check below still
+// runs on every request, so withdrawn access remains blocked immediately.
+const WITHDRAWAL_SWEEP_INTERVAL_MS = 60_000;
+let withdrawalSweepAt = 0;
+let withdrawalSweepInFlight: Promise<{ children: number; staff: number }> | null = null;
+
+async function runWithdrawalSweepIfDue(): Promise<void> {
+  if (!requestMemoActive()) {
+    await runWithdrawalSweep();
+    return;
+  }
+  if (withdrawalSweepInFlight) {
+    await withdrawalSweepInFlight;
+    return;
+  }
+  if (Date.now() - withdrawalSweepAt < WITHDRAWAL_SWEEP_INTERVAL_MS) return;
+  const task = runWithdrawalSweep();
+  withdrawalSweepInFlight = task;
+  try {
+    await task;
+    withdrawalSweepAt = Date.now();
+  } catch (error) {
+    withdrawalSweepAt = 0;
+    throw error;
+  } finally {
+    if (withdrawalSweepInFlight === task) withdrawalSweepInFlight = null;
+  }
+}
+
 // KID-86 item 9: runs the last-date withdrawal sweep and blocks accounts whose
 // access has been withdrawn. Called from the authenticated layout(s) so every
 // protected page is guarded without making individual pages async.
@@ -48,7 +81,7 @@ export async function requireSessionWithWithdrawalCheck() {
   const session = await requireSession();
   // Sweep first so any newly-reached last_date is applied before the check.
   try {
-    await runWithdrawalSweep();
+    await runWithdrawalSweepIfDue();
   } catch (err) {
     console.error("Withdrawal sweep failed:", err);
   }

@@ -43,6 +43,15 @@ export const MAX_DRIVE_FILE_BYTES = 4 * 1024 * 1024;
 // the direct-to-R2 path (KID-2509).
 export const MAX_EVENT_ATTACHMENT_BYTES = 4 * 1024 * 1024;
 
+// KID-2618: observations carry the same photo ceiling as events, with videos
+// on the shared 30 MB direct-to-R2 path; documents stay under the photo cap.
+export const MAX_OBSERVATION_ATTACHMENT_BYTES = 4 * 1024 * 1024;
+
+// KID-2618: a direct-upload failure falls back to a multipart server action;
+// files above this cannot fit Next's 6 MB server-action body ceiling, so the
+// client shows a retryable error instead of letting the request 500 the page.
+export const MAX_SERVER_ACTION_FALLBACK_BYTES = 5 * 1024 * 1024;
+
 export const PHOTO_MIME_EXT: Record<string, string> = {
   "image/jpeg": "jpg",
   "image/png": "png",

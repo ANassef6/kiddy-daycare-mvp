@@ -175,8 +175,12 @@ import {
   uploadPrivateObject,
   uploadPublicObject,
 } from "@/lib/storage";
-import { isAllowedPurposeMime, maxUploadBytesFor } from "@/lib/media-upload";
+import { isAllowedPurposeMime, maxUploadBytesFor, validateUploadIntent } from "@/lib/media-upload";
 import { finalizeUploadedRef } from "@/lib/media-finalize";
+import {
+  observationAttachmentKind,
+  type ObservationAttachment,
+} from "@/lib/observation-attachments";
 import { activationStepError } from "@/lib/activation";
 import { requestOrigin, publicOrigin, resetRedirectOrigin } from "@/lib/url";
 import { sendContactInvite, contactNameForInvite } from "@/lib/contact-invite";
@@ -4474,6 +4478,81 @@ export async function addDriveFileAction(formData: FormData) {
   redirect("/portal/drive");
 }
 
+// KID-2618: resolve observation attachments from either the direct-to-R2 REFs
+// (preferred: large videos never touch the server action body) or the
+// multipart fallback. Every REF is finalized (tenant folder, HEAD size/MIME)
+// before it can be stored on the observation row.
+async function resolveObservationAttachments(
+  formData: FormData,
+  instituteId: string,
+  actor: { accountId: string; role: string }
+): Promise<ObservationAttachment[]> {
+  const out: ObservationAttachment[] = [];
+  const rawRefs = formData.getAll("attachmentsRef").map(String).filter(Boolean);
+  const rawNames = formData.getAll("attachmentsName").map(String);
+  for (let i = 0; i < rawRefs.length; i += 1) {
+    const probe = new FormData();
+    probe.set("attachmentsRef", rawRefs[i]);
+    const finalized = await finalizeUploadedRef(probe, {
+      purpose: "observation",
+      instituteId,
+      field: "attachmentsRef",
+      actor,
+    });
+    if (!finalized.ok) {
+      console.error(`KID-2618 observation attachment REF refused (${finalized.code})`);
+      redirect("/portal/learning?error=observationAttachment");
+    }
+    out.push({
+      ref: finalized.ref,
+      name: String(rawNames[i] ?? "").trim() || "attachment",
+      kind: observationAttachmentKind(finalized.contentType),
+    });
+  }
+  const files = formData
+    .getAll("attachments")
+    .filter((value): value is File => value instanceof File && value.size > 0);
+  for (const file of files) {
+    const mime = (file.type || "application/octet-stream").toLowerCase();
+    const validated = validateUploadIntent({
+      purpose: "observation",
+      contentType: mime,
+      size: file.size,
+    });
+    if (!validated.ok) {
+      console.error(`KID-2618 observation attachment refused (${validated.code}): ${mime} ${file.size}`);
+      redirect("/portal/learning?error=observationAttachment");
+    }
+    const kind = observationAttachmentKind(mime);
+    const bytes = Buffer.from(await file.arrayBuffer());
+    if (kind === "video") {
+      const seconds = mp4DurationSeconds(bytes);
+      if (seconds !== null && seconds > MAX_VIDEO_DURATION_SECONDS) {
+        redirect("/portal/learning?error=observationAttachment");
+      }
+    }
+    const name = file.name || "attachment";
+    if (storageAdminConfigured()) {
+      const uploaded = await uploadPrivateObject(
+        `observations/${instituteId}/${crypto.randomUUID()}.${validated.ext}`,
+        file,
+        mime
+      );
+      if (uploaded.error || !uploaded.ref) {
+        console.error(
+          "KID-2618 observation attachment upload failed:",
+          uploaded.error?.message ?? "no provider"
+        );
+        redirect("/portal/learning?error=observationAttachment");
+      }
+      out.push({ ref: uploaded.ref, name, kind });
+    } else {
+      out.push({ ref: `data:${mime};base64,${bytes.toString("base64")}`, name, kind });
+    }
+  }
+  return out;
+}
+
 export async function createObservationAction(formData: FormData) {
   const me = await authAccount();
   const instituteId = await requireInstitute();
@@ -4484,6 +4563,14 @@ export async function createObservationAction(formData: FormData) {
     redirect("/portal/learning?error=observation");
   }
   await assertChildInScope(childId, me);
+  const hasAttachments =
+    formData.getAll("attachmentsRef").some((v) => String(v).length > 0) ||
+    formData.getAll("attachments").some((v) => v instanceof File && v.size > 0);
+  if (hasAttachments) {
+    if (!(await throttle("upload", RATE_LIMIT_RULES.uploadAccount, me.accountId)).ok) {
+      throttledRedirect();
+    }
+  }
   const { ensureCurriculumSeeded } = await import("@/lib/curriculum");
   // KID-47 fix: seeding must never break observation logging on the live DB.
   try {
@@ -4520,6 +4607,12 @@ export async function createObservationAction(formData: FormData) {
       learningPointId = await curriculumPointForMilestone(curriculumGoalIds[0]);
     }
   }
+  const attachments = hasAttachments
+    ? await resolveObservationAttachments(formData, String(instituteId), {
+        accountId: me.accountId,
+        role: me.role,
+      })
+    : [];
   await createObservation({
     instituteId,
     childId,
@@ -4532,6 +4625,7 @@ export async function createObservationAction(formData: FormData) {
     milestoneId,
     curriculumGoalIds,
     recordedAt: String(formData.get("recordedAt") ?? "") || undefined,
+    attachments,
   });
   redirect("/portal/learning");
 }
