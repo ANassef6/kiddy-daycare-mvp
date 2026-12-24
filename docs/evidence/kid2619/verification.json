@@ -1,0 +1,42 @@
+{
+  "titles": {
+    "title1": "KID-2619 Activity 752401",
+    "title2": "KID-2619 Activity 752401 (teacher edited)",
+    "title3": "KID-2619 Activity 752401 (owner edited)",
+    "today": "2026-12-24"
+  },
+  "teacherLoginUrl": "https://staging.kiddyapp.net/portal/dashboard",
+  "teacherActivitiesUrl": "https://staging.kiddyapp.net/portal/learning/activities",
+  "afterCreateUrl": "https://staging.kiddyapp.net/portal/learning/activities",
+  "createdInActivitiesTab": true,
+  "teacherHasEditLink": 2,
+  "notInTeacherNewsfeed": true,
+  "notInActivitiesRecentNewsfeedCard": true,
+  "editHref": "/portal/learning/activities?edit=my1t8nxb-kdn535ml#edit-activity",
+  "editFormShown": true,
+  "editFormPrefilledTitle": "KID-2619 Activity 752401",
+  "afterTeacherEditUrl": "https://staging.kiddyapp.net/portal/learning/activities",
+  "teacherEditPersisted": true,
+  "teacherEditShowsTitle2": true,
+  "ownerSeesActivity": true,
+  "ownerHasEditLink": true,
+  "ownerEditFormShown": true,
+  "ownerEditPersisted": true,
+  "parentLoginUrl": "https://staging.kiddyapp.net/child",
+  "parentNotificationHasActivity": true,
+  "parentNotificationContainsNewActivity": true,
+  "parentNotificationSnippet": "Skip to content\nFounder Test Daycare\n57\nMy children\nNews feed\nEvents\nLearning\nParent drive\nSurveys\nConsents\nChat\nNotifications\nSupport\nSettings\nSign out\nNotifications\nNotification preferences\n\nMessages, daily reports, and activity from your daycare.\n\nMark all as read\nNew activity: KID-2619 Activity 752401\njust now\n\n2026-12-24 \u00b7 Sunflowers Room\n\nKID-2619 live acceptance check\nMark read\nNew activity: KID-2619 Activity 581759\n3m ago\n\n2026-12-24 \u00b7 Sunflowers Room\n\nKID-2619 live acceptance check\nMark read\nNew observation for Layla Founder\n34m ago\n\nKID-2618 heal observation 1798129754235\n\nMark read\nNew observation for Layla Founder\n34m ago\n\nKID-2618 observation 1798129754235 with video\n\nNew observation for Layla Founder\n35m ago\n\nKID-2618 heal observation 1798129697581\n\nMark read\nNew observation for Layla Founder\n35m ago\n\nKID-2618 observation 1798129697581 with video\n\nNew observation for Layla Founder\n36m ago\n\nKID-2618 observation 1798129620702 with video\n\nMark read\nNew post from Founder Test Owner\n50m ago\n\nActivity: KID-2622 LONG ACTIVITY 1798128817375 (2026-12-28) \u2014 KID-2622 activity description 1798128817375. The children will paint autumn leaves, sing together\n\nMark read\nNew activity: KID-2622 LONG ACTIVITY 1798128817375\n50m ago\n\n2026-12-28\n\nKID-2622 activity description 1798128817375. The children will paint autumn leaves, sing together in the garden, and share their favourite stories with the clas\nMark read\nNew post from Founder Test Owner\n50m ago\n\nActivity: KID-2622 LONG ACTI",
+  "notInParentNewsfeed": true,
+  "pageErrors": {
+    "teacher": [],
+    "owner": [],
+    "parent": []
+  },
+  "parentEventsShowsActivity": true,
+  "parentNotificationOpenUrl": "https://staging.kiddyapp.net/child/events#event-my1t8nxb-kdn535ml",
+  "parentNotificationOpenShowsCurrentTitle": true,
+  "workerVersionId": "cd5f45c6-9ede-4be2-bfad-e598185d4044",
+  "deployCommit": "505fd459e882c3d665d425624f82fc042bac69d0",
+  "deployMessage": "KID-2619-staging-505fd45",
+  "teacherRoleNote": "Nour Teacher was temporarily assigned the Administrator portal role for the test flow, then restored to KID-2580 Settings."
+}
