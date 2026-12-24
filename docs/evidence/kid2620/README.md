@@ -30,7 +30,9 @@ posts and activity text consumed most of the screen.
 - `npx opennextjs-cloudflare build`: exit 0.
 - Deployed to staging: `kiddy-web-staging` version
   `ddfcdcab-c146-45f8-9728-77841e07591f`, message
-  `KID-2620-staging-827b1b8`.
+  `KID-2620-staging-827b1b8`. KID-2621 then deployed on top at
+  `f5e8c50e-8860-48d1-a1c1-8ecbbb4dd0a9` (`KID-2621-staging-9716e25`), which
+  includes `827b1b8`; that was the live version during the verification below.
 
 ## Live staging verification (2026-12-24)
 

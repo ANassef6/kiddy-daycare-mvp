@@ -4,7 +4,7 @@
   "stagingUrl": "https://staging.kiddyapp.net",
   "commit": "827b1b8",
   "worker": "kiddy-web-staging",
-  "versionId": "ddfcdcab-c146-45f8-9728-77841e07591f",
+  "versionId": "f5e8c50e-8860-48d1-a1c1-8ecbbb4dd0a9",
   "stamp": 1798127834176,
   "longPostText": "KID-2620 LONG EN 1798127834176. The children spent the morning painting autumn leaves and singing together in the garden. The children spent the morning painting autumn leaves and singing together in the garden. The children spent the morning painting autumn leaves and singing together in the garden. The children spent the morning painting autumn leaves and singing together in the garden. The children spent the morning painting autumn leaves and singing together in the garden. The children spent the morning painting autumn leaves and singing together in the garden. EN-TAIL-MARKER-2620",
   "passed": true,
@@ -126,5 +126,8 @@
       "name": "AR activities: expand reveals full text + Arabic See less",
       "pass": true
     }
-  ]
+  ],
+  "deployedVersionId": "ddfcdcab-c146-45f8-9728-77841e07591f",
+  "deployMessage": "KID-2621-staging-9716e25 (includes KID-2620 commit 827b1b8)",
+  "kid2620DeployVersionId": "ddfcdcab-c146-45f8-9728-77841e07591f"
 }
