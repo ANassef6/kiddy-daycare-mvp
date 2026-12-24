@@ -1,0 +1,99 @@
+{
+  "stamp": "2026-12-24T16:29:57.305Z",
+  "url": "https://staging.kiddyapp.net",
+  "commit": "94bfa51",
+  "deployVersion": "d052da76-263d-4445-939c-2578b11247f7",
+  "marker": "KID-2618 observation 1798129754235 with video",
+  "marker2": "KID-2618 heal observation 1798129754235",
+  "rowId": "observation-my1s1lcz-jdhiz40p",
+  "results": [
+    {
+      "id": "push-subscribed",
+      "ok": true,
+      "detail": "endpoint=https://jmt17.google.com/fcm/send/dVNBhHxmFpc..."
+    },
+    {
+      "id": "create-observation-with-video",
+      "ok": true,
+      "detail": "KID-2618 observation 1798129754235 with video"
+    },
+    {
+      "id": "no-error-page",
+      "ok": true,
+      "detail": "Skip to content Founder Test Daycare Home Children Learning Development Activities Homework Staff Tools Settings 16 FT F"
+    },
+    {
+      "id": "observation-row-anchor",
+      "ok": true,
+      "detail": "observation-my1s1lcz-jdhiz40p"
+    },
+    {
+      "id": "video-rendered",
+      "ok": true,
+      "detail": "{\"src\":\"https://85c675833ff17bc65e8b5b5ae43455cd.r2.cloudflarestorage.com/kiddy-media-staging/observations/mwmgz2us-lrvm80et/d83532bb-62e7-4af8-9a87-d756e36b7ffe.webm?X-Amz-Expires=3600&response-cache-control=private%2C+"
+    },
+    {
+      "id": "presign-200",
+      "ok": true,
+      "detail": "{\"url\":\"https://staging.kiddyapp.net/api/media/presign\",\"method\":\"POST\",\"status\":200}"
+    },
+    {
+      "id": "r2-put-200",
+      "ok": true,
+      "detail": "{\"url\":\"https://85c675833ff17bc65e8b5b5ae43455cd.r2.cloudflarestorage.com/kiddy-media-staging/observations/mwmgz2us-lrvm80et/d83\",\"method\":\"PUT\",\"status\":200}"
+    },
+    {
+      "id": "no-server-action-500",
+      "ok": true,
+      "detail": "[{\"url\":\"https://85c675833ff17bc65e8b5b5ae43455cd.r2.cloudflarestorage.com/kiddy-media-staging/observations/mwmgz2us-lrvm80et/765\",\"method\":\"GET\",\"status\":206},{\"url\":\"https://85c675833ff17bc65e8b5b5ae43455cd.r2.cloudflarestorage.com/kiddy-media-staging/observations/mwmgz2us-lrvm80et/541\",\"method\":\"GET\",\"status\":206},{\"url\":\"https://staging.kiddyapp.net/api/media/presign\",\"method\":\"POST\",\"status\":200},{\"url\":\"https://85c675833ff17bc65e8b5b5ae43455cd.r2.cloudflarestorage.com/kiddy-media-staging/observations/mwmgz2us-lrvm80et/d83\",\"method\":\"PUT\",\"status\":200},{\"url\":\"https://staging.kiddyapp.net/portal/learning\",\"method\":\"POST\",\"status\":303},{\"url\":\"https://85c675833ff17bc65e8b5b5ae43455cd.r2.cloudflarestorage.com/kiddy-media-staging/observations/mwmgz2us-lrvm80et/765\",\"method\":\"GET\",\"status\":206}]"
+    },
+    {
+      "id": "push-observation",
+      "ok": true,
+      "detail": "{\"title\":\"New observation for Layla Founder\",\"body\":\"KID-2618 observation 1798129754235 with video\",\"tag\":\"observation-created-my1s1lcz-jdhiz40p\",\"url\":\"/child/learning#observation-my1s1lcz-jdhiz40p\"}"
+    },
+    {
+      "id": "inapp-observation",
+      "ok": true,
+      "detail": "rows=1"
+    },
+    {
+      "id": "open-observation",
+      "ok": true,
+      "detail": "https://staging.kiddyapp.net/child/learning#observation-my1s1lcz-jdhiz40p"
+    },
+    {
+      "id": "observation-visible-to-parent",
+      "ok": true,
+      "detail": "KID-2618 observation 1798129754235 with video"
+    },
+    {
+      "id": "video-visible-to-parent",
+      "ok": true,
+      "detail": "{\"src\":\"https://85c675833ff17bc65e8b5b5ae43455cd.r2.cloudflarestorage.com/kiddy-media-staging/observations/mwmgz2us-lrvm80et/d83532bb-62e7-4af8-9a87-d756e36b7ffe.webm?X-Amz-Expires"
+    },
+    {
+      "id": "push-row-auto-heal",
+      "ok": true,
+      "detail": "delete=200 reqs=[\"GET /api/push/public-key\",\"POST /api/push/subscribe\"]"
+    },
+    {
+      "id": "create-observation-2",
+      "ok": true,
+      "detail": "KID-2618 heal observation 1798129754235"
+    },
+    {
+      "id": "push-observation-after-heal",
+      "ok": true,
+      "detail": "{\"title\":\"New observation for Layla Founder\",\"body\":\"KID-2618 heal observation 1798129754235\",\"tag\":\"observation-created-my1s1wva-5no4fibr\",\"url\":\"/child/learning#observation-my1s1wva-5no4fibr\"}"
+    }
+  ],
+  "sunshineHost": {
+    "url": "https://sunshine.kiddyapp.net",
+    "presignStatus": 200,
+    "ref": "r2-private:observations/mtnfwlhn-jokgnsiw/5b506414-ee6b-4984-8e57-220b67f28d04.webm",
+    "maxBytes": 31457280,
+    "putStatus": 200,
+    "note": "observation presign + R2 PUT from the Sunshine host (founder/TWA host) returned 200 after KID-2607 CORS fix"
+  }
+}
