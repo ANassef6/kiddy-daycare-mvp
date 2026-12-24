@@ -23,6 +23,7 @@ import { fmtTimeFor, tr } from "@/lib/i18n";
 import { recordToolUsage } from "@/lib/tool-usage";
 import RecipientsPicker from "@/components/RecipientsPicker";
 import { recipientPickerData } from "@/lib/recipients";
+import ExpandableText from "@/components/ExpandableText";
 
 export const dynamic = "force-dynamic";
 
@@ -170,7 +171,7 @@ export default async function PortalEventsPage({ searchParams }: { searchParams:
             <div style={{ fontWeight: 700, fontSize: 17, marginTop: 8 }}>{e.title}</div>
             {e.start_time && <div className="muted small">{fmtTimeFor(locale, e.start_time, timeZone)}{e.end_time ? ` – ${fmtTimeFor(locale, e.end_time, timeZone)}` : ""}</div>}
             {e.location && <div className="muted small">📍 {e.location}</div>}
-            {e.description && <p className="small mt-2">{e.description}</p>}
+            {e.description && <ExpandableText className="small mt-2" text={e.description} seeMore={t("common.seeMore")} seeLess={t("common.seeLess")} />}
             {/* KID-2466: the upload form was previously reachable only by
                 hand-building ?open=; staff need a visible control. */}
             <div className="row mt-2" style={{ justifyContent: "space-between", alignItems: "center" }}>

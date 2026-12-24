@@ -9,6 +9,7 @@ import type { Row } from "@/lib/db";
 import { signedUrlsForRefs } from "@/lib/storage";
 import { attachmentKind, mediaRefName } from "@/lib/media-limits";
 import NewsfeedLikers from "@/components/NewsfeedLikers";
+import ExpandableText from "@/components/ExpandableText";
 
 export const dynamic = "force-dynamic";
 
@@ -70,7 +71,7 @@ export default async function ParentNewsfeedPage() {
                   <bdi>{t("newsfeed.forChild", { name: childName[forChild.id] || forChild.first_name })}</bdi>
                 </span>
               )}
-              <p className="mt-2" dir="auto">{post.body}</p>
+              <ExpandableText className="mt-2" text={post.body} seeMore={t("common.seeMore")} seeLess={t("common.seeLess")} />
               {post.media_url &&
                 (mediaKind === "video" ? (
                   <video

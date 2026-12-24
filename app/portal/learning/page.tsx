@@ -7,6 +7,7 @@ import ObservationModalTrigger from "@/components/ObservationModalTrigger";
 import { i18nForAccount } from "@/lib/i18n-session";
 import { fmtDateTimeFor, tr } from "@/lib/i18n";
 import { recordToolUsage } from "@/lib/tool-usage";
+import ExpandableText from "@/components/ExpandableText";
 
 export const dynamic = "force-dynamic";
 
@@ -82,7 +83,7 @@ export default async function PortalLearningPage() {
                   {o.milestone_name && <span className="badge badge-green">{o.milestone_name}</span>}
                 </div>
               )}
-              <div className="muted mt-1">{o.body}</div>
+              <ExpandableText className="muted mt-1" text={o.body ?? ""} seeMore={t("common.seeMore")} seeLess={t("common.seeLess")} />
             </div>
             <span className="muted small">{o.recorded_by ?? "—"}</span>
           </div>

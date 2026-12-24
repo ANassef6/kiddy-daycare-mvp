@@ -5,6 +5,7 @@ import { signedUrlsForRefs } from "@/lib/storage";
 import { i18nForAccount } from "@/lib/i18n-session";
 import { fmtTimeFor, tr } from "@/lib/i18n";
 import { recordToolUsage } from "@/lib/tool-usage";
+import ExpandableText from "@/components/ExpandableText";
 
 export const dynamic = "force-dynamic";
 
@@ -59,7 +60,7 @@ export default async function ParentEventsPage() {
             <div style={{ fontWeight: 700, fontSize: 17 }}>{e.title}</div>
             {e.start_time && <div className="muted small">{prettyEventTime(e.start_time, locale, timeZone)}{e.end_time ? ` – ${prettyEventTime(e.end_time, locale, timeZone)}` : ""}</div>}
             {e.location && <div className="muted small">📍 {e.location}</div>}
-            {e.description && <p className="small mt-2">{e.description}</p>}
+            {e.description && <ExpandableText className="small mt-2" text={e.description} seeMore={t("common.seeMore")} seeLess={t("common.seeLess")} />}
             {e.media.length > 0 && (
               <div className="row mt-2">
                 {e.media.slice(0, 4).map((m: any) => {

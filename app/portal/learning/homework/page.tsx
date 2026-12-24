@@ -7,6 +7,7 @@ import { fmtDateFor, tr } from "@/lib/i18n";
 import { recordToolUsage } from "@/lib/tool-usage";
 import RecipientsPicker from "@/components/RecipientsPicker";
 import { recipientPickerData } from "@/lib/recipients";
+import ExpandableText from "@/components/ExpandableText";
 
 export const dynamic = "force-dynamic";
 
@@ -73,7 +74,7 @@ export default async function PortalHomeworkPage({ searchParams }: { searchParam
             {h.first_name ? t("homework.forChild", { name: `${h.first_name} ${h.last_name}` }) : t("homework.forAll")}
             {h.due_date ? ` · ${t("homework.dueOn", { date: fmtDateFor(locale, h.due_date, timeZone) })}` : ""}
           </div>
-          {h.description && <p className="small mt-1">{h.description}</p>}
+          {h.description && <ExpandableText className="small mt-1" text={h.description} seeMore={t("common.seeMore")} seeLess={t("common.seeLess")} />}
         </div>
       ))}
     </div>

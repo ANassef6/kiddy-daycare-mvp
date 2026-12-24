@@ -29,6 +29,7 @@ import {
   acknowledgeIncidentAction,
 } from "@/lib/actions";
 import Avatar from "@/components/Avatar";
+import ExpandableText from "@/components/ExpandableText";
 import ContactInviteActions from "@/components/ContactInviteActions";
 import { contactInviteState } from "@/lib/contact-invite-state";
 import RelationshipSelect from "@/components/RelationshipSelect";
@@ -776,7 +777,7 @@ function learningTab(child: any, areas: any[], observations: any[], byName: stri
               <strong>{o.title ?? t("learning.observation")}</strong>
               <span className="muted"> · {fmtDateFor(locale, o.recorded_at ?? o.created_at, timeZone)}</span>
               {o.milestone_name && <div className="mt-1"><span className="badge badge-green">{o.milestone_name}</span></div>}
-              {o.body ? <div className="muted mt-1">{o.body}</div> : null}
+              {o.body ? <ExpandableText className="muted mt-1" text={o.body} seeMore={t("common.seeMore")} seeLess={t("common.seeLess")} /> : null}
             </div>
           </div>
         ))}
