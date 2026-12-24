@@ -5,6 +5,7 @@ import { i18nForAccount } from "@/lib/i18n-session";
 import { fmtDateFor, tr } from "@/lib/i18n";
 import { recordToolUsage } from "@/lib/tool-usage";
 import type { Row } from "@/lib/db";
+import ExpandableText from "@/components/ExpandableText";
 
 export const dynamic = "force-dynamic";
 
@@ -42,7 +43,7 @@ export default async function ParentLearningPage() {
                     {o.milestone_name && <span className="badge badge-green">{o.milestone_name}</span>}
                   </div>
                 )}
-                {o.body && <p className="small mt-1">{o.body}</p>}
+                {o.body && <ExpandableText className="small mt-1" text={o.body} seeMore={t("common.seeMore")} seeLess={t("common.seeLess")} />}
               </div>
             </div>
           ))}

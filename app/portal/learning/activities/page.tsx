@@ -8,6 +8,7 @@ import { fmtDateTimeFor, tr } from "@/lib/i18n";
 import RecipientsPicker from "@/components/RecipientsPicker";
 import { queryGet } from "@/lib/db";
 import { recordToolUsage } from "@/lib/tool-usage";
+import ExpandableText from "@/components/ExpandableText";
 
 export const dynamic = "force-dynamic";
 
@@ -107,6 +108,7 @@ export default async function PortalActivitiesPage() {
             <div className="small">
               <span className="badge">{cap(e.event_date)}</span> {e.title}
               {e.location ? <span className="muted"> · {e.location}</span> : null}
+              {e.description ? <ExpandableText className="muted mt-1" text={e.description} seeMore={t("common.seeMore")} seeLess={t("common.seeLess")} /> : null}
             </div>
           </div>
         ))}
@@ -119,7 +121,7 @@ export default async function PortalActivitiesPage() {
           <div className="list-item" key={p.id}>
             <div className="small">
               <strong>{p.author_name ?? t("activities.admin")}</strong> · {fmtDateTimeFor(locale, p.created_at, timeZone)}
-              <div className="muted mt-1">{p.body?.slice(0, 120)}{p.body?.length > 120 ? "…" : ""}</div>
+              <ExpandableText className="muted mt-1" text={p.body ?? ""} seeMore={t("common.seeMore")} seeLess={t("common.seeLess")} />
             </div>
           </div>
         ))}

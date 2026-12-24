@@ -30,6 +30,7 @@ import ClosingDayBanner from "@/components/ClosingDayBanner";
 import Avatar from "@/components/Avatar";
 import NewsfeedLikeButton from "@/components/NewsfeedLikeButton";
 import NewsfeedEngagement from "@/components/NewsfeedEngagement";
+import ExpandableText from "@/components/ExpandableText";
 import ContactBadges from "@/components/ContactBadges";
 import DailyReportDateNav from "@/components/DailyReportDateNav";
 import Attribution from "@/components/Attribution";
@@ -613,7 +614,7 @@ export default async function ChildDetailPage(
                 dict={dict}
               />
             </div>
-            <p className="mt-2">{post.body}</p>
+            <ExpandableText className="mt-2" text={post.body} seeMore={t("common.seeMore")} seeLess={t("common.seeLess")} />
             {post.media_url && <img src={feedMediaSrcs.get(String(post.media_url)) ?? ""} alt="" style={{ width: "100%", maxHeight: 360, objectFit: "cover", borderRadius: 8, marginTop: 10 }} />}
             {/* KID-2590 fix: the child profile feed shows likers, comments and
                 the inline composer beneath each post, collapsible in place. */}

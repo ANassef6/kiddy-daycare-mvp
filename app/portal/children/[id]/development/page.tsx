@@ -8,6 +8,7 @@ import { ageGroupForDob } from "@/lib/curriculum";
 import Avatar from "@/components/Avatar";
 import { i18nForAccount } from "@/lib/i18n-session";
 import { tr, fmtDateFor, type Dict } from "@/lib/i18n";
+import ExpandableText from "@/components/ExpandableText";
 
 export const dynamic = "force-dynamic";
 
@@ -73,7 +74,7 @@ export default async function ChildDevelopmentPage({ params }: { params: Promise
               {o.milestone_name && <span className="badge badge-green">{o.milestone_name}</span>}
             </div>
           )}
-          {o.body && <p className="small mt-1">{o.body}</p>}
+          {o.body && <ExpandableText className="small mt-1" text={o.body} seeMore={tr(dict, "common.seeMore")} seeLess={tr(dict, "common.seeLess")} />}
         </div>
       ))}
     </div>
