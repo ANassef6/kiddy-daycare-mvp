@@ -1,0 +1,130 @@
+{
+  "issue": "KID-2620",
+  "date": "2026-12-24",
+  "stagingUrl": "https://staging.kiddyapp.net",
+  "commit": "827b1b8",
+  "worker": "kiddy-web-staging",
+  "versionId": "ddfcdcab-c146-45f8-9728-77841e07591f",
+  "stamp": 1798127834176,
+  "longPostText": "KID-2620 LONG EN 1798127834176. The children spent the morning painting autumn leaves and singing together in the garden. The children spent the morning painting autumn leaves and singing together in the garden. The children spent the morning painting autumn leaves and singing together in the garden. The children spent the morning painting autumn leaves and singing together in the garden. The children spent the morning painting autumn leaves and singing together in the garden. The children spent the morning painting autumn leaves and singing together in the garden. EN-TAIL-MARKER-2620",
+  "passed": true,
+  "checks": [
+    {
+      "name": "EN owner: clamped text ends with ellipsis",
+      "pass": true,
+      "detail": "FT\nFounder Test Owner · 24 Dec 2026, 17:57\n♡\n\nKID-2620 LONG EN 1798127834176. The children spent the morning painting au"
+    },
+    {
+      "name": "EN owner: tail hidden before expand",
+      "pass": true
+    },
+    {
+      "name": "EN owner: See more visible",
+      "pass": true
+    },
+    {
+      "name": "EN owner: aria-expanded false",
+      "pass": true
+    },
+    {
+      "name": "EN owner: expand reveals full text",
+      "pass": true
+    },
+    {
+      "name": "EN owner: See less shown after expand",
+      "pass": true
+    },
+    {
+      "name": "EN owner: aria-expanded true",
+      "pass": true
+    },
+    {
+      "name": "EN owner: collapse restores clamp",
+      "pass": true
+    },
+    {
+      "name": "EN owner: See more returns after collapse",
+      "pass": true
+    },
+    {
+      "name": "EN owner: short post full text",
+      "pass": true
+    },
+    {
+      "name": "EN owner: short post has no toggle",
+      "pass": true
+    },
+    {
+      "name": "AR owner: clamped with Arabic label",
+      "pass": true
+    },
+    {
+      "name": "AR owner: tail hidden before expand",
+      "pass": true
+    },
+    {
+      "name": "AR owner: expand reveals full text",
+      "pass": true
+    },
+    {
+      "name": "AR owner: Arabic See less label",
+      "pass": true
+    },
+    {
+      "name": "AR owner: collapse restores clamp",
+      "pass": true
+    },
+    {
+      "name": "EN parent: clamped with See more",
+      "pass": true
+    },
+    {
+      "name": "EN parent: expand reveals full text",
+      "pass": true
+    },
+    {
+      "name": "EN parent: collapse restores clamp",
+      "pass": true
+    },
+    {
+      "name": "EN parent: short post unaffected",
+      "pass": true
+    },
+    {
+      "name": "AR parent: clamped with Arabic label",
+      "pass": true
+    },
+    {
+      "name": "AR parent: expand reveals full text + Arabic See less",
+      "pass": true
+    },
+    {
+      "name": "AR parent: collapse restores clamp",
+      "pass": true
+    },
+    {
+      "name": "EN activities: long post clamped + See more",
+      "pass": true
+    },
+    {
+      "name": "EN activities: expand reveals full text",
+      "pass": true
+    },
+    {
+      "name": "EN activities: collapse restores clamp",
+      "pass": true
+    },
+    {
+      "name": "EN activities: short post unaffected",
+      "pass": true
+    },
+    {
+      "name": "AR activities: clamped with Arabic label",
+      "pass": true
+    },
+    {
+      "name": "AR activities: expand reveals full text + Arabic See less",
+      "pass": true
+    }
+  ]
+}
