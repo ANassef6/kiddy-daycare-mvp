@@ -137,3 +137,33 @@ are this known Worker CPU limit, **not data loss**; retries succeed.
 
 Relay to KID-215 is handled by the courier issue created from KID-2617
 (same pattern as KID-2581).
+
+## 5. Founder decision: Keep Workers Free (2026-12-24T19:45:24Z)
+
+The founder answered decision card `ce2fb4b6-03cc-47d2-aa3a-af51393c98ba`
+on KID-2617 with **Keep Workers Free**.
+
+- **No plan or config change:** account `85c675833ff17bc65e8b5b5ae43455cd` is
+  still `Teams Free Base` + `R2 Paid` only; `kiddy-web-staging` still has no
+  `limits` / `cpu_ms` override. Production was not touched.
+- **Accepted risk:** the Workers Free resource ceiling stays. Transient
+  Cloudflare 1102 / HTTP 503 pages can still occur under concurrent tester
+  load. They are this known limit, **not data loss**, and retries succeed.
+- **Mitigations stay deployed:** the current staging deployment at the time of
+  the decision is `KID-2619-staging-505fd45` (version
+  `cd5f45c6-9ede-4be2-bfad-e598185d4044`, 2026-12-24T16:49:21Z), which includes
+  the KID-2617 commit `8779c76` (request memo, 30 s hot cache, throttled
+  withdrawal sweep, lean locale/branding lookups, cacheable manifest/icon).
+- **Residual frequency (Cloudflare GraphQL `workersInvocationsAdaptive`,
+  `kiddy-web-staging`, 16:12:01Z–20:00:00Z):** 2,236 invocations, **16
+  `exceededResources` (0.7%)** — 1 in 16:12–16:15Z and 15 in 16:15–16:30Z,
+  then **0 in 16:30–20:00Z (1,864 invocations)**. For comparison: 55
+  `exceededCpu` events on the day before the deploy (32 in the 13:58–14:16Z
+  founder burst); controlled burst went from 11/40 failed (27.5%) before to
+  0/80 failed after.
+- **Revisit trigger:** reopen if 1102 frequency rises with more tester traffic
+  or a sustained multi-tester run produces frequent failures. The option
+  remains Workers Paid ($5/month) plus an explicit `limits.cpu_ms` and a
+  staging-first verification.
+
+Relay of this decision to KID-215 is handled by courier KID-2627.
