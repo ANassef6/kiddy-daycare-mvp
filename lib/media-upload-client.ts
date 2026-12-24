@@ -45,7 +45,7 @@ function putWithProgress(
 
 export async function directUploadFile(opts: {
   file: File;
-  purpose: "photo" | "proof" | "contract" | "drive" | "newsfeed" | "message" | "event";
+  purpose: "photo" | "proof" | "contract" | "drive" | "newsfeed" | "message" | "event" | "observation";
   entityType?: string;
   entityId?: string;
   onProgress?: (percent: number) => void;

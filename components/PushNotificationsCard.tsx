@@ -1,6 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import {
+  pushKeyMatches,
+  syncPushSubscription,
+  urlBase64ToUint8Array,
+} from "@/lib/push-client";
 
 // KID-480: parent settings card for web push permission + subscription, and
 // the in-app notification sound opt-out. Degrades cleanly per device:
@@ -19,22 +24,20 @@ type Labels = {
   notConfigured: string;
   testButton: string;
   testSent: string;
+  stale?: string;
   soundLabel: string;
   soundHint: string;
 };
 
-type PushState = "unsupported" | "not-configured" | "default" | "denied" | "subscribed";
+type PushState =
+  | "unsupported"
+  | "not-configured"
+  | "default"
+  | "denied"
+  | "stale"
+  | "subscribed";
 
 const SOUND_KEY = "kiddy:notificationSound";
-
-function urlBase64ToUint8Array(base64String: string): Uint8Array {
-  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
-  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
-  const raw = window.atob(base64);
-  const output = new Uint8Array(raw.length);
-  for (let i = 0; i < raw.length; i += 1) output[i] = raw.charCodeAt(i);
-  return output;
-}
 
 export default function PushNotificationsCard({
   labels,
@@ -85,7 +88,22 @@ export default function PushNotificationsCard({
         }
         const reg = await navigator.serviceWorker.getRegistration("/");
         const existing = await reg?.pushManager.getSubscription();
-        setState(existing ? "subscribed" : "default");
+        if (!existing) {
+          setState("default");
+          return;
+        }
+        // KID-2618: a subscription tied to a different VAPID key cannot be
+        // pushed to by this server; force a re-subscribe with the current key.
+        if (!pushKeyMatches(existing, String(keyData.publicKey ?? ""))) {
+          setState("stale");
+          return;
+        }
+        setState("subscribed");
+        // KID-2618: repair a missing server row (e.g. after a host moved
+        // between deployments) without asking the parent to toggle anything.
+        void syncPushSubscription(existing).then((ok) => {
+          if (!ok) console.warn("KID-2618 push subscription sync did not complete");
+        });
       } catch (err) {
         console.error("KID-480 push card init failed:", err);
         setState("not-configured");
@@ -110,6 +128,12 @@ export default function PushNotificationsCard({
       }
       const reg = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
       await navigator.serviceWorker.ready;
+      // KID-2618: an old-key or stale subscription must be dropped before a
+      // fresh subscribe with the current VAPID key.
+      const previous = await reg.pushManager.getSubscription();
+      if (previous) {
+        await previous.unsubscribe().catch((err) => console.error("KID-2618 stale subscription unsubscribe failed:", err));
+      }
       const sub = await reg.pushManager.subscribe({
         userVisibleOnly: true,
         applicationServerKey: urlBase64ToUint8Array(publicKey) as unknown as BufferSource,
@@ -188,9 +212,14 @@ export default function PushNotificationsCard({
       {state === "unsupported" && <p className="small">{labels.unsupported}</p>}
       {state === "not-configured" && <p className="small">{labels.notConfigured}</p>}
       {state === "denied" && <p className="small">{labels.denied}</p>}
-      {(state === "default" || state === "subscribed") && (
+      {state === "stale" && (
+        <p className="small" role="status">
+          {labels.stale ?? labels.enable}
+        </p>
+      )}
+      {(state === "default" || state === "stale" || state === "subscribed") && (
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-          {state === "default" ? (
+          {state === "default" || state === "stale" ? (
             <button type="button" className="btn btn-primary" disabled={busy} onClick={subscribe}>
               {labels.enable}
             </button>

@@ -32,6 +32,10 @@ import { closingCoversDate, closingDatesLabel, closingGateFor, type ClosingGate 
 import { weekdayOf } from "./staff-schedule";
 import { feedCopyFor, type FeedCopy } from "./i18n";
 import { syncChatwootContactForAccount } from "./chatwoot-contacts";
+import {
+  serializeObservationAttachments,
+  type ObservationAttachment,
+} from "./observation-attachments";
 import { withPerfTiming } from "./perf";
 
 // ---------- Institute / branding (white-label) ----------
@@ -4964,11 +4968,12 @@ export async function createObservation(data: {
   milestoneId?: string;
   curriculumGoalIds?: string[];
   recordedAt?: string;
+  attachments?: ObservationAttachment[];
 }): Promise<Row> {
   const id = uid();
   await queryRun(
-    `INSERT INTO learning_observation (id, institute_id, child_id, account_id, kind, title, body, age_group, learning_point_id, milestone_id, curriculum_goal_ids, recorded_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO learning_observation (id, institute_id, child_id, account_id, kind, title, body, age_group, learning_point_id, milestone_id, curriculum_goal_ids, recorded_at, attachments)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     id,
     data.instituteId,
     data.childId,
@@ -4980,7 +4985,8 @@ export async function createObservation(data: {
     data.learningPointId ?? null,
     data.milestoneId ?? null,
     (data.curriculumGoalIds?.length ?? 0) > 0 ? data.curriculumGoalIds!.join(",") : null,
-    data.recordedAt ?? null
+    data.recordedAt ?? null,
+    serializeObservationAttachments(data.attachments)
   );
   const row = (await queryGet("SELECT * FROM learning_observation WHERE id = ?", id))!;
   // KID-2608: a new observation reaches the child's parents in-app and by
@@ -5006,6 +5012,7 @@ export async function createObservation(data: {
           kind: data.kind ?? "observation",
           title: data.title ?? "",
           body: String(data.body ?? "").slice(0, 160),
+          attachmentCount: data.attachments?.length ?? 0,
         },
         ref: `observation-created-${id}`,
         createdAt: row.created_at ? String(row.created_at) : undefined,

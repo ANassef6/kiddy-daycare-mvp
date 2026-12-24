@@ -570,6 +570,8 @@ export function sqliteSchema(db: any): void {
     learning_point_id TEXT REFERENCES curriculum_learning_point(id) ON DELETE SET NULL,
     milestone_id TEXT REFERENCES curriculum_milestone(id) ON DELETE SET NULL,
     recorded_at TEXT,
+    -- KID-2618: JSON array of { ref, name, kind } private media attachments.
+    attachments TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
@@ -1426,6 +1428,10 @@ export function sqliteSchema(db: any): void {
   }
   if (!obsCols.some((c) => c.name === "milestone_id")) {
     db.exec("ALTER TABLE learning_observation ADD COLUMN milestone_id TEXT REFERENCES curriculum_milestone(id) ON DELETE SET NULL");
+  }
+  // KID-2618: mirror of 0074 — observation attachments JSON for existing DBs.
+  if (!obsCols.some((c) => c.name === "attachments")) {
+    db.exec("ALTER TABLE learning_observation ADD COLUMN attachments TEXT");
   }
   try {
     const formCols = db.prepare("PRAGMA table_info(form_template)").all() as { name: string }[];

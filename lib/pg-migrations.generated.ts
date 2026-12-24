@@ -298,5 +298,9 @@ export const pgMigrations: PgMigration[] = [
   {
     "file": "0073_kid2587_dedupe_form_responses.sql",
     "sql": "-- KID-2587 follow-up (founder decision 2026-12-17): keep the FIRST response\n-- per (form, account) and delete later duplicates, then enforce the\n-- one-response rule with a unique index.\n--\n-- Runs after 0072, whose keyed partial index allows legacy NULL-keyed rows,\n-- so it applies cleanly before this cleanup. The earliest row is kept by\n-- created_at (id breaks the tie), matching the production audit of the\n-- affected \"New uniform\" survey and the other duplicate groups found there.\nDELETE FROM form_response fr\nUSING form_response keep\nWHERE fr.account_id IS NOT NULL\n  AND keep.account_id = fr.account_id\n  AND keep.form_id = fr.form_id\n  AND (\n    keep.created_at < fr.created_at\n    OR (keep.created_at = fr.created_at AND keep.id < fr.id)\n  );\n\n-- Backfill the respondent key on the kept account rows so both unique rules\n-- cover them.\nUPDATE form_response\nSET respondent_key = 'account:' || account_id\nWHERE account_id IS NOT NULL AND respondent_key IS NULL;\n\nCREATE UNIQUE INDEX IF NOT EXISTS uq_form_resp_form_account\n  ON form_response (form_id, account_id)\n  WHERE account_id IS NOT NULL;\n"
+  },
+  {
+    "file": "0074_kid2618_observation_attachments.sql",
+    "sql": "-- KID-2618: observations can carry attached photos, videos or files.\n-- Additive, nullable: legacy rows keep NULL and render no attachment block.\nALTER TABLE learning_observation ADD COLUMN IF NOT EXISTS attachments TEXT;\n"
   }
 ];

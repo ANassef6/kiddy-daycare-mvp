@@ -1,6 +1,8 @@
 import Link from "next/link";
 import AcknowledgeIncidentButton from "@/components/AcknowledgeIncidentButton";
 import { storageSrcFor, signedUrlsForRefs } from "@/lib/storage";
+import { parseObservationAttachments } from "@/lib/observation-attachments";
+import ObservationAttachments from "@/components/ObservationAttachments";
 import { notFound } from "next/navigation";
 import { requireSession } from "@/lib/require";
 import {
@@ -151,6 +153,13 @@ export default async function PortalChildPage(
 
   const me = await queryGet("SELECT full_name, email FROM account WHERE id = ?", session.accountId);
   const byName = String(me?.full_name ?? me?.email ?? session.accountId);
+  // KID-2618: sign observation attachment REFs for the learning tab.
+  const observationAttachments = new Map(
+    (observations as any[]).map((o) => [String(o.id), parseObservationAttachments(o.attachments)])
+  );
+  const observationAttachmentSrcs = await signedUrlsForRefs(
+    Array.from(observationAttachments.values()).flat().map((a) => a.ref)
+  );
 
   const tabs = [
     {
@@ -206,7 +215,17 @@ export default async function PortalChildPage(
     {
       id: "learning",
       label: t("profile.learningHistory"),
-      node: learningTab(child, areas, observations, byName, dict, locale, timeZone),
+      node: learningTab(
+        child,
+        areas,
+        observations,
+        byName,
+        dict,
+        locale,
+        timeZone,
+        observationAttachments,
+        observationAttachmentSrcs
+      ),
     },
     {
       id: "incident",
@@ -792,7 +811,17 @@ function invoicesTab(child: any, billing: any[], dict: any, centerCurrency: stri
   );
 }
 
-function learningTab(child: any, areas: any[], observations: any[], byName: string, dict: any, locale: Locale, timeZone: string) {
+function learningTab(
+  child: any,
+  areas: any[],
+  observations: any[],
+  byName: string,
+  dict: any,
+  locale: Locale,
+  timeZone: string,
+  observationAttachments: Map<string, import("@/lib/observation-attachments").ObservationAttachment[]>,
+  observationAttachmentSrcs: Map<string, string | null>
+) {
   const t = (key: string, vars?: Record<string, string | number>) => tr(dict, key, vars);
   return (
     <div className="grid">
@@ -810,6 +839,10 @@ function learningTab(child: any, areas: any[], observations: any[], byName: stri
               <span className="muted"> · {fmtDateFor(locale, o.recorded_at ?? o.created_at, timeZone)}</span>
               {o.milestone_name && <div className="mt-1"><span className="badge badge-green">{o.milestone_name}</span></div>}
               {o.body ? <ExpandableText className="muted mt-1" text={o.body} seeMore={t("common.seeMore")} seeLess={t("common.seeLess")} /> : null}
+              <ObservationAttachments
+                attachments={observationAttachments.get(String(o.id)) ?? []}
+                srcs={observationAttachmentSrcs}
+              />
             </div>
           </div>
         ))}

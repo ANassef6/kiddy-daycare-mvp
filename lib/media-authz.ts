@@ -44,6 +44,7 @@ const PURPOSE_REQUIREMENTS: Record<UploadPurpose, EntityRequirement> = {
   newsfeed: NO_ENTITY,
   message: NO_ENTITY,
   event: NO_ENTITY,
+  observation: NO_ENTITY,
 };
 
 export function uploadEntityRequirement(purpose: UploadPurpose): EntityRequirement {

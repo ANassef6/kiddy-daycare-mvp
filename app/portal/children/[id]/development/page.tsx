@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { storageSrcFor } from "@/lib/storage";
+import { signedUrlsForRefs, storageSrcFor } from "@/lib/storage";
+import { parseObservationAttachments } from "@/lib/observation-attachments";
+import ObservationAttachments from "@/components/ObservationAttachments";
 import { notFound } from "next/navigation";
 import { requireSession } from "@/lib/require";
 import { getChild, observationsForChild, isChildInScope } from "@/lib/store";
@@ -42,6 +44,12 @@ export default async function ChildDevelopmentPage({ params }: { params: Promise
   } catch {}
   const observations = await observationsForChild(child.id);
   const cohort = ageGroupForDob(child.dob as string);
+  const attachmentsByObservation = new Map(
+    (observations as any[]).map((o) => [String(o.id), parseObservationAttachments(o.attachments)])
+  );
+  const attachmentSrcs = await signedUrlsForRefs(
+    Array.from(attachmentsByObservation.values()).flat().map((a) => a.ref)
+  );
 
   return (
     <div>
@@ -75,6 +83,10 @@ export default async function ChildDevelopmentPage({ params }: { params: Promise
             </div>
           )}
           {o.body && <ExpandableText className="small mt-1" text={o.body} seeMore={tr(dict, "common.seeMore")} seeLess={tr(dict, "common.seeLess")} />}
+          <ObservationAttachments
+            attachments={attachmentsByObservation.get(String(o.id)) ?? []}
+            srcs={attachmentSrcs}
+          />
         </div>
       ))}
     </div>
