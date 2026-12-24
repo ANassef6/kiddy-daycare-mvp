@@ -65,16 +65,25 @@ steps, reasons, and one copy-paste block instead of being executed here.
   - with the required env vars unset, it names `CLOUDFLARE_API_TOKEN`,
     `CLOUDFLARE_ACCOUNT_ID` and `STAGING_NEXT_PUBLIC_SITE_URL` and exits 1;
   - with non-empty dummies, it exits 0.
-- PR CI: `Test + build + wrangler dry-run` and `dependency-audit` pass (the
-  deploy job does not run on pull requests).
-- Next `staging` push after merge: `Deploy staging Worker` fails in the
-  preflight step (seconds, not a full build) with the three missing secret
-  names. The workflow cannot run green end to end until the founder adds the
-  secrets or disables `CF_DEPLOY_ENABLED`.
+- PR #251 CI: `Test + build + wrangler dry-run` pass (2m56s) and
+  `dependency-audit` pass (1m01s). The deploy job is skipped on pull requests.
+- Merged to `staging` as `31ab4fb` (2026-12-24T17:24Z).
+- Post-merge staging run #248 (`51633963845`, 2026-12-24T17:24:38Z,
+  `staging` @ `31ab4fb`):
+  - `Test + build + wrangler dry-run`: pass (2m51s).
+  - `Deploy staging Worker`: failed in **5s** at `Require staging deploy
+    secrets`; `Run actions/checkout`, `setup-node`, `npm ci`,
+    `opennextjs-cloudflare build` and `wrangler deploy` were skipped.
+  - Annotations named all three missing secrets:
+    `STAGING_NEXT_PUBLIC_SITE_URL`, `CLOUDFLARE_ACCOUNT_ID`,
+    `CLOUDFLARE_API_TOKEN`.
+  - This confirms the fail-fast preflight and that the missing GitHub secrets
+    are the only blocker to a green workflow-triggered staging deploy.
 
 ## Founder handoff
 
-Interaction card posted on KID-2630 asks the founder to choose:
+Pending interaction card `504c146d-c0c5-40d5-8c58-bded7dd0eb59` on KID-2630
+(`ask_user_questions`, `human_only`) asks the founder to choose:
 
 1. **Add the GitHub secrets** using the steps and copy-paste block in
    `docs/STAGING.md#deploy-automation-kid-2630`, then re-run the workflow so the
