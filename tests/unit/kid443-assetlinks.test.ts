@@ -31,6 +31,7 @@ vi.mock("next/headers", () => ({
 }));
 
 import {
+  KIDDY_CAPACITOR_SPIKE_CERT_SHA256,
   KIDDY_PLAY_SIGNING_CERT_SHA256,
   KIDDY_RELEASE_CERT_SHA256,
   TWA_RELATION,
@@ -65,6 +66,7 @@ describe("KID-443: assetlinks resolves per request host (same tenancy rule as th
       "sunshine.kiddy.app", // KID-459: board naming rule <daycare>.kiddy.app — the Play app record package
       "net.kiddyapp.sunshine", // KID-440/443/446/454/456 test TWA/APK lineage
       "com.kiddy.app", // KID-251 control build still installed on QA devices
+      "sunshine.kiddy.app.spike", // KID-2638 Capacitor P0 spike (debug key); removed in P1
     ]);
     for (const s of statements!) {
       expect(s.relation).toEqual([TWA_RELATION]);
@@ -75,7 +77,7 @@ describe("KID-443: assetlinks resolves per request host (same tenancy rule as th
 
   it("KID-470: only the Play package carries the Play App Signing fingerprint alongside the release cert", () => {
     const statements = assetLinksForHost(`sunshine.${APEX}`);
-    expect(statements!.length).toBe(3);
+    expect(statements!.length).toBe(4);
     const byPackage = new Map(
       statements!.map((s) => [s.target.package_name, s.target.sha256_cert_fingerprints]),
     );
@@ -88,6 +90,14 @@ describe("KID-443: assetlinks resolves per request host (same tenancy rule as th
     // The legacy packages keep ONLY the release/upload certificate.
     expect(byPackage.get("net.kiddyapp.sunshine")).toEqual([KIDDY_RELEASE_CERT_SHA256]);
     expect(byPackage.get("com.kiddy.app")).toEqual([KIDDY_RELEASE_CERT_SHA256]);
+    // KID-2638: the side-by-side Capacitor spike debug build verifies against
+    // its own debug certificate alongside the shared release cert.
+    expect(byPackage.get("sunshine.kiddy.app.spike")).toEqual([
+      KIDDY_RELEASE_CERT_SHA256,
+      KIDDY_CAPACITOR_SPIKE_CERT_SHA256,
+    ]);
+    expect(KIDDY_CAPACITOR_SPIKE_CERT_SHA256).toMatch(/^[0-9A-F]{2}(:[0-9A-F]{2}){31}$/);
+    expect(KIDDY_CAPACITOR_SPIKE_CERT_SHA256.split(":")).toHaveLength(32);
   });
 
   it("generic hosts (apex/legacy/previews/subdomain-less) publish nothing — fail closed", () => {

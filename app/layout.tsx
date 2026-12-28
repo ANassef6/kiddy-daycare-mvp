@@ -7,6 +7,7 @@ import { resolveRequestLocale, resolveSiteLocale } from "@/lib/i18n-session";
 import { PUBLIC_PAGE_HEADER } from "@/middleware";
 import ChatwootWidget from "@/components/ChatwootWidget";
 import BrandBanner from "@/components/BrandBanner";
+import NativeShell from "@/components/NativeShell";
 
 // KID-435: the title brand follows the same white-label rule as the install
 // meta (KID-256): on a daycare's own subdomain every document title names
@@ -139,6 +140,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             KID-2621: pass the resolved app/site locale so the widget chrome
             and Help Center articles open in the same EN/AR language. */}
         <ChatwootWidget locale={locale} />
+        {/* KID-2638: no-op on the web; wires splash, back button and App Links in the Capacitor shell. */}
+        <NativeShell />
       </body>
     </html>
   );
