@@ -37,10 +37,12 @@ describe("KID-2638: Capacitor shell configuration guards", () => {
   );
   const buildGradle = fs.readFileSync(path.join(root, "android/app/build.gradle"), "utf8");
 
-  it("loads the Sunshine staging origin through server.url with the side-by-side spike appId", () => {
+  it("loads the Sunshine staging /login screen through server.url with the side-by-side spike appId", () => {
     expect(config).toContain('appId: "sunshine.kiddy.app.spike"');
     expect(config).toContain('"https://sunshine.kiddyapp.net"');
     expect(config).toContain("CAPACITOR_SERVER_URL");
+    expect(config).toContain('new URL("/login"');
+    expect(config).toContain("allowNavigation: [serverHostname]");
     expect(buildGradle).toContain('applicationId "sunshine.kiddy.app.spike"');
   });
 

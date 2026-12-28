@@ -3,15 +3,22 @@
 Date: 2026-12-28. Author: Cody. Parent: KID-2633. Plan: approved Capacitor
 plan (revision 3d7f468a, copied onto KID-2638).
 
-## Verdict: **GO (conditional on the founder's on-device smoke)**
+## Verdict: **GO (conditional on the founder's re-smoke of the fixed APK)**
 
 The Capacitor architecture works on Android: the project builds, installs and
-renders its native splash, loads **https://sunshine.kiddyapp.net** in the
+renders its native splash, loads **https://sunshine.kiddyapp.net/login** in the
 WebView, and Android **verifies App Links** for the spike package through the
 live `lib/twa.ts` assetlinks registry (`pm get-app-links` →
 `sunshine.kiddyapp.net: verified`; Google `assetlinks:check` → `linked: true`).
 The staging web flows the shell loads (login → newsfeed → messenger with file
 upload) pass in a mobile headless Chromium run.
+
+**Founder device smoke round 1 (2026-12-28):** install, splash and no address
+bar passed; the flows failed because the first APK opened the **public
+marketing site `/`** ("It loads on the main website, not the sunshine login
+screen!"). Fixed: the shell's launch URL is now `<origin>/login`
+(`https://sunshine.kiddyapp.net/login`), and `allowNavigation` is derived from
+the same origin. Round 2 APK attached; the founder re-smoke closes the gate.
 
 The one incomplete leg is **in-WebView** interaction testing on this host:
 there is no `/dev/kvm`. Under QEMU TCG the Android 13 system-server/SystemUI
@@ -23,19 +30,23 @@ start once that checklist passes.
 
 ## Deliverable — debug APK
 
-**Attachment on KID-2638:** `sunshine-spike-debug-kid2638.apk`
+**Attachment on KID-2638 (round 2 — start at `/login`):** `sunshine-spike-login-debug-kid2638.apk`
+
+The round 1 APK (`sunshine-spike-debug-kid2638.apk`, SHA-256
+`4204065a…8dcde7`) opened the marketing root `/`; install the round 2 APK over
+it (same applicationId and debug cert, updates in place).
 
 | Item | Value |
 | --- | --- |
-| file | `sunshine-spike-debug-kid2638.apk` |
-| SHA-256 | `4204065a10d99ee93ef273840e9f726a7be416572876f43616c54b6fce8dcde7` |
-| size | 6,700,936 bytes |
+| file | `sunshine-spike-login-debug-kid2638.apk` |
+| SHA-256 | `cc960655e9ebcbdbc7af2f49485171432a17c2f2f704044aaef2adcf767896b5` |
+| size | 6,685,768 bytes |
 | applicationId | `sunshine.kiddy.app.spike` (side-by-side with the Play TWA; does not replace/conflict with `sunshine.kiddy.app`) |
 | label | Sunshine Spike |
 | versionCode / versionName | 1 / 1.0 |
 | min / target / compile SDK | 26 / 37 / 37 |
 | signature | debug keystore, cert SHA-256 `9D:7D:8D:C9:19:95:8F:05:50:49:6A:06:78:10:2E:78:77:4B:BD:FE:43:58:FD:F6:6D:E0:C2:BC:3B:E3:34:78` (v2) |
-| server.url | `https://sunshine.kiddyapp.net` (staging Worker / Sunshine clone) |
+| server.url | `https://sunshine.kiddyapp.net/login` (staging Worker / Sunshine clone; launch URL = origin + `/login`) |
 | deep link | `https://sunshine.kiddyapp.net/*`, `autoVerify=true` App Links |
 | INTERNET permission | declared (Capacitor template moved it to the manifest; verified present) |
 
@@ -48,7 +59,9 @@ signing already in the registry.
 
 Build recipe and config details: [docs/CAPACITOR.md](../../CAPACITOR.md).
 Raw manifest/signature/badging outputs: `apksigner.txt`,
-`aapt2-badging.txt`, `AndroidManifest.plain.txt`, `apk-sha256.txt`.
+`aapt2-badging.txt`, `AndroidManifest.plain.txt`, `apk-sha256.txt`,
+`apk-capacitor-config.json` (bundled config from round 2 APK: `server.url` →
+`https://sunshine.kiddyapp.net/login`).
 
 ## What was verified
 
@@ -91,7 +104,12 @@ Raw manifest/signature/badging outputs: `apksigner.txt`,
   `@capacitor/splash-screen` branded portrait/landscape drawables are generated
   from the Sunshine logo and packaged in `res/drawable-*`).
 - Capacitor boot logs show plugin registration (App, SplashScreen, StatusBar,
-  built-in SystemBars) and `Capacitor: Loading app at https://sunshine.kiddyapp.net`.
+  built-in SystemBars) and `Capacitor: Loading app at https://sunshine.kiddyapp.net`
+  (round 1). Round 2's bundled `assets/capacitor.config.json` was verified to
+  carry `"url": "https://sunshine.kiddyapp.net/login"`; live
+  `https://sunshine.kiddyapp.net/login` returns 200 with title "Sunshine Daycare".
+  Round 2 was rebuilt with the registered debug cert (`9d7d8dc9…33478`) so it
+  updates the round 1 install in place.
 - WebView was placed at `screenY=24` on a `320x640` / 24px status-bar display
   (DevTools description `screenY:24, height:616`), confirming SystemBars native
   inset padding keeps content below the status bar.
@@ -113,20 +131,24 @@ fixture `parent@example.test` (password not recorded):
 | Newsfeed | `/child/newsfeed` renders post cards (`chrome-02-newsfeed.png`) |
 | Messenger + upload | `/child/messages`: attached a 64×64 PNG + sent a message; `/api/media/presign` **200**, direct R2 `PUT` **200**, attachment `GET` **200**, server action **303** redirect, message text rendered (`chrome-03-messages-before.png`, `chrome-05-messages-send.png`) |
 
-Local checks: `npx tsc --noEmit` clean; `npm run lint` clean (pre-existing
-`<img>` warnings only); targeted unit tests `tests/unit/kid443-assetlinks.test.ts`
-+ `tests/unit/kid2638-capacitor-spike.test.ts` **13/13 pass**; PR CI verify +
-audit pass.
+Local checks after the `/login` fix: `npx tsc --noEmit` clean; targeted unit
+tests `tests/unit/kid443-assetlinks.test.ts` +
+`tests/unit/kid2638-capacitor-spike.test.ts` **13/13 pass** (the config guard
+now asserts the `/login` launch URL and host-derived `allowNavigation`); PR CI
+verify + audit pass for round 1.
 
 ## Founder on-device smoke checklist (debug APK)
 
-Install `sunshine-spike-debug-kid2638.apk` (allows install from unknown
-sources; installs alongside the Play "Sunshine Daycare" app). Then:
+Install `sunshine-spike-login-debug-kid2638.apk` (allows install from unknown
+sources; installs alongside the Play "Sunshine Daycare" app; updates the round
+1 spike in place). Then:
 
 1. Launcher shows **Sunshine Spike** with the Sunshine artwork icon; cold
    start shows the branded native splash, status bar is readable and content
    starts below it (no content under the clock/cutout).
-2. Sign in on `https://sunshine.kiddyapp.net` with a parent or staff account
+2. The app opens on the **Sunshine sign-in screen**
+   (`https://sunshine.kiddyapp.net/login`, heading "Sign in", Sunshine brand),
+   not the public marketing website. Sign in with a parent or staff account
    (`parent@example.test` / its Sunshine password). Confirm the page is fully
    interactive (no blank page, no browser URL bar).
 3. Open **Newsfeed** and confirm posts/media render.
@@ -191,4 +213,5 @@ App Links, hosted SSR in WebView, upload path) from P1's risk.
 - `emulator-app-links-verified.txt`, `emulator-renderer-crash.txt` — Android
   App Links verification and QEMU TCG renderer-crash excerpt
 - `apksigner.txt`, `aapt2-badging.txt`, `AndroidManifest.plain.txt`,
-  `apk-sha256.txt`, `chatwoot-bundle-check.txt` — APK / deploy checks
+  `apk-sha256.txt`, `apk-capacitor-config.json`, `chatwoot-bundle-check.txt` —
+  APK / deploy checks

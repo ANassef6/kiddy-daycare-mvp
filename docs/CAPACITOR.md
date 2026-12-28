@@ -6,8 +6,12 @@ bundled fallback / offline page Capacitor packages into the APK).
 
 The shell loads the live server-rendered site through `server.url` — staging is
 the Sunshine origin `https://sunshine.kiddyapp.net` (KID-2595 serves the staging
-Worker behind that host). `CAPACITOR_SERVER_URL` overrides the URL at build time
-for a P1 production build without code changes.
+Worker behind that host). The launch URL is always `<origin>/login`: `/` is the
+public marketing site, while `/login` is the daycare sign-in screen (and resumes
+a valid session straight to the role home). The founder's 2026-12-28 device
+smoke caught the shell opening `/`; the second spike APK starts at `/login`.
+`CAPACITOR_SERVER_URL` overrides the origin at build time for a P1 production
+build without code changes (the shell still appends `/login`).
 
 ## P0 scope — side-by-side spike
 
@@ -19,8 +23,8 @@ about the installed Play app changes:
 | applicationId / namespace | `sunshine.kiddy.app.spike` |
 | Launcher label | `Sunshine Spike` |
 | min / target / compile SDK | 26 / 37 / 37 (Capacitor 9 defaults) |
-| server.url | `https://sunshine.kiddyapp.net` (staging Worker + Sunshine clone) |
-| allowNavigation | `sunshine.kiddyapp.net` only (other hosts open outside the WebView) |
+| server.url | `https://sunshine.kiddyapp.net/login` (staging Worker + Sunshine clone; launch URL = origin + `/login`) |
+| allowNavigation | hostname of `CAPACITOR_SERVER_URL` (`sunshine.kiddyapp.net` on staging); other hosts open outside the WebView |
 | errorPath | `offline.html` (bundled retry page on network errors) |
 
 P1 switches `appId` to `sunshine.kiddy.app` (same package as the Play TWA, in-place
@@ -87,6 +91,8 @@ export JAVA_HOME=/paperclip/android-toolchain/jdk-21.0.13+9
 export ANDROID_HOME=/paperclip/android-toolchain/android-sdk
 export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH"
 NODE_ENV=development npm ci --ignore-scripts   # or npm ci --include=dev
+# Use the spike debug keystore registered in lib/twa.ts (cert 9D:7D:...:34:78).
+cp /paperclip/keystores/kiddy-capacitor-spike-debug.keystore ~/.android/debug.keystore
 NODE_ENV=development npx cap sync android
 (cd android && ./gradlew assembleDebug)
 # APK: android/app/build/outputs/apk/debug/app-debug.apk
@@ -96,6 +102,8 @@ To point the shell at another origin at build time:
 `CAPACITOR_SERVER_URL=https://sunshine.kiddyapp.net npx cap sync android`.
 Change `CAPACITOR_SERVER_URL` before `cap sync`; the copied
 `android/app/src/main/assets/capacitor.config.json` is generated and ignored.
+The launch URL is built as `new URL("/login", origin)`, so an existing installed
+APK updates in place only when rebuilt with the same debug keystore above.
 
 `webContentsDebuggingEnabled: true` is set for the debug spike; P1 production
 config should turn it off.
