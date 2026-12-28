@@ -1,1 +1,1 @@
-4204065a10d99ee93ef273840e9f726a7be416572876f43616c54b6fce8dcde7  /tmp/kid2638/sunshine-spike-debug-kid2638.apk
+cc960655e9ebcbdbc7af2f49485171432a17c2f2f704044aaef2adcf767896b5  /tmp/kid2638/sunshine-spike-login-debug-kid2638.apk

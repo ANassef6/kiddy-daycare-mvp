@@ -2,9 +2,15 @@
 import type { CapacitorConfig } from "@capacitor/cli";
 
 // KID-2638 (P0 spike): the Capacitor shell loads the live server-rendered site.
-// Defaults to the Sunshine staging origin; P1 production builds override this
-// through CAPACITOR_SERVER_URL at build time.
-const serverUrl = process.env.CAPACITOR_SERVER_URL || "https://sunshine.kiddyapp.net";
+// It starts at /login (the daycare sign-in screen; / is the public marketing
+// site — founder device smoke 2026-12-28 loaded the marketing page). Defaults
+// to the Sunshine staging origin; P1 production builds override this through
+// CAPACITOR_SERVER_URL at build time.
+const serverOrigin = (
+  process.env.CAPACITOR_SERVER_URL || "https://sunshine.kiddyapp.net"
+).replace(/\/+$/, "");
+const serverUrl = new URL("/login", `${serverOrigin}/`).toString();
+const serverHostname = new URL(serverOrigin).hostname;
 
 const config: CapacitorConfig = {
   appId: "sunshine.kiddy.app.spike",
@@ -14,7 +20,7 @@ const config: CapacitorConfig = {
     url: serverUrl,
     androidScheme: "https",
     errorPath: "offline.html",
-    allowNavigation: ["sunshine.kiddyapp.net"],
+    allowNavigation: [serverHostname],
   },
   android: {
     backgroundColor: "#FFFFFF",
