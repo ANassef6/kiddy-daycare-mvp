@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#6366f1" />
+    <title>Sunshine Daycare</title>
+    <style>
+      :root { color-scheme: light; }
+      html, body { margin: 0; height: 100%; }
+      body {
+        display: grid;
+        place-items: center;
+        padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        background: #f8fafc;
+        color: #0f172a;
+        text-align: center;
+        box-sizing: border-box;
+      }
+      h1 { font-size: 1.25rem; margin: 0 0 8px; }
+      p { margin: 0; color: #475569; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Sunshine Daycare</h1>
+      <p id="status">Opening the app…</p>
+    </main>
+    <script>
+      var target = "https://sunshine.kiddyapp.net/login";
+      var status = document.getElementById("status");
+      if (status) status.textContent = "Redirecting to Sunshine Daycare…";
+      window.location.replace(target);
+    </script>
+  </body>
+</html>

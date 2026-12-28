@@ -51,6 +51,17 @@ export const KIDDY_RELEASE_CERT_SHA256 =
 export const KIDDY_PLAY_SIGNING_CERT_SHA256 =
   "AF:88:F9:A0:80:C2:16:AF:64:B7:BC:CA:B6:64:8D:88:AB:7B:53:5E:A0:01:53:7E:AF:70:F4:71:E0:B7:EB:D7";
 
+/** KID-2638 (P0 Capacitor spike): the debug keystore certificate for the
+ *  side-by-side `sunshine.kiddy.app.spike` debug APK. The spike exists to
+ *  validate the Capacitor shell on staging without touching the Play TWA
+ *  (`sunshine.kiddy.app`), so its debug-signed APK needs its own registry
+ *  entry for Android App Links verification. Public fingerprint data by
+ *  design, like the certs above. Generated 2026-12-28 from the spike debug
+ *  keystore (keytool -list -v); remove this package + fingerprint in P1
+ *  once the real Capacitor app replaces the TWA. */
+export const KIDDY_CAPACITOR_SPIKE_CERT_SHA256 =
+  "9D:7D:8D:C9:19:95:8F:05:50:49:6A:06:78:10:2E:78:77:4B:BD:FE:43:58:FD:F6:6D:E0:C2:BC:3B:E3:34:78";
+
 export interface TwaApp {
   packageNames: string[];
   sha256CertFingerprints: string[];
@@ -70,13 +81,14 @@ export interface TwaApp {
  *  package must publish BOTH fingerprints or a Play-channel install fails
  *  Digital Asset Links verification and the TWA opens with browser UI. */
 const TWA_PACKAGES_BY_SUBDOMAIN: Record<string, string[]> = {
-  sunshine: ["sunshine.kiddy.app", "net.kiddyapp.sunshine", "com.kiddy.app"],
+  sunshine: ["sunshine.kiddy.app", "net.kiddyapp.sunshine", "com.kiddy.app", "sunshine.kiddy.app.spike"],
 };
 
 /** Extra per-package fingerprints appended after the shared release cert.
  *  Only packages distributed through Google Play App Signing need an entry. */
 const EXTRA_FINGERPRINTS_BY_PACKAGE: Record<string, string[]> = {
   "sunshine.kiddy.app": [KIDDY_PLAY_SIGNING_CERT_SHA256],
+  "sunshine.kiddy.app.spike": [KIDDY_CAPACITOR_SPIKE_CERT_SHA256],
 };
 
 export type AssetLinksStatement = {
