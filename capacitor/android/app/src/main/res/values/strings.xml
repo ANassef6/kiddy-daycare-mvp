@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Sunshine Spike</string>
+    <string name="title_activity_main">Sunshine Spike</string>
+    <string name="package_name">net.kiddyapp.sunshine.cap</string>
+    <string name="custom_url_scheme">net.kiddyapp.sunshine.cap</string>
+</resources>
