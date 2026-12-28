@@ -1,0 +1,5 @@
+  sunshine.kiddy.app.spike:
+    ID: 7c4abc20-f927-4d74-9c99-0a527b32cedf
+    Signatures: [9D:7D:8D:C9:19:95:8F:05:50:49:6A:06:78:10:2E:78:77:4B:BD:FE:43:58:FD:F6:6D:E0:C2:BC:3B:E3:34:78]
+    Domain verification state:
+      sunshine.kiddyapp.net: verified

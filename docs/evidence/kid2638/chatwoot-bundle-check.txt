@@ -1,0 +1,1 @@
+KID-2538 smoke: OK — https://chatwoot.kiddyapp.net is inlined in the deployed bundle (/_next/static/chunks/app/layout-b076761d8845b169.js; token checked).

@@ -32,6 +32,13 @@ const config: CapacitorConfig = {
       splashFullScreen: true,
       splashImmersive: false,
     },
+    StatusBar: {
+      // KID-2638: keep the status-bar plugin in lockstep with SystemBars for
+      // Android < 15 (Android 15+ ignores backgroundColor/overlaysWebView).
+      overlaysWebView: false,
+      style: "LIGHT",
+      backgroundColor: "#FFFFFF",
+    },
     SystemBars: {
       // KID-2638: WebView is padded below the status bar by the built-in
       // SystemBars plugin (the web app's viewport meta is not viewport-fit=cover),
