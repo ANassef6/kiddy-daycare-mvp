@@ -373,6 +373,11 @@ export const en = {
     noAccess: "This account's access is currently disabled. Contact your daycare admin.",
     operatorEntryInvalid:
       "This entry link is invalid, expired or already used. Ask the platform team to open the daycare again.",
+    // KID-2649: a platform-operator session whose email is not on the
+    // PLATFORM_ADMIN_EMAIL allowlist (staging env lost) — shown on /login
+    // instead of bouncing between /login and /platform.
+    operatorNotAllowed:
+      "This account cannot open the platform operator console. Sign in with a daycare account instead.",
     wrongTenantNamed:
       "This account belongs to {name}. Sign in from that daycare's own address instead.",
     wrongTenant:
@@ -3334,6 +3339,8 @@ export const ar = {
     noAccess: "عُطّلت صلاحية الوصول لهذا الحساب حاليًا. تواصل مع مسؤول حضانتك.",
     operatorEntryInvalid:
       "رابط الدخول هذا غير صالح أو منتهٍ أو مستخدم مسبقًا. اطلب من فريق المنصة إعادة فتح الحضانة.",
+    operatorNotAllowed:
+      "لا يمكن لهذا الحساب فتح لوحة مشغّل المنصة. سجّل الدخول بحساب حضانة بدلًا من ذلك.",
     wrongTenantNamed:
       "هذا الحساب ينتمي إلى {name}. سجّل الدخول من عنوان حضانتك الخاص بدلًا من ذلك.",
     wrongTenant:

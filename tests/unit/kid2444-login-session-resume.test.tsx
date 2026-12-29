@@ -83,9 +83,17 @@ describe("KID-2444: /login resumes a valid session instead of showing the form a
   });
 
   it("the platform operator goes to /platform", async () => {
-    await signInAs("platform", "platform-account-id");
-    await expect(LoginPage({ searchParams: Promise.resolve({}) })).rejects.toThrow("NEXT_REDIRECT");
-    expect(h.redirects).toEqual(["/platform"]);
+    // KID-2649: the resume redirect now honors the operator allowlist, so the
+    // session email must be on PLATFORM_ADMIN_EMAIL for /platform to be the
+    // resume target.
+    process.env.PLATFORM_ADMIN_EMAIL = "someone@example.test";
+    try {
+      await signInAs("platform", "platform-account-id");
+      await expect(LoginPage({ searchParams: Promise.resolve({}) })).rejects.toThrow("NEXT_REDIRECT");
+      expect(h.redirects).toEqual(["/platform"]);
+    } finally {
+      delete process.env.PLATFORM_ADMIN_EMAIL;
+    }
   });
 
   it("a temp-password account is sent to /change-password, matching loginAction", async () => {

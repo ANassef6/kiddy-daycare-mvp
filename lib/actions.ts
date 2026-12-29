@@ -196,6 +196,7 @@ import {
   PLATFORM_OPERATOR_ROLE,
   defaultThemeTokens,
   isPlatformOperator,
+  isPlatformOperatorEmail,
   isPlatformOperatorRole,
 } from "@/lib/platform";
 import {
@@ -371,6 +372,13 @@ export async function loginAction(formData: FormData) {
         // a Sunshine login on the Maple host is refused, never signed in.
         const hostGate = await loginHostGate(String(account.id), String(account.role), (await headers()).get("host"));
         if (hostGate) return hostGate;
+        // KID-2649: same platform allowlist guard as app/platform/layout.tsx.
+        // Without it a platform account whose email is not on
+        // PLATFORM_ADMIN_EMAIL lands on /platform, is bounced to /login, and
+        // the resume path used to bounce it straight back (redirect loop).
+        if (isPlatformOperatorRole(account.role) && !isPlatformOperatorEmail(account.email)) {
+          return { error: await gateMessage("login.operatorNotAllowed", account.language) };
+        }
         if (data.user.email_confirmed_at && !emailConfirmedFor(account)) {
           await setEmailConfirmed(account.id, true);
         }
@@ -405,6 +413,10 @@ export async function loginAction(formData: FormData) {
   // KID-199.3r: wrong-subdomain login gate — same refusal as the Supabase path.
   const hostGate = await loginHostGate(String(account.id), String(account.role), (await headers()).get("host"));
   if (hostGate) return hostGate;
+  // KID-2649: same platform allowlist guard as the Supabase path above.
+  if (isPlatformOperatorRole(account.role) && !isPlatformOperatorEmail(account.email)) {
+    return { error: await gateMessage("login.operatorNotAllowed", account.language) };
+  }
   // KID-112: contacts with relationship "No access" cannot log in
   // (e.g. unpaid fees). The admin re-enables them by changing the role.
   if (account.role === "parent") {
