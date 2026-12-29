@@ -31,7 +31,9 @@ import {
 import Avatar from "@/components/Avatar";
 import ExpandableText from "@/components/ExpandableText";
 import ContactInviteActions from "@/components/ContactInviteActions";
+import InviteQrImage from "@/components/InviteQrImage";
 import { contactInviteState } from "@/lib/contact-invite-state";
+import { parentInviteQr, inviteQrImgSrc, type ParentInviteQr } from "@/lib/invite-qr";
 import RelationshipSelect from "@/components/RelationshipSelect";
 import MediaDownloadAll from "@/components/MediaDownloadAll";
 import { getBranding } from "@/lib/theme";
@@ -45,7 +47,7 @@ import MediaUploadForm from "@/components/MediaUploadForm";
 import StatusChipButton from "@/components/StatusChipButton";
 import { mediaUploadLabels } from "@/lib/media-i18n";
 import { MAX_PHOTO_UPLOAD_BYTES } from "@/lib/media-limits";
-import { queryGet } from "@/lib/db";
+import { queryGet, type Row } from "@/lib/db";
 import { CONTACT_RELATIONSHIP_LABELS } from "@/lib/contact-relationship";
 import { i18nForAccount } from "@/lib/i18n-session";
 import { configuredReportDate, todayIso } from "@/lib/report-dates";
@@ -140,6 +142,22 @@ export default async function PortalChildPage(
   try {
     await ensureCurriculumSeeded();
   } catch {}
+  // KID-2646: a scannable QR invite per pending-invite contact. The deep link
+  // is the same activation URL the email fallback carries; a QR failure
+  // degrades to "no QR block" and must never 500 the profile page.
+  const inviteQrByEmail = new Map<string, ParentInviteQr>();
+  for (const [email, invite] of pendingInvites) {
+    const contactName = String(
+      (contacts as any[]).find((c) => String(c?.email ?? "").trim().toLowerCase() === email)?.full_name ?? ""
+    ).trim();
+    const qr = await parentInviteQr(invite as Row, "", contactName ? { name: contactName } : undefined).catch(
+      (err): ParentInviteQr | null => {
+        console.error(`KID-2646 child ${child.id}: QR invite for ${email} failed:`, err);
+        return null;
+      }
+    );
+    if (qr) inviteQrByEmail.set(email, qr);
+  }
   let areas: any[] = [];
   try {
     areas = await curriculumTree();
@@ -167,7 +185,7 @@ export default async function PortalChildPage(
     {
       id: "family",
       label: t("profile.pickupAndFamilyContacts"),
-      node: contactsTab(child, contacts, dict, activation, pendingInvites),
+      node: contactsTab(child, contacts, dict, activation, pendingInvites, inviteQrByEmail),
     },
     {
       id: "media",
@@ -209,6 +227,13 @@ export default async function PortalChildPage(
   const inviteStatus = String(searchParams.invite ?? "").trim();
   const inviteEmail = String(searchParams.email ?? "").trim();
   const inviteActivationUrl = String(searchParams.activationUrl ?? "").trim();
+  // KID-2646: the email-fallback banner gets the same link as a QR so the
+  // admin can hand the parent their phone instead of retyping the URL.
+  const bannerQrImg =
+    inviteActivationUrl &&
+    (inviteStatus === "pending" || (inviteStatus && inviteStatus !== "sent" && inviteStatus !== "activated"))
+      ? await inviteQrImgSrc(inviteActivationUrl)
+      : null;
   const inviteDetail = String(searchParams.inviteDetail ?? "").trim();
   const relationshipError = searchParams.error === "relationship";
   // KID-2454: the status-log guard rejected a duplicate sleep state or an
@@ -330,6 +355,14 @@ export default async function PortalChildPage(
                   <a href={inviteActivationUrl}>{inviteActivationUrl}</a>
                 </p>
               )}
+              {bannerQrImg && (
+                <InviteQrImage
+                  src={bannerQrImg}
+                  testId="invite-banner-qr"
+                  alt={t("profile.contactInviteQrShow")}
+                  style={{ marginBottom: 8 }}
+                />
+              )}
               {inviteDetail && <p className="muted" style={{ margin: 0 }}>{inviteDetail}</p>}
             </div>
           )}
@@ -340,6 +373,14 @@ export default async function PortalChildPage(
                 <p style={{ margin: "0 0 8px", overflowWrap: "anywhere" }}>
                   <a href={inviteActivationUrl}>{inviteActivationUrl}</a>
                 </p>
+              )}
+              {bannerQrImg && (
+                <InviteQrImage
+                  src={bannerQrImg}
+                  testId="invite-banner-qr"
+                  alt={t("profile.contactInviteQrShow")}
+                  style={{ marginBottom: 8 }}
+                />
               )}
               {inviteDetail && <p className="muted" style={{ margin: 0 }}>{inviteDetail}</p>}
             </div>
@@ -634,7 +675,7 @@ function aboutTab(child: any, status: any, rooms: any[], dict: any, locale: Loca
   );
 }
 
-function contactsTab(child: any, contacts: any[], dict: any, activation?: Map<string, { email: string; unactivated: boolean }>, pendingInvites?: Map<string, any>) {
+function contactsTab(child: any, contacts: any[], dict: any, activation?: Map<string, { email: string; unactivated: boolean }>, pendingInvites?: Map<string, any>, inviteQrByEmail?: Map<string, ParentInviteQr>) {
   const t = (key: string, vars?: Record<string, string | number>) => tr(dict, key, vars);
   return (
     <div className="grid">
@@ -652,9 +693,12 @@ function contactsTab(child: any, contacts: any[], dict: any, activation?: Map<st
             account: activation?.get(email.toLowerCase()),
             pendingInviteId: pendingInviteIdForContact(c, pendingInvites),
           });
+          // KID-2646: contacts with a pending invite get the scannable QR of
+          // the same deep link — show on screen or print for walk-in parents.
+          const qr = state.kind === "resend_invite" ? inviteQrByEmail?.get(email.toLowerCase()) ?? null : null;
           return (
           <div className="list-item" key={c.id}>
-            <div className="small"><strong>{c.full_name}</strong> ({contactRoleLabel(c.relationship)})<br /><span className="muted">{c.phone}</span>{c.email ? <><br /><span className="muted">{c.email}</span></> : null}<ContactInviteActions state={state} childId={String(child.id)} relationship={String(c.relationship ?? "parent")} activatedLabel={t("profile.contactActivated")} /></div>
+            <div className="small"><strong>{c.full_name}</strong> ({contactRoleLabel(c.relationship)})<br /><span className="muted">{c.phone}</span>{c.email ? <><br /><span className="muted">{c.email}</span></> : null}<ContactInviteActions state={state} childId={String(child.id)} relationship={String(c.relationship ?? "parent")} activatedLabel={t("profile.contactActivated")} qr={qr} qrLabels={{ show: t("profile.contactInviteQrShow"), hint: t("profile.contactInviteQrHint"), code: t("profile.contactInviteQrCode") }} /></div>
             <div>{c.is_pickup && <span className="badge">{t("child.pickup")}</span>}{c.is_emergency && <span className="badge badge-red">{t("child.emergency")}</span>}</div>
           </div>
           );

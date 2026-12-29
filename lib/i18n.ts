@@ -943,6 +943,11 @@ export const en = {
       "Contact saved. Invite saved for {email}, but no mail provider is configured so no email was sent. Forward the activation link manually:",
     contactInviteBannerFailed:
       "Contact saved, but the invite was not sent. The contact is safe — fix the details and send the invite from the contacts tab.",
+    // KID-2646: QR invite on the family tab / pending banner (EN + AR).
+    contactInviteQrShow: "Show QR invite",
+    contactInviteQrHint:
+      "Parents scan this code with their phone camera — it opens the activation page with their details pre-filled. Show it on screen or print this page.",
+    contactInviteQrCode: "Invite code",
     contactRelationshipInvalid: "Relationship must be one of: Parent, Family, Pickup, No access.",
     relationship: "Relationship",
     // KID-2400: the four contact-relationship labels (lib/contact-relationship.ts
@@ -3613,6 +3618,10 @@ export const ar = {
       "تم حفظ جهة الاتصال. حُفظت الدعوة لـ {email}، لكن لا يوجد مزود بريد مضبوط فلم يُرسل أي بريد. أعد تمرير رابط التفعيل يدويًا:",
     contactInviteBannerFailed:
       "تم حفظ جهة الاتصال، لكن لم تُرسل الدعوة. جهة الاتصال محفوظة — صحّح البيانات وأرسل الدعوة من صف جهات الاتصال.",
+    contactInviteQrShow: "إظهار رمز QR للدعوة",
+    contactInviteQrHint:
+      "يمكن لولي الأمر مسح هذا الرمز بكاميرا الهاتف — يفتح صفحة التفعيل وتكون بياناته معبأة مسبقًا. اعرضه على الشاشة أو اطبع هذه الصفحة.",
+    contactInviteQrCode: "رمز الدعوة",
     contactRelationshipInvalid: "صلة القرابة يجب أن تكون واحدة من: ولي أمر، من العائلة، مسؤول الاستلام، بدون وصول.",
     relationship: "صلة القرابة",
     relParent: "ولي أمر",
