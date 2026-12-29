@@ -62,6 +62,16 @@ export function parentNotificationHref(
       const childId = text(payload, "childId", "child_id");
       return childId ? `/child/${encodeURIComponent(childId)}#invoices` : NOTIFICATIONS;
     }
+    // KID-2644: a fee reminder opens the exact invoice; an attendance
+    // exception opens the child's attendance section.
+    case "fee_reminder": {
+      const childId = text(payload, "childId", "child_id");
+      return childId ? `/child/${encodeURIComponent(childId)}#invoices` : NOTIFICATIONS;
+    }
+    case "attendance_exception": {
+      const childId = text(payload, "childId", "child_id");
+      return childId ? `/child/${encodeURIComponent(childId)}#attendance` : NOTIFICATIONS;
+    }
     case "bus_on":
     case "bus_off":
     case "check_in":

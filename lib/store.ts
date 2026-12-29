@@ -1395,7 +1395,9 @@ async function notifyTeachersPickupTime(childId: string, at: Date): Promise<void
 // ledger stores UTC instants, so attendance reads must not use the server's
 // `date(recorded_at)` (that is the UTC day). SQLite needs datetime() around
 // both sides because seeded rows can use its space-separated default format.
-function centerDayRange(
+// KID-2644: exported so the reminder sweeps read the same UTC day window as
+// the attendance surfaces instead of hand-rolling a second day-range helper.
+export function centerDayRange(
   column: string,
   day: string,
   timeZone: string
@@ -2334,8 +2336,10 @@ export async function busStatusByChild(
   return map;
 }
 
-/** Parent audience — the family accounts linked through family_member. */
-async function parentAccountIdsForChild(childId: string): Promise<string[]> {
+/** Parent audience — the family accounts linked through family_member.
+ *  KID-2644: exported so the reminder sweeps address the same audience the
+ *  KID-684 invoice-created notification does (role='parent' links only). */
+export async function parentAccountIdsForChild(childId: string): Promise<string[]> {
   const rows = await queryAll(
     `SELECT fm.account_id FROM family_member fm
      JOIN account a ON a.id = fm.account_id
@@ -5437,7 +5441,20 @@ export async function createChildBilling(data: {
 
 export async function updateChildBilling(billingId: string, patch: { status?: string }): Promise<void> {
   if (patch.status !== undefined) {
-    await queryRun("UPDATE child_billing SET status = ? WHERE id = ?", patch.status, billingId);
+    // KID-2644: stamp paid_at the first time the invoice flips to paid, so
+    // the reminders analytics can compute days-to-collect from real data.
+    // Only the first transition to paid stamps it; later patches do not
+    // rewrite an existing stamp.
+    await queryRun(
+      `UPDATE child_billing
+       SET status = ?,
+           paid_at = CASE WHEN ? = 'paid' AND paid_at IS NULL THEN ? ELSE paid_at END
+       WHERE id = ?`,
+      patch.status,
+      patch.status,
+      new Date().toISOString(),
+      billingId
+    );
   }
 }
 
@@ -5957,6 +5974,10 @@ export async function emitNotifications(data: {
   payload: NotificationPayload;
   ref: string;
   createdAt?: string;
+  /** KID-2644: when false the durable inbox row is still written but the
+   *  immediate web push is held back (quiet hours / digest deferral). The
+   *  ref dedupe keeps a later re-emission from pushing retroactively. */
+  push?: boolean;
 }): Promise<number> {
   const accountIds = [...new Set(data.accountIds.map(String))];
   if (accountIds.length === 0) return 0;
@@ -6008,7 +6029,9 @@ export async function emitNotifications(data: {
   }
   // KID-480: web push rides the in-app emission — same payload, per-account
   // locale, per-activity push opt-out (channel 'push'), always best-effort.
-  if (freshAccountIds.length > 0) {
+  // KID-2644: a `push: false` emission still writes the inbox row but skips
+  // the immediate web push (quiet hours / digest deferral).
+  if (data.push !== false && freshAccountIds.length > 0) {
     try {
       const { sendPushToAccounts } = await import("./push");
       await sendPushToAccounts(freshAccountIds, {
@@ -6016,6 +6039,7 @@ export async function emitNotifications(data: {
         kind: data.kind,
         payload: data.payload,
         ref: data.ref,
+        instituteId: data.instituteId,
       });
     } catch (err) {
       console.error(`KID-480 push fan-out failed (ref=${data.ref}):`, err);
@@ -6179,6 +6203,39 @@ export function notificationViewCopy(
     return {
       title: copy.contractDraftReadyTitle(daycareName),
       body: copy.contractDraftReadyBody(plan),
+    };
+  }
+  // KID-2644: fee reminders. The stage changes the wording; due/overdue
+  // reminders are the urgent ones the copy must not soften.
+  if (kind === "fee_reminder") {
+    const description = String(payload.description ?? "");
+    const amount = String(payload.amount ?? "");
+    const dueDate = String(payload.dueDate ?? "");
+    const stage = String(payload.stage ?? "");
+    if (stage === "after") {
+      return {
+        title: copy.feeReminderOverdueTitle(childName, description),
+        body: copy.feeReminderBody(amount, dueDate),
+      };
+    }
+    if (stage === "before") {
+      return {
+        title: copy.feeReminderUpcomingTitle(childName, description),
+        body: copy.feeReminderBody(amount, dueDate),
+      };
+    }
+    return {
+      title: copy.feeReminderDueTitle(childName, description),
+      body: copy.feeReminderBody(amount, dueDate),
+    };
+  }
+  // KID-2644: attendance exceptions. Always urgent; the copy asks for an
+  // explicit answer, it never states the child is absent.
+  if (kind === "attendance_exception") {
+    const cutoff = String(payload.cutoff ?? "");
+    return {
+      title: copy.attendanceExceptionTitle(childName, cutoff),
+      body: copy.attendanceExceptionBody(),
     };
   }
   // KID-2568: closing-day notices (created/updated/cancelled). The scope name

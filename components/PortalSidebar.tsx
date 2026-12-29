@@ -47,6 +47,10 @@ export function portalNav(dict: Dict, role?: string, customPages?: string[] | nu
         // sidebar location, still inside the Home group it belongs to.
         { label: t("nav.events"), href: "/portal/events" },
         { label: t("nav.parentDrive"), href: "/portal/drive" },
+        // KID-2644: the reminder follow-up list is a daily staff surface —
+        // every staff member sees who read or answered; settings/analytics
+        // inside the page stay admin-only.
+        { label: t("nav.reminders"), href: "/portal/reminders" },
       ],
     },
     {

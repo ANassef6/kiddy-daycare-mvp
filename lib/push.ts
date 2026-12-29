@@ -17,6 +17,9 @@
 //     NEXT_PUBLIC_VAPID_PUBLIC_KEY) supplied through Paperclip secrets.
 //   * unsupported devices degrade cleanly: no subscriptions means zero work,
 //     and every caller survives the sender being unavailable.
+//   * KID-2647: every real send attempt is recorded in the push_delivery
+//     ledger (migration 0066) with its outcome, best-effort — recording a
+//     failure never changes the delivery behavior.
 
 import { queryAll, queryGet, queryRun, uid, type Row } from "./db";
 import {
@@ -226,6 +229,51 @@ const isStaleSubscriptionError = (err: unknown): boolean => {
   return status === 404 || status === 410;
 };
 
+// KID-2647: the push delivery ledger (migration 0066). Every real send
+// attempt lands as one row (per account subscription) with its outcome, so
+// the owner analytics can report an honest delivery-failure rate. Recording
+// is best-effort: a ledger failure is logged and never affects the push.
+const PUSH_DELIVERY_ERROR_MAX = 480;
+
+function shortPushError(err: unknown): string {
+  const status = (err as { statusCode?: unknown })?.statusCode;
+  const raw = err instanceof Error ? err.message : String(err);
+  const text = status ? `${String(status)}: ${raw}` : raw;
+  return text.length > PUSH_DELIVERY_ERROR_MAX
+    ? `${text.slice(0, PUSH_DELIVERY_ERROR_MAX)}…`
+    : text;
+}
+
+async function recordPushDelivery(row: {
+  instituteId: string | null;
+  accountId: string;
+  activity: string;
+  kind: string;
+  ref: string;
+  attempt: number;
+  outcome: "delivered" | "failed";
+  lastError?: string | null;
+}): Promise<void> {
+  try {
+    await queryRun(
+      `INSERT INTO push_delivery
+         (id, institute_id, account_id, activity, kind, ref, attempt, outcome, last_error)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      uid(),
+      row.instituteId,
+      row.accountId,
+      row.activity || null,
+      row.kind,
+      row.ref,
+      row.attempt,
+      row.outcome,
+      row.lastError ?? null
+    );
+  } catch (err) {
+    console.error(`KID-2647 push delivery record failed (account=${row.accountId}, ref=${row.ref}):`, err);
+  }
+}
+
 /** Push opt-out: a stored disabled `notification_pref` row suppresses push;
  *  a missing row defaults to enabled for accounts holding a subscription. */
 export async function isPushEnabled(accountId: string, activity: string): Promise<boolean> {
@@ -251,6 +299,10 @@ export async function sendPushToAccounts(
     kind: string;
     payload: Record<string, unknown>;
     ref: string;
+    /** KID-2647: attribution for the push_delivery ledger rows (the emitting
+     *  institute). Null for institute-less emissions (e.g. platform pushes);
+     *  those rows exist but never enter a per-institute failure rate. */
+    instituteId?: string | null;
   },
   opts: { sender?: PushSender } = {}
 ): Promise<number> {
@@ -281,6 +333,18 @@ export async function sendPushToAccounts(
         console.error(
           `KID-480 push configured=false: VAPID keys missing, ${subscriptions.length} subscription(s) for account=${accountId} skipped (ref=${data.ref})`
         );
+        // KID-2647: the parent was subscribed and reachable in principle, so
+        // this is an honest failed delivery attempt — record it.
+        await recordPushDelivery({
+          instituteId: data.instituteId ?? null,
+          accountId,
+          activity: data.activity,
+          kind: data.kind,
+          ref: data.ref,
+          attempt: 1,
+          outcome: "failed",
+          lastError: "vapid_not_configured",
+        });
         continue;
       }
       const { title, body } = await pushCopyFor(accountId, data.kind, data.payload);
@@ -291,10 +355,21 @@ export async function sendPushToAccounts(
         url: pushDeepUrl(data.kind, data.payload, roleById.get(accountId)),
         tag: data.ref,
       };
+      let attempt = 0;
       for (const subscription of subscriptions) {
+        attempt += 1;
         try {
           await sender({ subscription, payload: JSON.stringify(payload), config });
           delivered += 1;
+          await recordPushDelivery({
+            instituteId: data.instituteId ?? null,
+            accountId,
+            activity: data.activity,
+            kind: data.kind,
+            ref: data.ref,
+            attempt,
+            outcome: "delivered",
+          });
         } catch (err) {
           if (isStaleSubscriptionError(err)) {
             // The browser is gone/unsubscribed: drop the row so future sends
@@ -303,6 +378,19 @@ export async function sendPushToAccounts(
           } else {
             console.error(`KID-480 push send failed (endpoint ends ...${String(subscription.endpoint).slice(-16)}, ref=${data.ref}):`, err);
           }
+          // KID-2647: a failed send is still an attempt — including the
+          // stale-subscription 404/410, which is a delivery failure from the
+          // center's side until the parent re-subscribes.
+          await recordPushDelivery({
+            instituteId: data.instituteId ?? null,
+            accountId,
+            activity: data.activity,
+            kind: data.kind,
+            ref: data.ref,
+            attempt,
+            outcome: "failed",
+            lastError: shortPushError(err),
+          });
         }
       }
     } catch (err) {

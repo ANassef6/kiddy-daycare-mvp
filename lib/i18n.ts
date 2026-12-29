@@ -101,6 +101,7 @@ export const en = {
     newsFeed: "News feed",
     calendar: "Calendar",
     parentDrive: "Parent drive",
+    reminders: "Reminders",
     children: "Children",
     childProfile: "Child profile",
     attendance: "Attendance",
@@ -243,6 +244,10 @@ export const en = {
     staffOnDuty: "Staff on duty today",
     noStaffScheduled: "No staff scheduled for today.",
     viewStaffSchedule: "View staff schedule",
+    // KID-2644: owner dashboard activation-rate card (admin only).
+    parentActivation: "Parent activation",
+    activatePrompt: "No parent activated yet — share an invite code before the first day.",
+    openReminders: "Open reminders",
   },
   attendees: {
     attendance: "Attendance",
@@ -1111,6 +1116,11 @@ export const en = {
       "Contact saved. Invite saved for {email}, but no mail provider is configured so no email was sent. Forward the activation link manually:",
     contactInviteBannerFailed:
       "Contact saved, but the invite was not sent. The contact is safe — fix the details and send the invite from the contacts tab.",
+    // KID-2646: QR invite on the family tab / pending banner (EN + AR).
+    contactInviteQrShow: "Show QR invite",
+    contactInviteQrHint:
+      "Parents scan this code with their phone camera — it opens the activation page with their details pre-filled. Show it on screen or print this page.",
+    contactInviteQrCode: "Invite code",
     contactRelationshipInvalid: "Relationship must be one of: Parent, Family, Pickup, No access.",
     relationship: "Relationship",
     // KID-2400: the four contact-relationship labels (lib/contact-relationship.ts
@@ -1944,6 +1954,15 @@ export const en = {
     // daycare" — the operator queue, the in-app card, and the push copy all
     // reuse this pair at view time (store.notificationViewCopy).
     contractDraftReadyTitle: "Contract drafts ready: {name}",
+    // KID-2644: fee reminder titles per stage + shared body; the attendance
+    // exception pair. The cutoff rides the title so a parent sees the exact
+    // time the daycare set.
+    feeReminderUpcomingTitle: "Fee reminder: {description} for {child}",
+    feeReminderDueTitle: "Due today: {description} for {child}",
+    feeReminderOverdueTitle: "Overdue: {description} for {child}",
+    feeReminderBody: "{amount} · due {date}",
+    attendanceExceptionTitle: "{child} has not checked in (cutoff {cutoff})",
+    attendanceExceptionBody: "Please answer below: running late or absent today.",
     contractDraftReadyBody: "New Arabic + English daycare contract drafts ({plan} plan) await your review.",
     // KID-2568: closing-day notices to all parents + all staff. The payload
     // stays locale-independent (scope name + ISO dates); this pair renders
@@ -1983,6 +2002,60 @@ export const en = {
       "Show a push notification on this device (needs notification permission).",
     notifToggleAria: "Notify by {channel} for {activity}",
     notifPrefsSaved: "Preferences saved.",
+    // KID-2644: reminder response buttons (parent inbox), answered-state
+    // labels, digest/quiet-hours prefs, and the staff follow-up/analytics
+    // page copy. Shared by /child and /portal surfaces.
+    reminderPayNow: "Pay now",
+    reminderWillPay: "I will pay on",
+    reminderOk: "OK",
+    reminderCallMe: "Call me",
+    reminderRunningLate: "Running late",
+    reminderAbsentToday: "Absent today",
+    reminderAnsweredPrefix: "Answered:",
+    reminderResponsePayNow: "will pay now",
+    reminderResponseWillPay: "will pay on {date}",
+    reminderResponseCallMe: "requested a call",
+    reminderResponseRunningLate: "running late",
+    reminderResponseAbsentToday: "absent today",
+    reminderPrefsTitle: "Reminder preferences",
+    reminderPrefsHint: "Choose when reminders reach you. Urgent reminders (attendance, overdue fees) always notify you.",
+    reminderPrefsDigest: "Daily digest for non-urgent reminders",
+    reminderPrefsQuietFrom: "Quiet hours from",
+    reminderPrefsQuietUntil: "until",
+    reminderPrefsSaved: "Reminder preferences saved.",
+    remindersPageTitle: "Reminders & follow-up",
+    remindersPageSubtitle: "Who has read or answered each reminder. Anyone unanswered is on the follow-up list.",
+    remindersFollowUp: "Follow-up list",
+    remindersNoResponse: "No response yet — call the family",
+    remindersReadLabel: "Read",
+    remindersUnreadLabel: "Unread",
+    remindersSettingsTitle: "Reminder settings",
+    remindersFeeBefore: "Days before due date",
+    remindersFeeOnDue: "Remind on the due date",
+    remindersFeeAfter: "Days after due date",
+    remindersCutoff: "Attendance cutoff time",
+    remindersCutoffHint: "After this time, parents of children not yet checked in get an attendance prompt.",
+    remindersSave: "Save reminder settings",
+    remindersSettingsSaved: "Reminder settings saved.",
+    remindersAnsweredBy: "Answered by {name}",
+    remindersAnalyticsTitle: "Analytics (last 30 days)",
+    remindersActivation: "Invite acceptance",
+    remindersInvitesAccepted: "{accepted} of {total} invites accepted",
+    remindersActiveParents: "Active parents (7 days)",
+    remindersOpenRate: "Reminder open rate",
+    remindersAckRate: "Answer rate",
+    remindersCollect: "Avg days to collect",
+    remindersRemindersSent: "Reminders sent",
+    remindersStaffNote: "You see your branches only. Settings and analytics are for the owner/admin.",
+    remindersColChild: "Child",
+    remindersColResponse: "Response",
+    remindersColWhen: "When",
+    // KID-2647: push delivery-failure rate (owner analytics row + the staff
+    // summary line on /portal/reminders). {rate} is precomputed ("—" when
+    // nothing was attempted in the window).
+    remindersPushFailureRate: "Push delivery failures",
+    remindersPushFailuresValue: "{failures} of {attempts} attempts · {rate}",
+    remindersPushFailuresStaff: "Push delivery failures (last 7 days): {failures} of {attempts} attempts · {rate}",
     // KID-480: web push + in-app notification sound.
     pushTitle: "Push notifications",
     pushHint: "Get a notification on your phone when a new message, daily report, or announcement arrives — even while the app is closed.",
@@ -3004,6 +3077,7 @@ export const ar = {
     newsFeed: "الأخبار",
     calendar: "التقويم",
     parentDrive: "الملفات المشتركة",
+    reminders: "التذكيرات",
     children: "الأطفال",
     childProfile: "ملف الطفل",
     attendance: "الحضور",
@@ -3142,6 +3216,10 @@ export const ar = {
     staffOnDuty: "الموظفون في الخدمة اليوم",
     noStaffScheduled: "لا يوجد موظفون مجدولون اليوم.",
     viewStaffSchedule: "عرض جدول الموظفين",
+    // KID-2644: بطاقة معدل تفعيل أولياء الأمور في لوحة المالك (للمسؤول فقط).
+    parentActivation: "تفعيل أولياء الأمور",
+    activatePrompt: "لم يُفعَّل أي والد بعد — شارك رمز الدعوة قبل اليوم الأول.",
+    openReminders: "فتح التذكيرات",
   },
   attendees: {
     attendance: "الحضور",
@@ -3962,6 +4040,10 @@ export const ar = {
       "تم حفظ جهة الاتصال. حُفظت الدعوة لـ {email}، لكن لا يوجد مزود بريد مضبوط فلم يُرسل أي بريد. أعد تمرير رابط التفعيل يدويًا:",
     contactInviteBannerFailed:
       "تم حفظ جهة الاتصال، لكن لم تُرسل الدعوة. جهة الاتصال محفوظة — صحّح البيانات وأرسل الدعوة من صف جهات الاتصال.",
+    contactInviteQrShow: "إظهار رمز QR للدعوة",
+    contactInviteQrHint:
+      "يمكن لولي الأمر مسح هذا الرمز بكاميرا الهاتف — يفتح صفحة التفعيل وتكون بياناته معبأة مسبقًا. اعرضه على الشاشة أو اطبع هذه الصفحة.",
+    contactInviteQrCode: "رمز الدعوة",
     contactRelationshipInvalid: "صلة القرابة يجب أن تكون واحدة من: ولي أمر، من العائلة، مسؤول الاستلام، بدون وصول.",
     relationship: "صلة القرابة",
     relParent: "ولي أمر",
@@ -4696,6 +4778,14 @@ export const ar = {
     // KID-746: إشعار الأوبريتور عند توليد مسودات عقد حضانة جديدة — تستخدمه
     // قائمة المنصة والبطاقة داخل التطبيق والإشعار الفوري وقت العرض.
     contractDraftReadyTitle: "مسودات العقد جاهزة: {name}",
+    // KID-2644: عناوين تذكيرات الرسوم لكل مرحلة + المتن المشترك؛ زوج إشعار
+    // الحضور. وقت الحد rides العنوان ليرى ولي الأمر الوقت الذي حددته الحضانة.
+    feeReminderUpcomingTitle: "تذكير برسوم: {description} لـ {child}",
+    feeReminderDueTitle: "مستحق اليوم: {description} لـ {child}",
+    feeReminderOverdueTitle: "متأخر: {description} لـ {child}",
+    feeReminderBody: "{amount} · الاستحقاق {date}",
+    attendanceExceptionTitle: "{child} لم يسجّل الحضور (الحد {cutoff})",
+    attendanceExceptionBody: "يرجى الإجابة أدناه: سأمتأخر أم غائب اليوم.",
     contractDraftReadyBody: "مسودات عقد حضانة جديدة بالعربية والإنجليزية (خطة {plan}) بانتظار مراجعتك.",
     closingCreatedTitle: "إغلاق: {name}",
     closingUpdatedTitle: "تحديث إغلاق: {name}",
@@ -4732,6 +4822,58 @@ export const ar = {
       "إظهار إشعار فوري على هذا الجهاز (يتطلب إذن الإشعارات).",
     notifToggleAria: "إشعار عبر {channel} لـ {activity}",
     notifPrefsSaved: "تم حفظ التفضيلات.",
+    // KID-2644: أزرار الرد على التذكيرات (صندوق ولي الأمر) وعبارات الإجابة
+    // وتفضيلات التلخيص/الهدوء وصفحة المتابعة للموظفين. مشتركة بين /child و/portal.
+    reminderPayNow: "الدفع الآن",
+    reminderWillPay: "سأدفع في",
+    reminderOk: "موافق",
+    reminderCallMe: "اتصلوا بي",
+    reminderRunningLate: "سأمتأخر",
+    reminderAbsentToday: "غائب اليوم",
+    reminderAnsweredPrefix: "تمت الإجابة:",
+    reminderResponsePayNow: "سيدفع الآن",
+    reminderResponseWillPay: "سيدفع في {date}",
+    reminderResponseCallMe: "طلب اتصال",
+    reminderResponseRunningLate: "متأخر قليلًا",
+    reminderResponseAbsentToday: "غائب اليوم",
+    reminderPrefsTitle: "تفضيلات التذكيرات",
+    reminderPrefsHint: "اختر متى تصل التذكيرات. التذكيرات العاجلة (الحضور، الرسوم المتأخرة) تُعلمك دائمًا.",
+    reminderPrefsDigest: "ملخّص يومي للتذكيرات غير العاجلة",
+    reminderPrefsQuietFrom: "ساعات الهدوء من",
+    reminderPrefsQuietUntil: "إلى",
+    reminderPrefsSaved: "تم حفظ تفضيلات التذكيرات.",
+    remindersPageTitle: "التذكيرات والمتابعة",
+    remindersPageSubtitle: "من قرأ أو أجاب على كل تذكير. من لم يُجب يظهر في قائمة المتابعة.",
+    remindersFollowUp: "قائمة المتابعة",
+    remindersNoResponse: "لا رد بعد — اتصل بالأسرة",
+    remindersReadLabel: "قُرئ",
+    remindersUnreadLabel: "غير مقروء",
+    remindersSettingsTitle: "إعدادات التذكيرات",
+    remindersFeeBefore: "أيام قبل تاريخ الاستحقاق",
+    remindersFeeOnDue: "تذكير في يوم الاستحقاق",
+    remindersFeeAfter: "أيام بعد تاريخ الاستحقاق",
+    remindersCutoff: "وقت حد الحضور",
+    remindersCutoffHint: "بعد هذا الوقت يصل أولياء الأمور الذين لم يسجّل أطفالهم الحضور تنبيه حضور.",
+    remindersSave: "حفظ إعدادات التذكير",
+    remindersSettingsSaved: "تم حفظ إعدادات التذكير.",
+    remindersAnsweredBy: "أجاب {name}",
+    remindersAnalyticsTitle: "التحليلات (آخر ٣٠ يومًا)",
+    remindersActivation: "قبول الدعوات",
+    remindersInvitesAccepted: "قُبلت {accepted} من {total} دعوة",
+    remindersActiveParents: "أولياء أمور نشطون (٧ أيام)",
+    remindersOpenRate: "معدل فتح التذكيرات",
+    remindersAckRate: "معدل الإجابة",
+    remindersCollect: "متوسط أيام التحصيل",
+    remindersRemindersSent: "تذكيرات مُرسلة",
+    remindersStaffNote: "ترى فروعك المخصصة فقط. الإعدادات والتحليلات للمدير/المالك.",
+    remindersColChild: "الطفل",
+    remindersColResponse: "الرد",
+    remindersColWhen: "التاريخ",
+    // KID-2647: معدل إخفاق توصيل الإشعارات الفورية (صف التحليلات للمالك وسطر
+    // الموظفين في صفحة التذكيرات). {rate} محسوب مسبقًا ("—" عند عدم وجود محاولات).
+    remindersPushFailureRate: "إخفاقات توصيل الإشعارات الفورية",
+    remindersPushFailuresValue: "{failures} من {attempts} محاولة · {rate}",
+    remindersPushFailuresStaff: "إخفاقات توصيل الإشعارات (آخر ٧ أيام): {failures} من {attempts} محاولة · {rate}",
     // KID-480: web push + in-app notification sound.
     pushTitle: "الإشعارات الفورية",
     pushHint: "استلم إشعارًا على هاتفك عند وصول رسالة أو تقرير يومي أو إعلان جديد — حتى عندما يكون التطبيق مغلقًا.",
@@ -5894,6 +6036,13 @@ export type FeedCopy = {
   // KID-746: platform-operator drafts-ready notification copy.
   contractDraftReadyTitle: (name: string) => string;
   contractDraftReadyBody: (plan: string) => string;
+  // KID-2644: fee reminder + attendance exception view copy.
+  feeReminderUpcomingTitle: (description: string, child: string) => string;
+  feeReminderDueTitle: (description: string, child: string) => string;
+  feeReminderOverdueTitle: (description: string, child: string) => string;
+  feeReminderBody: (amount: string, date: string) => string;
+  attendanceExceptionTitle: (child: string, cutoff: string) => string;
+  attendanceExceptionBody: () => string;
   // KID-2568: closing-day notices (all parents + all staff fan-out).
   closingCreatedTitle: (name: string) => string;
   closingUpdatedTitle: (name: string) => string;
@@ -5966,6 +6115,16 @@ export function feedCopyFor(locale: Locale, timeZone: string = DEFAULT_CENTER_TI
     invoiceCreatedTitle: (child, description) => t("feed.invoiceCreatedTitle", { child, description }),
     contractDraftReadyTitle: (name) => t("feed.contractDraftReadyTitle", { name }),
     contractDraftReadyBody: (plan) => t("feed.contractDraftReadyBody", { plan }),
+    feeReminderUpcomingTitle: (description, child) =>
+      t("feed.feeReminderUpcomingTitle", { description, child }),
+    feeReminderDueTitle: (description, child) =>
+      t("feed.feeReminderDueTitle", { description, child }),
+    feeReminderOverdueTitle: (description, child) =>
+      t("feed.feeReminderOverdueTitle", { description, child }),
+    feeReminderBody: (amount, date) => t("feed.feeReminderBody", { amount, date }),
+    attendanceExceptionTitle: (child, cutoff) =>
+      t("feed.attendanceExceptionTitle", { child, cutoff }),
+    attendanceExceptionBody: () => t("feed.attendanceExceptionBody"),
     closingCreatedTitle: (name) => t("feed.closingCreatedTitle", { name }),
     closingUpdatedTitle: (name) => t("feed.closingUpdatedTitle", { name }),
     closingCancelledTitle: (name) => t("feed.closingCancelledTitle", { name }),
