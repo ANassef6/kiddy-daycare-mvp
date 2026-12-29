@@ -1,0 +1,40 @@
+{
+  "appId": "sunshine.kiddy.app",
+  "appName": "Sunshine Daycare",
+  "webDir": "capacitor-shell",
+  "server": {
+    "url": "https://sunshine.kiddyapp.net/login",
+    "androidScheme": "https",
+    "errorPath": "offline.html",
+    "allowNavigation": [
+      "sunshine.kiddyapp.net"
+    ]
+  },
+  "android": {
+    "backgroundColor": "#FFFFFF",
+    "webContentsDebuggingEnabled": false,
+    "minWebViewVersion": 111,
+    "initialFocus": true
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 2500,
+      "launchAutoHide": true,
+      "launchFadeOutDuration": 250,
+      "backgroundColor": "#FFFFFFFF",
+      "androidScaleType": "CENTER_CROP",
+      "showSpinner": false,
+      "splashFullScreen": true,
+      "splashImmersive": false
+    },
+    "StatusBar": {
+      "overlaysWebView": false,
+      "style": "LIGHT",
+      "backgroundColor": "#FFFFFF"
+    },
+    "SystemBars": {
+      "insetsHandling": "native",
+      "style": "LIGHT"
+    }
+  }
+}

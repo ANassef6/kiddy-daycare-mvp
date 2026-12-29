@@ -1,0 +1,20 @@
+{
+  "kind": "androidpublisher#bundlesListResponse",
+  "bundles": [
+    {
+      "versionCode": 5,
+      "sha1": "e9ad3375561f98ca4b48d1b9c3621e5b27e947aa",
+      "sha256": "f14b7dff485e82b60c403044aaf53bc944fa86b1910d20ace67c6cb94db778ef"
+    },
+    {
+      "versionCode": 6,
+      "sha1": "0e8d0b54fa9bb5174de42fcc95ca53235daeb79f",
+      "sha256": "ae47e94e6f5cb1d3c1693e585208b1c01d72e6d53fc1aa2438620b8b4db20bcd"
+    },
+    {
+      "versionCode": 8,
+      "sha1": "84534fbe68e2f25ea6a39a1789aa7c70e2db0428",
+      "sha256": "3a44231ca3d8c43eb851cf12bb36148a12550d1cb1913d6364abccab51e1bab4"
+    }
+  ]
+}
