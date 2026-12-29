@@ -3,13 +3,19 @@
 Date: 2026-12-29. Author: Cody. Parent: KID-2633. Plan: approved Capacitor
 plan (revision 3d7f468a). P0: KID-2638 (GO, closed).
 
-## Status: Play internal-testing track shipped (v8 / 8.0.0) — founder smoke pending
+## Status: Play internal + early-access (alpha) tracks shipped (v8 / 8.0.0) — founder smoke pending
 
 The Capacitor app now uses the Play TWA's package `sunshine.kiddy.app` with a
 new release-signed AAB (versionCode 8 / 8.0.0) uploaded to the **internal**
-track. The upload key is the existing release keystore (cert
-`8C:E1:…:01:BD`), so the Play app record and signing certificate are unchanged.
-The live assetlinks registry has the spike removal deployed (3 packages).
+track and the **alpha** (closed / early-access) track. The upload key is the
+existing release keystore (cert `8C:E1:…:01:BD`), so the Play app record and
+signing certificate are unchanged. The live assetlinks registry has the spike
+removal deployed (3 packages).
+
+Early-access testers on the `alpha` track previously had v6 (`6.0.0`); the
+`alpha` track now carries release `8 (8.0.0)` (status `completed`) with the
+same en-US/ar release notes as `internal`, so those testers receive the new
+native app in place (Play API edit committed 2026-12-29).
 
 **Founder acceptance is the last step:** the in-place Play update on the
 founder's device replaces the TWA and the flows pass (checklist below). Push is
@@ -24,7 +30,7 @@ for P2.
 | versionCode / versionName | `8` / `8.0.0` |
 | AAB SHA-256 | `3a44231ca3d8c43eb851cf12bb36148a12550d1cb1913d6364abccab51e1bab4` |
 | AAB size | 3,147,119 bytes |
-| Play track | internal (release `8 (8.0.0)`, status `completed`) |
+| Play tracks | internal + alpha (early access), both release `8 (8.0.0)`, status `completed` (`play-tracks.json`) |
 | Play bundle record | versionCode 8, sha256 `3a4423…bab4` (`play-bundles.json`) |
 | signing cert | release/upload keystore `CN=Kiddy Release`, SHA-256 `8C:E1:28:14:12:5F:D3:5D:B0:F6:62:DC:56:D6:F3:D5:E5:A3:F7:14:BC:2C:26:56:48:3F:30:26:3D:50:01:BD` (`aab-cert.txt`) |
 | launcher label | `Sunshine Daycare` |
@@ -108,13 +114,13 @@ for P2.
 | `server.url` / production URL | Same production host `sunshine.kiddyapp.net`; override via `CAPACITOR_SERVER_URL`; `/login` launch; `allowNavigation` restricted to host |
 | Push / manual check-in notifications | Out of P1; P2 / KID-2640. Internal track only; public rollout waits for P2 |
 
-## Founder device smoke (Play internal track)
+## Founder device smoke (Play internal + early-access tracks)
 
 1. Open Google Play on the Android device → **Sunshine Daycare**. If needed,
-   join the internal testing programme for this app with the founder's Google
-   account (Play Console → internal testing → testers). The update is
-   **8.0.0 (versionCode 8)** — update in place; it must not ask to install a
-   second app or remove the existing app.
+   join the internal or early-access (alpha) testing programme for this app
+   with the founder's Google account (Play Console → testing → testers). The
+   update is **8.0.0 (versionCode 8)** on both tracks — update in place; it
+   must not ask to install a second app or remove the existing app.
 2. Launcher still shows **Sunshine Daycare**; cold start shows the branded
    splash and opens on the **Sunshine sign-in screen** (`/login`, no address
    bar).
@@ -128,5 +134,5 @@ for P2.
 8. In-app **Notifications** bell shows in-app rows. **OS push is not expected**
    in this build (P2 / KID-2640).
 9. Record pass/fail for steps 2–8 on the KID-2639 card. If anything fails,
-   attach the screen + exact step; roll back by halting the internal track
+   attach the screen + exact step; roll back by halting the internal/alpha track
    release if needed.
