@@ -1024,6 +1024,28 @@ export function sqliteSchema(db: any): void {
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
+
+  -- KID-2647: mirror of supabase/migrations/0066_kid2647_push_delivery.sql —
+  -- one row per web-push send attempt (per account subscription) with the
+  -- delivery outcome and the short failure reason, so the owner analytics
+  -- can report an honest push delivery-failure rate. Written best-effort by
+  -- the sender in lib/push.ts.
+  CREATE TABLE IF NOT EXISTS push_delivery (
+    id TEXT PRIMARY KEY,
+    institute_id TEXT REFERENCES institute(id) ON DELETE CASCADE,
+    account_id TEXT NOT NULL REFERENCES account(id) ON DELETE CASCADE,
+    activity TEXT,
+    kind TEXT NOT NULL,
+    ref TEXT,
+    attempt INTEGER NOT NULL DEFAULT 1,
+    outcome TEXT NOT NULL CHECK (outcome IN ('delivered', 'failed')),
+    last_error TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_push_delivery_institute
+    ON push_delivery (institute_id, created_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_push_delivery_account
+    ON push_delivery (account_id, created_at DESC);
   `);
 
   // KID-746: mirror of supabase/migrations/0039_kid746_contract_drafts.sql —

@@ -4940,6 +4940,7 @@ export async function emitNotifications(data: {
         kind: data.kind,
         payload: data.payload,
         ref: data.ref,
+        instituteId: data.instituteId,
       });
     } catch (err) {
       console.error(`KID-480 push fan-out failed (ref=${data.ref}):`, err);

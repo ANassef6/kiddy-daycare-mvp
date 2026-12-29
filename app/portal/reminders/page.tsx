@@ -4,7 +4,12 @@ import { requireSession } from "@/lib/require";
 import { isAdminRole } from "@/lib/role";
 import { i18nForAccount } from "@/lib/i18n-session";
 import { tr, fmtDateTimeFor } from "@/lib/i18n";
-import { getReminderSetting, listReminderFollowUps, reminderAnalytics } from "@/lib/reminders";
+import {
+  getReminderSetting,
+  listReminderFollowUps,
+  reminderAnalytics,
+  reminderPushDeliveryStats,
+} from "@/lib/reminders";
 import { saveReminderSettingAction } from "@/lib/actions";
 import type { NotificationPayload } from "@/lib/store";
 
@@ -61,6 +66,9 @@ export default async function PortalRemindersPage(
   const setting = await getReminderSetting(iid);
   const followUps = await listReminderFollowUps(iid, 100, { accountId: session.accountId });
   const analytics = admin ? await reminderAnalytics(iid, 30) : null;
+  // KID-2647: plain staff see a short delivery-health line (7-day window);
+  // owners read the full rate in the analytics block below (30-day window).
+  const staffPushStats = admin ? null : await reminderPushDeliveryStats(iid, 7);
   const pct = (num: number, den: number): string =>
     den > 0 ? `${Math.round((num / den) * 100)}%` : "—";
 
@@ -70,6 +78,15 @@ export default async function PortalRemindersPage(
       <p className="subtitle">{t("parent.remindersPageSubtitle")}</p>
       {!admin && (
         <p className="small muted">{t("parent.remindersStaffNote")}</p>
+      )}
+      {!admin && staffPushStats && (
+        <p className="small muted">
+          {t("parent.remindersPushFailuresStaff", {
+            failures: staffPushStats.failures,
+            attempts: staffPushStats.attempts,
+            rate: pct(staffPushStats.failures, staffPushStats.attempts),
+          })}
+        </p>
       )}
       {searchParams?.saved === "settings" && (
         <div className="card mb-4" role="status">
@@ -233,6 +250,18 @@ export default async function PortalRemindersPage(
               <tr>
                 <td>{t("parent.remindersAckRate")}</td>
                 <td style={{ fontWeight: 600 }}>{pct(analytics.remindersAnswered, analytics.remindersSent)}</td>
+              </tr>
+              <tr>
+                <td>{t("parent.remindersPushFailureRate")}</td>
+                <td style={{ fontWeight: 600 }}>
+                  {analytics.pushDeliveryAttempts > 0
+                    ? t("parent.remindersPushFailuresValue", {
+                        failures: analytics.pushDeliveryFailures,
+                        attempts: analytics.pushDeliveryAttempts,
+                        rate: pct(analytics.pushDeliveryFailures, analytics.pushDeliveryAttempts),
+                      })
+                    : "—"}
+                </td>
               </tr>
               <tr>
                 <td>{t("parent.remindersCollect")}</td>

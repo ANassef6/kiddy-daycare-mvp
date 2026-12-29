@@ -625,6 +625,40 @@ export async function listReminderFollowUps(
   });
 }
 
+/** KID-2647: push delivery outcomes for the reminder kinds over a trailing
+ *  window, from the push_delivery ledger (migration 0066). The rate is
+ *  failed attempts / send attempts — NULL when nothing was attempted, so an
+ *  empty period never reads as a perfect delivery rate. Attempts only exist
+ *  for accounts that hold a subscription and passed the push opt-out gate;
+ *  a parent who never enabled push is not a failure. */
+export async function reminderPushDeliveryStats(
+  instituteId: string,
+  days = 30
+): Promise<{ attempts: number; failures: number; failureRate: number | null }> {
+  if (!instituteId) return { attempts: 0, failures: 0, failureRate: null };
+  const sinceIso = new Date(Date.now() - days * 86400000).toISOString();
+  const rows = await queryAll(
+    `SELECT outcome, COUNT(*) c FROM push_delivery
+     WHERE institute_id = ? AND kind IN ('fee_reminder', 'attendance_exception')
+       AND created_at >= ?
+     GROUP BY outcome`,
+    instituteId,
+    sinceIso
+  );
+  let attempts = 0;
+  let failures = 0;
+  for (const row of rows) {
+    const c = Number(row.c) || 0;
+    attempts += c;
+    if (String(row.outcome) === "failed") failures += c;
+  }
+  return {
+    attempts,
+    failures,
+    failureRate: attempts > 0 ? failures / attempts : null,
+  };
+}
+
 /** Owner analytics for a trailing window: activation, engagement and
  *  reminder outcomes. Every metric is computed from rows that exist — no
  *  invented denominators. */
@@ -637,6 +671,8 @@ export async function reminderAnalytics(instituteId: string, days = 30): Promise
   remindersRead: number;
   remindersAnswered: number;
   avgDaysToCollect: number | null;
+  pushDeliveryAttempts: number;
+  pushDeliveryFailures: number;
 }> {
   const sinceIso = new Date(Date.now() - days * 86400000).toISOString();
   const since7 = new Date(Date.now() - 7 * 86400000).toISOString();
@@ -653,6 +689,7 @@ export async function reminderAnalytics(instituteId: string, days = 30): Promise
     remindersSent,
     remindersRead,
     remindersAnswered,
+    pushStats,
   ] = await Promise.all([
     count("SELECT COUNT(*) c FROM invite WHERE institute_id = ?", instituteId),
     count("SELECT COUNT(*) c FROM invite WHERE institute_id = ? AND status = 'accepted'", instituteId),
@@ -689,6 +726,8 @@ export async function reminderAnalytics(instituteId: string, days = 30): Promise
       instituteId,
       sinceIso
     ),
+    // KID-2647: push delivery-failure ledger, same window and kinds.
+    reminderPushDeliveryStats(instituteId, days),
   ]);
 
   // Days to collect: average of (paid_at - due_date) over invoices paid
@@ -718,5 +757,7 @@ export async function reminderAnalytics(instituteId: string, days = 30): Promise
     remindersRead,
     remindersAnswered,
     avgDaysToCollect: n > 0 ? total / n : null,
+    pushDeliveryAttempts: pushStats.attempts,
+    pushDeliveryFailures: pushStats.failures,
   };
 }
