@@ -26,7 +26,7 @@ import {
   type CheckInGate,
   type WorkingWeek,
 } from "./working-hours";
-import { localDayBoundsUtc, normalizeTimeZone, zonedDateKey } from "./timezone";
+import { localDayBoundsUtc, normalizeTimeZone, zonedDateKey, zonedParts } from "./timezone";
 import { isIsoDate, shiftIsoDate } from "./report-dates";
 import { closingCoversDate, closingDatesLabel, closingGateFor, type ClosingGate } from "./closing-days";
 import { weekdayOf } from "./staff-schedule";
@@ -1269,8 +1269,12 @@ export async function registerCheckInOut(data: {
   // the CENTER-LOCAL day, exactly the day todayStatus/attendanceOn read. A
   // UTC `date(recorded_at)` lookup drifts near midnight and could miss the
   // child's earlier pair, stacking a duplicate or updating the wrong entry.
-  const child = await queryGet("SELECT institute_id FROM child WHERE id = ?", data.childId);
+  const child = await queryGet(
+    "SELECT institute_id, first_name, last_name FROM child WHERE id = ?",
+    data.childId
+  );
   const instituteId = String(child?.institute_id ?? "");
+  const childName = `${child?.first_name ?? ""} ${child?.last_name ?? ""}`.trim();
   const timeZone = instituteId
     ? (await getCenterSchedule(instituteId)).timeZone
     : normalizeTimeZone(undefined);
@@ -1300,6 +1304,16 @@ export async function registerCheckInOut(data: {
       // dedupes on the shared ref, a moved time emits fresh.
       await notifyTeachersPickupTime(data.childId, at);
     }
+    // KID-2640: manual check-in/out notifies the child's parents (in-app +
+    // push) on every user-facing registration, including an in-place update.
+    await notifyParentsManualAttendance({
+      childId: data.childId,
+      childName,
+      instituteId,
+      timeZone,
+      type: data.type,
+      at,
+    });
     return {
       row: {
         ...(priorSameType as Row),
@@ -1328,7 +1342,64 @@ export async function registerCheckInOut(data: {
   );
   const row = (await queryGet("SELECT * FROM check_in WHERE id = ?", id))!;
   if (data.type === "out") await notifyTeachersPickupTime(data.childId, at);
+  // KID-2640 (founder decision 2026-12-29): manual check-in and check-out
+  // send the child's parents a durable notification + push. Bus arrivals and
+  // the end-of-day sweep have their own notifications; this covers every
+  // manual path (web parent/staff action + mobile route) because both call
+  // registerCheckInOut.
+  await notifyParentsManualAttendance({
+    childId: data.childId,
+    childName,
+    instituteId,
+    timeZone,
+    type: data.type,
+    at,
+  });
   return { row, wasUpdate: false };
+}
+
+// KID-2640: parent notification for a manual child check-in / check-out.
+// Recipients are the child's linked parent accounts (`parentAccountIdsForChild`
+// — the same audience bus transitions notify). The ref pins the child, type,
+// center-local day and minute, so a double-tap retry dedupes while a changed
+// time or a new day emits fresh. Failures stay best-effort: logged, never
+// thrown into the attendance write.
+async function notifyParentsManualAttendance(data: {
+  childId: string;
+  childName: string;
+  instituteId: string;
+  timeZone: string;
+  type: "in" | "out";
+  at: Date;
+}): Promise<void> {
+  try {
+    const parents = await parentAccountIdsForChild(data.childId);
+    if (parents.length === 0) return;
+    const parts = zonedParts(data.at, data.timeZone);
+    const minute = `${String(parts.hour).padStart(2, "0")}:${String(parts.minute).padStart(2, "0")}`;
+    const day = zonedDateKey(data.at, data.timeZone);
+    const iso = data.at.toISOString();
+    const action = data.type === "in" ? "checkin" : "checkout";
+    await emitNotifications({
+      instituteId: data.instituteId || null,
+      accountIds: parents,
+      activity: "attendance",
+      kind: data.type === "in" ? "check_in" : "check_out",
+      payload: {
+        childId: data.childId,
+        childName: data.childName,
+        at: iso,
+        source: "manual",
+      },
+      ref: `manual-${action}-${data.childId}-${day}-${minute}`,
+      createdAt: iso,
+    });
+  } catch (err) {
+    console.error(
+      `KID-2640 manual ${data.type} parent notification failed (child=${data.childId}):`,
+      err
+    );
+  }
 }
 
 // KID-1385: a pickup time (the check-in ledger's 'out' event, written by the
@@ -6154,6 +6225,23 @@ export function notificationViewCopy(
           ? copy.busAutoCheckedInBody()
           : "";
     return { title, body: note };
+  }
+  // KID-2640: manual child check-in / check-out parent notifications. The
+  // payload carries the child name + ISO time; the title/body localize per
+  // account locale and the time renders in the center timezone.
+  if (kind === "check_in" || kind === "check_out") {
+    const at = String(payload.at ?? payload.recordedAt ?? "");
+    const time = at ? copy.dateTime(at) : "";
+    return {
+      title:
+        kind === "check_in"
+          ? copy.childCheckInTitle(childName)
+          : copy.childCheckOutTitle(childName),
+      body:
+        kind === "check_in"
+          ? copy.childCheckInBody(time)
+          : copy.childCheckOutBody(time),
+    };
   }
   // KID-1385: pickup-time teacher notifications. The payload stays
   // locale-independent (child name + registered minute); the view copies

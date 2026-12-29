@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { pushKeyMatches, syncPushSubscription } from "@/lib/push-client";
+import { nativePushPlatform } from "@/lib/native-push-client";
 
 // KID-480: registers public/sw.js on the parent shell once the page is idle.
 // Unsupported browsers (and Safari on iOS before 16.4) simply never register —
@@ -12,6 +13,8 @@ import { pushKeyMatches, syncPushSubscription } from "@/lib/push-client";
 // having to toggle notifications off and on.
 export default function ServiceWorkerRegister() {
   useEffect(() => {
+    // KID-2640: native push replaces web-push inside the Capacitor shell.
+    if (nativePushPlatform()) return;
     if (!("serviceWorker" in navigator)) return;
     const t = window.setTimeout(() => {
       void (async () => {

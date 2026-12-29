@@ -5,6 +5,7 @@ import { ensureSchema } from "@/lib/db";
 import { i18nForAccount } from "@/lib/i18n-session";
 import { tr } from "@/lib/i18n";
 import { sendPushToAccounts, vapidConfig } from "@/lib/push";
+import { apnsConfig, fcmConfig } from "@/lib/push-native";
 import { uid } from "@/lib/db";
 import { throttle, RATE_LIMIT_RULES } from "@/lib/rate-limit";
 
@@ -23,9 +24,11 @@ export async function POST() {
       { status: 401, headers: noStore }
     );
   }
-  if (!vapidConfig()) {
+  // KID-2640: the test push runs the dual-stack fan-out, so any configured
+  // provider (web-push VAPID, FCM, or APNs) is enough to attempt delivery.
+  if (!vapidConfig() && !fcmConfig() && !apnsConfig()) {
     return NextResponse.json(
-      { error: { code: "push_not_configured", message: "VAPID keys are not configured on this server." } },
+      { error: { code: "push_not_configured", message: "Push is not configured on this server yet." } },
       { status: 503, headers: noStore }
     );
   }
