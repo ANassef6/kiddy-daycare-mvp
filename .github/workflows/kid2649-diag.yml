@@ -1,0 +1,29 @@
+name: Staging Worker env diagnostics
+
+# KID-2649: temporary one-shot diagnostic. Lists the NAMES of the secrets and
+# variables bound to the kiddy-web-staging Worker. Values are never readable
+# via the API and are never printed. No deploy, no mutation.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  diag:
+    name: List kiddy-web-staging secret names
+    runs-on: ubuntu-latest
+    environment: staging
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: wrangler secret list (names only)
+        run: npx wrangler@3 secret list --env staging
+      - name: Worker settings (bindings metadata, no values)
+        run: |
+          curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/kiddy-web-staging/settings" \
+            | head -c 4000
