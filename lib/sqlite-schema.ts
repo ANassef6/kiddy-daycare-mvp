@@ -603,9 +603,11 @@ export function sqliteSchema(db: any): void {
     payment_proof_url TEXT,
     payment_proof_uploaded_at TEXT,
     payment_reference TEXT,
-    -- KID-2644: stamped when the invoice is marked paid, so the reminders
-    -- analytics can compute days-to-collect. Legacy databases get the column
-    -- via the ALTER below (mirror of 0075_kid2644_reminders.sql).
+    -- KID-2644 + KID-2642: stamped when the invoice is marked paid — the
+    -- days-to-collect moment for reminders analytics and the cash-basis
+    -- collection month for the owner profit view. Legacy databases get the
+    -- column via the ALTER below (mirror of 0075_kid2644_reminders.sql /
+    -- 0075_kid2642_owner_expenses.sql).
     paid_at TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
@@ -1149,6 +1151,87 @@ export function sqliteSchema(db: any): void {
     ON push_device (account_id);
   CREATE INDEX IF NOT EXISTS idx_push_device_install
     ON push_device (platform, device_id);
+
+  -- KID-2642: mirror of supabase/migrations/0075_kid2642_owner_expenses.sql —
+  -- the owner-only expense ledger, its categories, the monthly recurrence
+  -- confirmations and the month-close lock. The owner profit view is
+  -- cash-basis and month-bounded by the CENTER timezone: expense_date is the
+  -- center-local YYYY-MM-DD the owner picked, so month grouping is the date
+  -- prefix; child_billing.paid_at (below) carries the collection moment for
+  -- fee income.
+  CREATE TABLE IF NOT EXISTS expense_category (
+    id TEXT PRIMARY KEY,
+    institute_id TEXT NOT NULL REFERENCES institute(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    kind TEXT NOT NULL DEFAULT 'expense',
+    archived INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS uq_expense_category_name
+    ON expense_category (institute_id, name);
+
+  CREATE TABLE IF NOT EXISTS expense (
+    id TEXT PRIMARY KEY,
+    institute_id TEXT NOT NULL REFERENCES institute(id) ON DELETE CASCADE,
+    branch_id TEXT REFERENCES branch(id) ON DELETE SET NULL,
+    category_id TEXT REFERENCES expense_category(id) ON DELETE SET NULL,
+    kind TEXT NOT NULL DEFAULT 'expense',
+    expense_date TEXT NOT NULL,
+    vendor TEXT,
+    amount_cents INTEGER NOT NULL DEFAULT 0,
+    currency TEXT,
+    vat_cents INTEGER NOT NULL DEFAULT 0,
+    payment_method TEXT NOT NULL DEFAULT 'cash',
+    status TEXT NOT NULL DEFAULT 'approved',
+    paid INTEGER NOT NULL DEFAULT 1,
+    note TEXT,
+    receipt_ref TEXT,
+    source TEXT NOT NULL DEFAULT 'manual',
+    source_id TEXT,
+    submitted_by TEXT REFERENCES account(id),
+    approved_by TEXT REFERENCES account(id),
+    approved_at TEXT,
+    created_by TEXT REFERENCES account(id),
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT
+  );
+  CREATE INDEX IF NOT EXISTS idx_expense_inst_date ON expense (institute_id, expense_date);
+  CREATE INDEX IF NOT EXISTS idx_expense_branch ON expense (branch_id);
+  CREATE UNIQUE INDEX IF NOT EXISTS uq_expense_source
+    ON expense (institute_id, source, source_id)
+    WHERE source_id IS NOT NULL;
+
+  CREATE TABLE IF NOT EXISTS expense_recurrence (
+    id TEXT PRIMARY KEY,
+    institute_id TEXT NOT NULL REFERENCES institute(id) ON DELETE CASCADE,
+    branch_id TEXT REFERENCES branch(id) ON DELETE SET NULL,
+    category_id TEXT REFERENCES expense_category(id) ON DELETE SET NULL,
+    vendor TEXT,
+    amount_cents INTEGER NOT NULL DEFAULT 0,
+    payment_method TEXT NOT NULL DEFAULT 'cash',
+    day_of_month INTEGER NOT NULL DEFAULT 1,
+    note TEXT,
+    active INTEGER NOT NULL DEFAULT 1,
+    last_posted_month TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_expense_recurrence_inst
+    ON expense_recurrence (institute_id, active);
+
+  CREATE TABLE IF NOT EXISTS expense_month_close (
+    id TEXT PRIMARY KEY,
+    institute_id TEXT NOT NULL REFERENCES institute(id) ON DELETE CASCADE,
+    month TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'closed',
+    closed_by TEXT,
+    closed_at TEXT,
+    reopen_reason TEXT,
+    reopened_by TEXT,
+    reopened_at TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS uq_expense_month_close
+    ON expense_month_close (institute_id, month);
   `);
 
   // KID-746: mirror of supabase/migrations/0039_kid746_contract_drafts.sql —
@@ -1159,6 +1242,13 @@ export function sqliteSchema(db: any): void {
   }
   if (contractCols.length > 0 && !contractCols.some((c) => c.name === "draft_url_en")) {
     db.exec("ALTER TABLE daycare_contract ADD COLUMN draft_url_en TEXT");
+  }
+
+  // KID-2642: child_billing.paid_at — the fee-collection moment for the
+  // owner profit view's cash-basis income, on databases created before 0075.
+  const childBillingCols = db.prepare("PRAGMA table_info(child_billing)").all() as { name: string }[];
+  if (childBillingCols.length > 0 && !childBillingCols.some((c) => c.name === "paid_at")) {
+    db.exec("ALTER TABLE child_billing ADD COLUMN paid_at TEXT");
   }
 
   // Idempotent column backfills for databases created before these columns

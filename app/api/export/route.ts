@@ -1,4 +1,5 @@
 import { requireSession } from "@/lib/require";
+import { NextResponse } from "next/server";
 import { firstInstituteId } from "@/lib/helpers";
 import { getInstitute } from "@/lib/store";
 import { DEFAULT_CURRENCY, normalizeCurrency } from "@/lib/currency";
@@ -23,6 +24,171 @@ export async function GET(req: Request) {
   const instituteId = await firstInstituteId();
   let rows: Record<string, unknown>[] = [];
   let name = `${type}-export.csv`;
+
+  // KID-2642: the owner profit view's exports. Owner-only on the server like
+  // every profit-view surface — any other role gets a 403 and the attempt is
+  // logged. Formats: CSV (default), PDF (`format=pdf`) and Excel
+  // (`format=xlsx`, expense list only). The numbers come from the same
+  // monthlySummary/listExpenses reads the on-screen view uses, so exports
+  // always match what the owner sees.
+  if (type === "profit" || type === "expenses") {
+    const { isOwnerRole } = await import("@/lib/role");
+    if (!isOwnerRole(session.role)) {
+      console.error("KID-2642 refused an owner-only export by role:", session.role, session.email ?? "");
+      return NextResponse.json(
+        { error: { code: "forbidden", message: "Owner only." } },
+        { status: 403, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+    if (!instituteId) {
+      return NextResponse.json(
+        { error: { code: "no_institute", message: "No daycare found." } },
+        { status: 404, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+    const format = url.searchParams.get("format") ?? "csv";
+    const month = /^\d{4}-\d{2}$/.test(url.searchParams.get("month") ?? "") ? url.searchParams.get("month")! : "";
+    const iid = String(instituteId);
+    const center = await getInstitute(iid);
+    const centerCurrency = normalizeCurrency(center?.default_currency, DEFAULT_CURRENCY);
+
+    if (type === "profit") {
+      const { monthlySummary, monthlyTrend } = await import("@/lib/expenses");
+      const monthKey = month || (await (await import("@/lib/expenses")).currentMonthKey(iid));
+      const summary = await monthlySummary(iid, monthKey);
+      const trend = await monthlyTrend(iid, monthKey, 6);
+      const money = (c: number) => (Number(c ?? 0) / 100).toFixed(2);
+      rows = [
+        ...summary.byBranch.map((b) => ({
+          month: summary.month,
+          scope: "branch",
+          branch: b.branchName || "(unassigned)",
+          collected_income: money(b.collectedIncomeCents),
+          paid_expenses: money(b.paidExpensesCents),
+          net_profit_cash_basis: money(b.netProfitCents),
+          bills_due: money(b.billsDueCents),
+          unpaid_fees: money(summary.unpaidFeesCents),
+          currency: centerCurrency,
+        })),
+        {
+          month: summary.month,
+          scope: "consolidated",
+          branch: "",
+          collected_income: money(summary.collectedIncomeCents),
+          paid_expenses: money(summary.paidExpensesCents),
+          net_profit_cash_basis: money(summary.netProfitCents),
+          bills_due: money(summary.billsDueCents),
+          unpaid_fees: money(summary.unpaidFeesCents),
+          currency: centerCurrency,
+        },
+        ...trend.map((p) => ({
+          month: p.month,
+          scope: "trend",
+          branch: "",
+          collected_income: money(p.collectedIncomeCents),
+          paid_expenses: money(p.paidExpensesCents),
+          net_profit_cash_basis: money(p.netProfitCents),
+          bills_due: "",
+          unpaid_fees: "",
+          currency: centerCurrency,
+        })),
+      ];
+      name = `profit-${monthKey}.csv`;
+      if (format === "pdf") {
+        const { renderSimplePdf } = await import("@/lib/pdf-lite");
+        const lines = [
+          { text: "Owner profit view (cash basis)", bold: true, size: 14 },
+          { text: `${center?.name ?? ""} — ${monthKey} — ${centerCurrency}`, size: 10, gapBefore: 4 },
+          { text: "", size: 6 },
+          { text: "Collected income: " + money(summary.collectedIncomeCents) + " " + centerCurrency },
+          { text: "Paid expenses: " + money(summary.paidExpensesCents) + " " + centerCurrency },
+          { text: "NET PROFIT (cash basis): " + money(summary.netProfitCents) + " " + centerCurrency, bold: true },
+          { text: "Unpaid fees (not collected): " + money(summary.unpaidFeesCents) + " " + centerCurrency },
+          { text: "Bills due (approved, unpaid — outside profit): " + money(summary.billsDueCents) + " " + centerCurrency },
+          { text: "", size: 8 },
+          { text: "By branch", bold: true, size: 11 },
+          ...summary.byBranch.map((b) => ({
+            text: (b.branchName || "(unassigned)") + " — income " + money(b.collectedIncomeCents) +
+              ", expenses " + money(b.paidExpensesCents) + ", profit " + money(b.netProfitCents) +
+              ", bills due " + money(b.billsDueCents),
+          })),
+          { text: "", size: 8 },
+          { text: "6-month trend", bold: true, size: 11 },
+          ...trend.map((p) => ({
+            text: p.month + " — income " + money(p.collectedIncomeCents) + ", expenses " +
+              money(p.paidExpensesCents) + ", profit " + money(p.netProfitCents),
+          })),
+          { text: "", size: 8 },
+          { text: "Largest expense categories", bold: true, size: 11 },
+          ...summary.topCategories.map((c) => ({ text: c.name + " — " + money(c.cents) + " " + centerCurrency })),
+        ];
+        return new Response(renderSimplePdf(lines) as unknown as BodyInit, {
+          headers: {
+            "Content-Type": "application/pdf",
+            "Content-Disposition": `attachment; filename="profit-${monthKey}.pdf"`,
+          },
+        });
+      }
+    } else {
+      // Expense list — the same rows the ledger tab shows for the month.
+      const { listExpenses } = await import("@/lib/expenses");
+      const monthKey = month || (await (await import("@/lib/expenses")).currentMonthKey(iid));
+      const expenses = await listExpenses(iid, { month: monthKey });
+      rows = expenses.map((e) => ({
+        date: String(e.expense_date ?? ""),
+        branch: String(e.branch_name ?? ""),
+        category: String(e.category_name ?? ""),
+        kind: String(e.kind ?? "expense"),
+        vendor: String(e.vendor ?? ""),
+        amount: (Number(e.amount_cents ?? 0) / 100).toFixed(2),
+        vat: (Number(e.vat_cents ?? 0) / 100).toFixed(2),
+        paid_from: String(e.payment_method ?? ""),
+        paid: Number(e.paid) ? "yes" : "no",
+        status: String(e.status ?? ""),
+        source: String(e.source ?? "manual"),
+        receipt: e.receipt_ref ? "yes" : "no",
+        note: String(e.note ?? ""),
+        currency: String(e.currency ?? centerCurrency),
+      }));
+      name = `expenses-${monthKey}.csv`;
+      if (format === "xlsx") {
+        const { writeXlsx } = await import("@/lib/xlsx-write");
+        const headers = rows.length ? Object.keys(rows[0]) : ["date"];
+        const buffer = writeXlsx({
+          name: "Expenses",
+          columns: headers.map((h) => ({ header: h, width: 16 })),
+          sampleRow: rows.length ? headers.map((h) => String(rows[0][h] ?? "")) : headers.map(() => ""),
+          dataRows: rows.map((r) => headers.map((h) => String(r[h] ?? ""))),
+        });
+        return new Response(new Uint8Array(buffer) as unknown as BodyInit, {
+          headers: {
+            "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "Content-Disposition": `attachment; filename="expenses-${monthKey}.xlsx"`,
+          },
+        });
+      }
+      if (format === "pdf") {
+        const { renderSimplePdf } = await import("@/lib/pdf-lite");
+        const lines = [
+          { text: "Expense list", bold: true, size: 14 },
+          { text: `${center?.name ?? ""} — ${monthKey}`, size: 10, gapBefore: 4 },
+          { text: "", size: 6 },
+          ...expenses.map((e) => ({
+            text: String(e.expense_date ?? "") + "  " + String(e.category_name ?? "") + "  " +
+              String(e.vendor ?? "") + "  " + (Number(e.amount_cents ?? 0) / 100).toFixed(2) + " " +
+              String(e.currency ?? centerCurrency) + "  " + String(e.status ?? ""),
+          })),
+        ];
+        return new Response(renderSimplePdf(lines) as unknown as BodyInit, {
+          headers: {
+            "Content-Type": "application/pdf",
+            "Content-Disposition": `attachment; filename="expenses-${monthKey}.pdf"`,
+          },
+        });
+      }
+    }
+    // CSV falls through to the shared csv() writer below.
+  }
 
   if (type === "billing") {
     // KID-489 item 1 (KID-490): blank currencies fall back to the center's

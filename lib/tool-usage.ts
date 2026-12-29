@@ -53,6 +53,8 @@ export const TOOL_KEYS = [
   "drive",
   "enhancements",
   "billing",
+  // KID-2642: the owner profit view records its own usage line.
+  "profit",
 ] as const;
 
 export type ToolKey = (typeof TOOL_KEYS)[number];
@@ -85,6 +87,7 @@ export const TOOLS: Record<ToolKey, ToolDef> = {
   drive: { label: "Parent drive", hint: "files shared with parents" },
   enhancements: { label: "Enhancements", hint: "enhancement requests" },
   billing: { label: "Billing", hint: "account/daycare billing" },
+  profit: { label: "Owner profit view", hint: "expense ledger and monthly net result" },
 };
 
 export function isToolKey(value: string): value is ToolKey {

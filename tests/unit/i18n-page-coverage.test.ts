@@ -112,6 +112,7 @@ const AR_MAY_EQUAL_EN = new Set([
   "feed.suppliesBody", // "{qty} {unit}{notes}" pure data template
   "feed.billingMeta", // "{amount} {currency} · {status}" pure data template
   "feed.reportBody", // "{summary}" pure data template
+  "profit.receiptNone", // "—" no-receipt dash glyph
 ]);
 
 describe("ar/en divergence guard (KID-2400)", () => {

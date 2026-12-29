@@ -5512,18 +5512,23 @@ export async function createChildBilling(data: {
 
 export async function updateChildBilling(billingId: string, patch: { status?: string }): Promise<void> {
   if (patch.status !== undefined) {
-    // KID-2644: stamp paid_at the first time the invoice flips to paid, so
-    // the reminders analytics can compute days-to-collect from real data.
-    // Only the first transition to paid stamps it; later patches do not
-    // rewrite an existing stamp.
+    // KID-2642 + KID-2644: the collection moment rides the status transition.
+    // Entering 'paid' stamps paid_at the first time (the cash-basis income
+    // month for the owner profit view; days-to-collect for reminders) and an
+    // existing stamp is never rewritten; leaving 'paid' clears it — the
+    // money is no longer collected.
     await queryRun(
       `UPDATE child_billing
        SET status = ?,
-           paid_at = CASE WHEN ? = 'paid' AND paid_at IS NULL THEN ? ELSE paid_at END
+           paid_at = CASE
+             WHEN ? = 'paid' AND paid_at IS NULL THEN ?
+             WHEN ? != 'paid' AND paid_at IS NOT NULL THEN NULL
+             ELSE paid_at END
        WHERE id = ?`,
       patch.status,
       patch.status,
       new Date().toISOString(),
+      patch.status,
       billingId
     );
   }
