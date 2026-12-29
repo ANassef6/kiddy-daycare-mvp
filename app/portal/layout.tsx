@@ -16,6 +16,7 @@ import { i18nForAccount } from "@/lib/i18n-session";
 import { tr } from "@/lib/i18n";
 import { accountProfile, getAccount, mustChangePasswordFor } from "@/lib/auth";
 import { unreadNotificationCount } from "@/lib/store";
+import { payrollScopeForSession } from "@/lib/payroll";
 import { instituteNameForOperatorView } from "@/lib/operator-view";
 import { storageSrcFor } from "@/lib/storage";
 
@@ -87,9 +88,13 @@ export default async function PortalLayout({ children }: { children: React.React
   const displayName = profile.fullName || session.email;
   const logoUrl: string | null = branding.logoUrl;
   const brandName: string = branding.name;
+  // KID-2643: one scope read decides whether the sidebar renders the Payroll
+  // entry (owner always; other roles via enabled role_permission rows). The
+  // call never throws — a failed read degrades to "no Payroll entry".
+  const payrollScope = await payrollScopeForSession(session);
   return (
     <div className="shell">
-      <PortalSidebar brandName={brandName} logoUrl={logoUrl} locale={locale} dict={dict} role={session.role} />
+      <PortalSidebar brandName={brandName} logoUrl={logoUrl} locale={locale} dict={dict} role={session.role} showPayroll={payrollScope.can} />
       <LocaleGuard locale={locale} />
       <main className="shell-main">
         {/* KID-52 #12: messages, notifications and account settings live in the

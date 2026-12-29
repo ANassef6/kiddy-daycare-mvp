@@ -18,7 +18,7 @@ export type NavGroup = { label: string; href: string; items: NavItem[] };
 // KID-478 item 8: Supplies and Rooms left the Tools group and sit inside the
 // Children group for admin roles (child-linked center operations); the
 // admin-only gating is unchanged.
-export function portalNav(dict: Dict, role?: string): NavGroup[] {
+export function portalNav(dict: Dict, role?: string, showPayroll = false): NavGroup[] {
   const t = (key: string) => tr(dict, key);
   const adminNav = isAdminRole(role ?? "");
   const groups: NavGroup[] = [
@@ -80,6 +80,11 @@ export function portalNav(dict: Dict, role?: string): NavGroup[] {
               { label: t("nav.workingHours"), href: "/portal/staff/hours" },
             ]
           : []),
+        // KID-2643: Payroll & HR for a non-admin payroll manager (a carer/staff
+        // account holding a role_permission grant). Rendered only when the
+        // layout's showPayroll scope read says so; the page itself 404s
+        // without a grant, so the nav and the URL stay in sync.
+        ...(showPayroll && !adminNav ? [{ label: t("nav.payroll"), href: "/portal/payroll" }] : []),
       ],
     },
   ];
@@ -97,6 +102,10 @@ export function portalNav(dict: Dict, role?: string): NavGroup[] {
       { label: t("nav.surveys"), href: "/portal/surveys" },
       { label: t("nav.performance"), href: "/portal/performance" },
       { label: t("nav.finance"), href: "/portal/finance" },
+      // KID-2643: Payroll & HR rides the role_permission grant computed by the
+      // portal layout (owner always; admins via an enabled grant row). The
+      // payroll pages 404 without a grant, so tab and URL stay in sync.
+      ...(showPayroll ? [{ label: t("nav.payroll"), href: "/portal/payroll" }] : []),
     ];
     // KID-246: "Account billing" is the daycare OWNER's own surface — the
     // subscription plan, the read-only rates and the daycare's invoice
@@ -211,14 +220,16 @@ export default function PortalSidebar({
   locale,
   dict,
   role,
+  showPayroll = false,
 }: {
   brandName: string;
   logoUrl?: string | null;
   locale: Locale;
   dict: Dict;
   role?: string;
+  showPayroll?: boolean;
 }) {
-  const groups = useMemo(() => portalNav(dict, role), [dict, role]);
+  const groups = useMemo(() => portalNav(dict, role, showPayroll), [dict, role, showPayroll]);
   return (
     <aside className="shell-side">
       <Link href="/portal/dashboard" className="site-brand" style={{ textDecoration: "none" }}>
