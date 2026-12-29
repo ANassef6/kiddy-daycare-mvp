@@ -3,7 +3,7 @@
 Date: 2026-12-28. Author: Cody. Parent: KID-2633. Plan: approved Capacitor
 plan (revision 3d7f468a, copied onto KID-2638).
 
-## Verdict: **GO (round-2 `/login` fix confirmed on device; awaiting the founder's pass/fail on the remaining flow checklist)**
+## Verdict: **GO — round-2 device smoke all pass; P0 closed**
 
 The Capacitor architecture works on Android: the project builds, installs and
 renders its native splash, loads **https://sunshine.kiddyapp.net/login** in the
@@ -38,16 +38,29 @@ deep link) is still to be confirmed. Push findings:
   writes `check_in` + audit only; the only attendance notifications are bus
   arrival (`bus_on`/`bus_off`) and end-of-day auto-checkout. Checking in Becca
   therefore sends nothing on any surface (PWA/TWA included); it is pre-existing
-  behavior, not a shell regression. Candidate for P2's "audit every push send
-  path" if the founder wants parent arrival notifications.
+  behavior, not a shell regression.
 
-The one incomplete leg is **in-WebView** interaction testing on this host:
+**Founder round-2 flow confirmation (2026-12-29, follow-up card on KID-2638):**
+- Uploads in the shell: **pass**.
+- Messenger with a photo: **pass**.
+- Android Back button: **pass**.
+- Deep link to `https://sunshine.kiddyapp.net/child/newsfeed`: **pass**.
+- In-app Notifications bell shows "New post from bluestaff — testing new app":
+  **yes** — matches the staging evidence above.
+- Manual child check-in/out: founder chose **add parent notifications for
+  manual check-in and check-out to P2 (KID-2640)**. Recorded in KID-2640's
+  scope; not part of P0/P1.
+
+With those answers every P0 acceptance leg is confirmed on the founder's
+device: GO. P0 closes and P1 (KID-2639) is unblocked.
+
+The one leg that could not run on this host is **in-WebView** interaction testing on this host:
 there is no `/dev/kvm`. Under QEMU TCG the Android 13 system-server/SystemUI
 ANRs and the WebView renderer crashes with `SIGTRAP` (`Renderer process crashed`)
 on both the Google-APIs and AOSP images after loading the site, so the
 login/upload/messenger clicks could not be driven inside the emulator WebView.
-The founder's device run on the attached debug APK closes that gap; P1 can
-start once that checklist passes.
+The founder's device run on the attached debug APK closed that gap (all-pass
+above); P1 can start.
 
 ## Deliverable — debug APK
 
@@ -183,7 +196,10 @@ sources; installs alongside the Play "Sunshine Daycare" app; updates the round
    verified handler opens, choose Sunshine Spike / set it as default.)
 7. Push is **not expected** in this spike build (P2 / KID-2640). In-app
    notifications still appear in the app's Notifications bell. Manual child
-   check-in does not notify on any surface today (only bus arrival does).
+   check-in does not notify on any surface today (only bus arrival does); the
+   founder added manual check-in/out parent notifications to P2 (KID-2640).
+
+**Round-2 result:** steps 1–7 confirmed on the founder's device (all pass).
 
 ## Findings → P1/P2/P3 scope changes
 
@@ -211,9 +227,9 @@ sources; installs alongside the Play "Sunshine Daycare" app; updates the round
    stack with web-push, and re-registration; needs the founder's Firebase
    console step (`google-services.json` stays out of the repo). Keep the public
    Play rollout after P2 so replacing the TWA does not leave Android users
-   without push (P1 is the internal-testing track only). P2's push-path audit
-   should also decide whether manual child check-in/out becomes a parent
-   notification (it sends none today; only bus arrival does).
+   without push (P1 is the internal-testing track only). **Founder decision
+   (2026-12-29): P2 also adds parent notifications for manual child check-in
+   and check-out** (it sends none today; only bus arrival and auto-checkout do).
 7. **P3 iOS:** add `@capacitor/ios`, Apple App Site Association endpoint for
    universal links, TestFlight/App Store; hard founder gate remains Apple
    Developer account + Mac with Xcode.
