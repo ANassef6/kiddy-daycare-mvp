@@ -185,6 +185,10 @@ export const en = {
     staffOnDuty: "Staff on duty today",
     noStaffScheduled: "No staff scheduled for today.",
     viewStaffSchedule: "View staff schedule",
+    // KID-2644: owner dashboard activation-rate card (admin only).
+    parentActivation: "Parent activation",
+    activatePrompt: "No parent activated yet — share an invite code before the first day.",
+    openReminders: "Open reminders",
   },
   attendees: {
     attendance: "Attendance",
@@ -1825,6 +1829,12 @@ export const en = {
     remindersColChild: "Child",
     remindersColResponse: "Response",
     remindersColWhen: "When",
+    // KID-2647: push delivery-failure rate (owner analytics row + the staff
+    // summary line on /portal/reminders). {rate} is precomputed ("—" when
+    // nothing was attempted in the window).
+    remindersPushFailureRate: "Push delivery failures",
+    remindersPushFailuresValue: "{failures} of {attempts} attempts · {rate}",
+    remindersPushFailuresStaff: "Push delivery failures (last 7 days): {failures} of {attempts} attempts · {rate}",
     // KID-480: web push + in-app notification sound.
     pushTitle: "Push notifications",
     pushHint: "Get a notification on your phone when a new message, daily report, or announcement arrives — even while the app is closed.",
@@ -2887,6 +2897,10 @@ export const ar = {
     staffOnDuty: "الموظفون في الخدمة اليوم",
     noStaffScheduled: "لا يوجد موظفون مجدولون اليوم.",
     viewStaffSchedule: "عرض جدول الموظفين",
+    // KID-2644: بطاقة معدل تفعيل أولياء الأمور في لوحة المالك (للمسؤول فقط).
+    parentActivation: "تفعيل أولياء الأمور",
+    activatePrompt: "لم يُفعَّل أي والد بعد — شارك رمز الدعوة قبل اليوم الأول.",
+    openReminders: "فتح التذكيرات",
   },
   attendees: {
     attendance: "الحضور",
@@ -4393,6 +4407,11 @@ export const ar = {
     remindersColChild: "الطفل",
     remindersColResponse: "الرد",
     remindersColWhen: "التاريخ",
+    // KID-2647: معدل إخفاق توصيل الإشعارات الفورية (صف التحليلات للمالك وسطر
+    // الموظفين في صفحة التذكيرات). {rate} محسوب مسبقًا ("—" عند عدم وجود محاولات).
+    remindersPushFailureRate: "إخفاقات توصيل الإشعارات الفورية",
+    remindersPushFailuresValue: "{failures} من {attempts} محاولة · {rate}",
+    remindersPushFailuresStaff: "إخفاقات توصيل الإشعارات (آخر ٧ أيام): {failures} من {attempts} محاولة · {rate}",
     // KID-480: web push + in-app notification sound.
     pushTitle: "الإشعارات الفورية",
     pushHint: "استلم إشعارًا على هاتفك عند وصول رسالة أو تقرير يومي أو إعلان جديد — حتى عندما يكون التطبيق مغلقًا.",

@@ -17,6 +17,7 @@ import { i18nForAccount } from "@/lib/i18n-session";
 import { isAdminRole } from "@/lib/role";
 import { fmtDateFor, fmtTimeFor } from "@/lib/i18n";
 import { tr } from "@/lib/i18n";
+import { reminderAnalytics } from "@/lib/reminders";
 import { recordToolUsage } from "@/lib/tool-usage";
 
 export const dynamic = "force-dynamic";
@@ -54,6 +55,12 @@ export default async function PortalDashboard() {
   const latestReport = reports[0];
   const today = await centerToday(instituteId);
   const staffToday = await listStaffSchedulesForDate(instituteId, today);
+  // KID-2644: owner/admin only — the parent activation-rate card reuses the
+  // same analytics block as the reminders page. Staff see nothing extra.
+  const admin = isAdminRole(session.role);
+  const analytics = admin ? await reminderAnalytics(instituteId, 30) : null;
+  const pct = (num: number, den: number): string =>
+    den > 0 ? `${Math.round((num / den) * 100)}%` : "—";
 
   return (
     <div>
@@ -140,6 +147,28 @@ export default async function PortalDashboard() {
           <p className="muted small mt-1">{tr(dict, "dashboard.newestSubmissions")}</p>
           <Link className="small mt-2" href="/portal/forms?view=inquiries">{tr(dict, "dashboard.openInquiries")} →</Link>
         </div>
+        {analytics && (
+          <Link href="/portal/reminders" className="card" style={{ textDecoration: "none", color: "inherit" }}>
+            <h3 className="subtitle">{tr(dict, "dashboard.parentActivation")}</h3>
+            <div style={{ fontSize: 24, fontWeight: 700 }}>
+              {pct(analytics.invitesAccepted, analytics.invitesTotal)}
+            </div>
+            <p className="muted small mt-1">
+              {tr(dict, "parent.remindersInvitesAccepted", {
+                accepted: analytics.invitesAccepted,
+                total: analytics.invitesTotal,
+              })}
+              {" · "}
+              {tr(dict, "parent.remindersActiveParents")}: {analytics.activeParents7d} / {analytics.parentAccountsTotal}
+            </p>
+            {analytics.invitesAccepted === 0 && (
+              <p className="small mt-1" style={{ color: "#b45309", fontWeight: 700 }}>
+                {tr(dict, "dashboard.activatePrompt")}
+              </p>
+            )}
+            <span className="small mt-2" style={{ fontWeight: 600 }}>{tr(dict, "dashboard.openReminders")} →</span>
+          </Link>
+        )}
       </div>
     </div>
   );

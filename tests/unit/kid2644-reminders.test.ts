@@ -53,6 +53,7 @@ import {
   normalizeCutoffTime,
   parseHhMmMinutes,
   pushAllowedForAccount,
+  reminderAnalytics,
   reminderResponsesForAccount,
   runAttendanceExceptionSweep,
   runFeeReminderSweep,
@@ -456,5 +457,99 @@ describe("KID-2644 parent preferences", () => {
     expect(pref.digestEnabled).toBe(false);
     expect(pref.quietStart).toBeNull();
     expect(pref.quietEnd).toBeNull();
+  });
+});
+
+describe("KID-2644 owner analytics (dashboard activation-rate card data path)", () => {
+  it("empty institute state: zero denominators, no invented rates, null avg collect", async () => {
+    const before = await reminderAnalytics(iid, 30);
+    expect(before.invitesAccepted).toBe(0);
+    expect(before.activeParents7d).toBe(0);
+    expect(before.remindersAnswered).toBe(0);
+    expect(before.avgDaysToCollect).toBeNull();
+  });
+
+  it("counts accepted invites, active parents, reminder outcomes and avg days to collect", async () => {
+    const before = await reminderAnalytics(iid, 30);
+
+    // Invites: 3 total, 2 accepted.
+    for (const [tag, status] of [
+      ["inv-a", "pending"],
+      ["inv-b", "accepted"],
+      ["inv-c", "accepted"],
+    ] as const) {
+      await queryRun(
+        "INSERT INTO invite (id, institute_id, child_id, email, code, status) VALUES (?, ?, ?, ?, ?, ?)",
+        `inv-2644-${tag}`, iid, childId, `${tag}@test.local`, `code-${tag}`, status
+      );
+    }
+
+    // Two parents linked to the child; one read a reminder inside 7 days.
+    const parentId = await makeParent("ana-a");
+    const parent2Id = await makeParent("ana-b");
+    await linkFamily(parentId, childId, "parent");
+    await linkFamily(parent2Id, childId, "parent");
+    await queryRun(
+      `INSERT INTO notification (id, institute_id, account_id, activity, kind, payload, ref, read_at, created_at)
+       VALUES ('n-2644-ana', ?, ?, 'fee', 'fee_reminder', '{}', 'fee-rem-x-1', ?, ?)`,
+      iid, parentId, new Date().toISOString(), new Date().toISOString()
+    );
+    // One unanswered reminder for the other parent + one answered response.
+    await queryRun(
+      `INSERT INTO notification (id, institute_id, account_id, activity, kind, payload, ref, created_at)
+       VALUES ('n-2644-ana-2', ?, ?, 'fee', 'fee_reminder', '{}', 'fee-rem-x-2', ?)`,
+      iid, parent2Id, new Date().toISOString()
+    );
+    await queryRun(
+      `INSERT INTO reminder_response (id, institute_id, notification_id, account_id, child_id, kind, response, created_at)
+       VALUES ('rr-2644-ana', ?, 'n-2644-ana-2', ?, ?, 'fee', 'will_pay', ?)`,
+      iid, parent2Id, childId, new Date().toISOString()
+    );
+
+    // One paid invoice (due 3 days before payment) inside the 30-day window.
+    const paidAt = new Date();
+    const dueDate = shiftIsoDate(paidAt.toISOString().slice(0, 10), -3);
+    await queryRun(
+      `INSERT INTO child_billing (id, child_id, institute_id, description, amount_cents, currency, due_date, status, paid_at)
+       VALUES ('cb-2644-ana', ?, ?, 'June fees', 120000, 'EGP', ?, 'paid', ?)`,
+      childId, iid, dueDate, paidAt.toISOString()
+    );
+
+    const after = await reminderAnalytics(iid, 30);
+    expect(after.invitesTotal).toBe(before.invitesTotal + 3);
+    expect(after.invitesAccepted).toBe(before.invitesAccepted + 2);
+    expect(after.parentAccountsTotal).toBe(before.parentAccountsTotal + 2);
+    expect(after.activeParents7d).toBe(before.activeParents7d + 1);
+    expect(after.remindersSent).toBe(before.remindersSent + 2);
+    expect(after.remindersRead).toBe(before.remindersRead + 1);
+    expect(after.remindersAnswered).toBe(before.remindersAnswered + 1);
+    expect(after.avgDaysToCollect).not.toBeNull();
+    // due = paid date − 3 at 00:00 UTC; payment lands later the same day, so
+    // the average is 3 days plus the elapsed hours (strictly < 4).
+    expect(after.avgDaysToCollect!).toBeGreaterThanOrEqual(3);
+    expect(after.avgDaysToCollect!).toBeLessThan(4);
+  });
+
+  it("reminders outside the window and unpaid invoices stay out of the metrics", async () => {
+    const before = await reminderAnalytics(iid, 30);
+    const parentId = await makeParent("ana-old");
+    await linkFamily(parentId, childId, "parent");
+    // A reminder older than the 30-day window.
+    await queryRun(
+      `INSERT INTO notification (id, institute_id, account_id, activity, kind, payload, ref, read_at, created_at)
+       VALUES ('n-2644-old', ?, ?, 'fee', 'fee_reminder', '{}', 'fee-rem-old', ?, ?)`,
+      iid, parentId, "2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z"
+    );
+    // A paid invoice with an unparseable due date must not contribute.
+    await queryRun(
+      `INSERT INTO child_billing (id, child_id, institute_id, description, amount_cents, currency, due_date, status, paid_at)
+       VALUES ('cb-2644-old', ?, ?, 'Old fees', 1000, 'EGP', '', 'paid', ?)`,
+      childId, iid, new Date().toISOString()
+    );
+
+    const after = await reminderAnalytics(iid, 30);
+    expect(after.remindersSent).toBe(before.remindersSent);
+    expect(after.remindersRead).toBe(before.remindersRead);
+    expect(after.avgDaysToCollect).toBeNull();
   });
 });
