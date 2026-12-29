@@ -976,6 +976,145 @@ export function sqliteSchema(db: any): void {
   );
   CREATE INDEX IF NOT EXISTS idx_bulk_upload_institute
     ON bulk_upload (institute_id, created_at DESC);
+
+  -- KID-2643: mirror of supabase/migrations/0065_kid2643_payroll.sql —
+  -- role-configurable Payroll and HR. role_permission grants the 'payroll'
+  -- permission per role (enabled=0 row = explicit revoke, branch_id NULL = all
+  -- branches); the run/line tables carry the draft→approved→locked lifecycle
+  -- with a frozen JSON snapshot at approve; expense is the owner-only ledger
+  -- approved runs post into (unique on (source, source_id, COALESCE(branch_id,
+  -- '')) so retries and re-approvals never duplicate). Money is plain REAL
+  -- decimal rounded app-side by one shared round2 helper.
+  CREATE TABLE IF NOT EXISTS role_permission (
+    id TEXT PRIMARY KEY,
+    institute_id TEXT NOT NULL REFERENCES institute(id) ON DELETE CASCADE,
+    role TEXT NOT NULL,
+    permission TEXT NOT NULL DEFAULT 'payroll',
+    branch_id TEXT REFERENCES branch(id) ON DELETE CASCADE,
+    enabled INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS payroll_branch_rule (
+    id TEXT PRIMARY KEY,
+    institute_id TEXT NOT NULL REFERENCES institute(id) ON DELETE CASCADE,
+    branch_id TEXT NOT NULL UNIQUE REFERENCES branch(id) ON DELETE CASCADE,
+    overtime_multiplier REAL NOT NULL DEFAULT 1.5,
+    standard_daily_hours REAL NOT NULL DEFAULT 8,
+    late_grace_minutes INTEGER NOT NULL DEFAULT 15,
+    late_deduction_per_minute REAL NOT NULL DEFAULT 0,
+    absence_day_deduction REAL NOT NULL DEFAULT 0,
+    updated_by_account_id TEXT REFERENCES account(id),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS payroll_config (
+    id TEXT PRIMARY KEY,
+    institute_id TEXT NOT NULL REFERENCES institute(id) ON DELETE CASCADE,
+    staff_id TEXT NOT NULL UNIQUE REFERENCES staff(id) ON DELETE CASCADE,
+    branch_id TEXT NOT NULL REFERENCES branch(id) ON DELETE CASCADE,
+    salary_type TEXT NOT NULL CHECK (salary_type IN ('monthly','daily','hourly')),
+    base_pay REAL NOT NULL DEFAULT 0,
+    fixed_allowance REAL NOT NULL DEFAULT 0,
+    overtime_rate REAL,
+    absence_day_deduction REAL,
+    late_deduction_per_minute REAL,
+    start_date TEXT,
+    status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','inactive')),
+    updated_by_account_id TEXT REFERENCES account(id),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS payroll_attendance_correction (
+    id TEXT PRIMARY KEY,
+    institute_id TEXT NOT NULL REFERENCES institute(id) ON DELETE CASCADE,
+    month TEXT NOT NULL,
+    staff_id TEXT NOT NULL REFERENCES staff(id) ON DELETE CASCADE,
+    work_date TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('absent','late_minutes','overtime_minutes','unpaid_leave','present')),
+    value REAL NOT NULL DEFAULT 0,
+    reason TEXT NOT NULL,
+    created_by_account_id TEXT REFERENCES account(id),
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS payroll_advance (
+    id TEXT PRIMARY KEY,
+    institute_id TEXT NOT NULL REFERENCES institute(id) ON DELETE CASCADE,
+    staff_id TEXT NOT NULL REFERENCES staff(id) ON DELETE CASCADE,
+    branch_id TEXT REFERENCES branch(id) ON DELETE CASCADE,
+    amount REAL NOT NULL,
+    paid_amount REAL NOT NULL DEFAULT 0,
+    granted_at TEXT NOT NULL DEFAULT (datetime('now')),
+    deduct_month TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','settled')),
+    note TEXT,
+    created_by_account_id TEXT REFERENCES account(id),
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS payroll_run (
+    id TEXT PRIMARY KEY,
+    institute_id TEXT NOT NULL REFERENCES institute(id) ON DELETE CASCADE,
+    month TEXT NOT NULL,
+    currency TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','approved','locked')),
+    snapshot TEXT,
+    created_by_account_id TEXT REFERENCES account(id),
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    approved_by_account_id TEXT REFERENCES account(id),
+    approved_at TEXT,
+    locked_by_account_id TEXT REFERENCES account(id),
+    locked_at TEXT,
+    reopened_by_account_id TEXT REFERENCES account(id),
+    reopened_at TEXT,
+    reopen_reason TEXT
+  );
+
+  CREATE TABLE IF NOT EXISTS payroll_run_line (
+    id TEXT PRIMARY KEY,
+    run_id TEXT NOT NULL REFERENCES payroll_run(id) ON DELETE CASCADE,
+    institute_id TEXT NOT NULL,
+    staff_id TEXT NOT NULL REFERENCES staff(id) ON DELETE CASCADE,
+    branch_id TEXT,
+    salary_type TEXT NOT NULL,
+    base_pay REAL NOT NULL DEFAULT 0,
+    allowances REAL NOT NULL DEFAULT 0,
+    overtime_minutes REAL NOT NULL DEFAULT 0,
+    overtime_pay REAL NOT NULL DEFAULT 0,
+    absent_days REAL NOT NULL DEFAULT 0,
+    absence_deduction REAL NOT NULL DEFAULT 0,
+    late_minutes REAL NOT NULL DEFAULT 0,
+    late_deduction REAL NOT NULL DEFAULT 0,
+    unpaid_leave_days REAL NOT NULL DEFAULT 0,
+    unpaid_leave_deduction REAL NOT NULL DEFAULT 0,
+    bonus REAL NOT NULL DEFAULT 0,
+    penalty REAL NOT NULL DEFAULT 0,
+    advance_deduction REAL NOT NULL DEFAULT 0,
+    adjustment REAL NOT NULL DEFAULT 0,
+    adjustment_reason TEXT,
+    gross REAL NOT NULL DEFAULT 0,
+    net REAL NOT NULL DEFAULT 0,
+    paid INTEGER NOT NULL DEFAULT 0,
+    paid_at TEXT,
+    payment_ref TEXT,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS expense (
+    id TEXT PRIMARY KEY,
+    institute_id TEXT NOT NULL REFERENCES institute(id) ON DELETE CASCADE,
+    branch_id TEXT REFERENCES branch(id) ON DELETE CASCADE,
+    expense_date TEXT NOT NULL,
+    category TEXT NOT NULL DEFAULT 'salary',
+    source TEXT NOT NULL DEFAULT 'manual',
+    source_id TEXT,
+    amount REAL NOT NULL,
+    currency TEXT NOT NULL,
+    note TEXT,
+    created_by_account_id TEXT REFERENCES account(id),
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
   `);
 
   // KID-746: mirror of supabase/migrations/0039_kid746_contract_drafts.sql —
@@ -1667,4 +1806,51 @@ export function sqliteSchema(db: any): void {
     ["branch_id", "cycle_month"],
     "CREATE INDEX IF NOT EXISTS idx_daycare_invoice_branch ON daycare_invoice (branch_id, cycle_month DESC)"
   );
+
+  // KID-2643: payroll table indexes.
+  createIndexIfColumns(
+    db,
+    "payroll_config",
+    ["institute_id", "branch_id"],
+    "CREATE INDEX IF NOT EXISTS idx_payroll_config_branch ON payroll_config (institute_id, branch_id)"
+  );
+  createIndexIfColumns(
+    db,
+    "payroll_advance",
+    ["staff_id", "status"],
+    "CREATE INDEX IF NOT EXISTS idx_payroll_advance_staff ON payroll_advance (staff_id, status)"
+  );
+  createIndexIfColumns(
+    db,
+    "payroll_attendance_correction",
+    ["staff_id", "month", "work_date", "kind"],
+    "CREATE UNIQUE INDEX IF NOT EXISTS uq_payroll_corr ON payroll_attendance_correction (staff_id, month, work_date, kind)"
+  );
+  createIndexIfColumns(
+    db,
+    "payroll_run",
+    ["institute_id", "month"],
+    "CREATE UNIQUE INDEX IF NOT EXISTS uq_payroll_run_month ON payroll_run (institute_id, month)"
+  );
+  createIndexIfColumns(
+    db,
+    "payroll_run_line",
+    ["run_id", "staff_id"],
+    "CREATE UNIQUE INDEX IF NOT EXISTS uq_payroll_run_line ON payroll_run_line (run_id, staff_id)"
+  );
+  createIndexIfColumns(
+    db,
+    "expense",
+    ["institute_id", "expense_date"],
+    "CREATE INDEX IF NOT EXISTS idx_expense_institute ON expense (institute_id, expense_date DESC)"
+  );
+  // uq_role_permission / uq_expense_source index a COALESCE expression, which
+  // createIndexIfColumns cannot verify (it only checks plain columns), so they
+  // are created directly behind a defensive guard like the KID-149 block.
+  try {
+    db.exec("CREATE UNIQUE INDEX IF NOT EXISTS uq_role_permission ON role_permission (institute_id, role, permission, COALESCE(branch_id, ''))");
+  } catch {}
+  try {
+    db.exec("CREATE UNIQUE INDEX IF NOT EXISTS uq_expense_source ON expense (source, source_id, COALESCE(branch_id, ''))");
+  } catch {}
 }
