@@ -14,6 +14,9 @@ import path from "node:path";
 
 let mockCookieValue: string | null = null;
 vi.mock("next/headers", () => ({
+  // KID-2649: the page's session-resume path (KID-2444) reads headers() too;
+  // no cookie header -> no session -> the default render path is unchanged.
+  headers: () => ({ get: () => null }),
   cookies: () => ({
     get: (name: string) => (mockCookieValue !== null ? { name, value: mockCookieValue } : undefined),
   }),
