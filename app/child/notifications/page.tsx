@@ -8,7 +8,8 @@ import {
   notificationViewCopy,
   type NotificationPayload,
 } from "@/lib/store";
-import { markNotificationReadAction } from "@/lib/actions";
+import { markNotificationReadAction, respondReminderAction } from "@/lib/actions";
+import { reminderResponsesForAccount } from "@/lib/reminders";
 import { parentNotificationHref } from "@/lib/notification-routes";
 
 export const dynamic = "force-dynamic";
@@ -35,8 +36,30 @@ export default async function ChildNotificationsPage() {
   const t = (key: string, vars?: Record<string, string | number>) => tr(dict, key, vars);
   const iid = await resolveTenantInstituteId();
   const rows = await listNotificationsFor(session.accountId, 50);
+  // KID-2644: this account's reminder answers, keyed by notification id, so
+  // reminder cards render their answered state instead of the action buttons.
+  const reminderRows = await reminderResponsesForAccount(session.accountId);
+  const remindersAnswered = new Map(reminderRows.map((r) => [String(r.notification_id), r]));
   const filtered = rows.filter((r) => !r.institute_id || String(r.institute_id) === String(iid ?? ""));
   const copy = feedCopyFor(locale, timeZone);
+
+  // KID-2644: localize a stored response value for the answered-state line.
+  const reminderResponseLabel = (response: string, willPayDate: string | null): string => {
+    const key =
+      response === "pay_now"
+        ? "parent.reminderResponsePayNow"
+        : response === "will_pay"
+          ? "parent.reminderResponseWillPay"
+          : response === "call_me"
+            ? "parent.reminderResponseCallMe"
+            : response === "running_late"
+              ? "parent.reminderResponseRunningLate"
+              : response === "absent_today"
+                ? "parent.reminderResponseAbsentToday"
+                : null;
+    if (!key) return response;
+    return tr(dict, key, { date: willPayDate ?? "" });
+  };
 
   return (
     <div>
@@ -96,6 +119,76 @@ export default async function ChildNotificationsPage() {
                     </div>
                     {view.body && <p className="small muted" style={{ margin: "4px 0 0", whiteSpace: "pre-line" }}>{view.body}</p>}
                     {view.meta && <div className="small muted mt-1">{view.meta}</div>}
+                    {/* KID-2644: reminder response actions. A response records
+                        the parent's answer only — it never marks the invoice
+                        paid (only staff or the payment flow does that) and
+                        never auto-marks the child absent. */}
+                    {(String(row.kind) === "fee_reminder" || String(row.kind) === "attendance_exception") && (
+                      (() => {
+                        const answered = remindersAnswered.get(String(row.id));
+                        const isFee = String(row.kind) === "fee_reminder";
+                        if (answered) {
+                          return (
+                            <div className="small mt-1" style={{ color: "var(--brand-primary)", fontWeight: 600 }}>
+                              {t("parent.reminderAnsweredPrefix")}{" "}
+                              {reminderResponseLabel(
+                                String(answered.response ?? ""),
+                                answered.will_pay_date ? String(answered.will_pay_date) : null
+                              )}
+                            </div>
+                          );
+                        }
+                        if (isFee) {
+                          return (
+                            <div className="row mt-2" style={{ gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                              <form action={respondReminderAction} style={{ margin: 0 }}>
+                                <input type="hidden" name="notificationId" value={String(row.id)} />
+                                <input type="hidden" name="response" value="pay_now" />
+                                <button className="btn btn-accent small" type="submit">
+                                  {t("parent.reminderPayNow")}
+                                </button>
+                              </form>
+                              <form action={respondReminderAction} className="row" style={{ margin: 0, gap: 6, alignItems: "center" }}>
+                                <input type="hidden" name="notificationId" value={String(row.id)} />
+                                <input type="hidden" name="response" value="will_pay" />
+                                <label className="small muted" htmlFor={`willpay-${String(row.id)}`}>
+                                  {t("parent.reminderWillPay")}
+                                </label>
+                                <input type="date" id={`willpay-${String(row.id)}`} name="willPayDate" required style={{ maxWidth: 160 }} />
+                                <button className="btn btn-primary small" type="submit">
+                                  {t("parent.reminderOk")}
+                                </button>
+                              </form>
+                              <form action={respondReminderAction} style={{ margin: 0 }}>
+                                <input type="hidden" name="notificationId" value={String(row.id)} />
+                                <input type="hidden" name="response" value="call_me" />
+                                <button className="btn btn-ghost small" type="submit">
+                                  {t("parent.reminderCallMe")}
+                                </button>
+                              </form>
+                            </div>
+                          );
+                        }
+                        return (
+                          <div className="row mt-2" style={{ gap: 8, flexWrap: "wrap" }}>
+                            <form action={respondReminderAction} style={{ margin: 0 }}>
+                              <input type="hidden" name="notificationId" value={String(row.id)} />
+                              <input type="hidden" name="response" value="running_late" />
+                              <button className="btn btn-primary small" type="submit">
+                                {t("parent.reminderRunningLate")}
+                              </button>
+                            </form>
+                            <form action={respondReminderAction} style={{ margin: 0 }}>
+                              <input type="hidden" name="notificationId" value={String(row.id)} />
+                              <input type="hidden" name="response" value="absent_today" />
+                              <button className="btn btn-ghost small" type="submit">
+                                {t("parent.reminderAbsentToday")}
+                              </button>
+                            </form>
+                          </div>
+                        );
+                      })()
+                    )}
                   </div>
                   {unread && (
                     <form action={markNotificationReadAction} style={{ margin: 0 }}>

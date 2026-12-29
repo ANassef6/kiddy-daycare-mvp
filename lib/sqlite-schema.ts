@@ -522,6 +522,10 @@ export function sqliteSchema(db: any): void {
     payment_proof_url TEXT,
     payment_proof_uploaded_at TEXT,
     payment_reference TEXT,
+    -- KID-2644: stamped when the invoice is marked paid, so the reminders
+    -- analytics can compute days-to-collect. Legacy databases get the column
+    -- via the ALTER below (mirror of 0065_kid2644_reminders.sql).
+    paid_at TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
@@ -976,6 +980,50 @@ export function sqliteSchema(db: any): void {
   );
   CREATE INDEX IF NOT EXISTS idx_bulk_upload_institute
     ON bulk_upload (institute_id, created_at DESC);
+
+  -- KID-2644: mirror of supabase/migrations/0065_kid2644_reminders.sql —
+  -- per-institute reminder configuration (fee offsets + attendance cutoff),
+  -- the parent's per-notification answer, and per-account digest/quiet-hour
+  -- preferences. A response never changes an invoice status.
+  CREATE TABLE IF NOT EXISTS reminder_setting (
+    id TEXT PRIMARY KEY,
+    institute_id TEXT NOT NULL REFERENCES institute(id) ON DELETE CASCADE,
+    fee_before_days INTEGER NOT NULL DEFAULT 3,
+    fee_on_due INTEGER NOT NULL DEFAULT 1,
+    fee_after_days INTEGER NOT NULL DEFAULT 5,
+    attendance_cutoff TEXT NOT NULL DEFAULT '09:00',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_reminder_setting_institute
+    ON reminder_setting (institute_id);
+
+  CREATE TABLE IF NOT EXISTS reminder_response (
+    id TEXT PRIMARY KEY,
+    institute_id TEXT NOT NULL REFERENCES institute(id) ON DELETE CASCADE,
+    notification_id TEXT NOT NULL REFERENCES notification(id) ON DELETE CASCADE,
+    account_id TEXT NOT NULL REFERENCES account(id) ON DELETE CASCADE,
+    child_id TEXT REFERENCES child(id) ON DELETE SET NULL,
+    billing_id TEXT REFERENCES child_billing(id) ON DELETE SET NULL,
+    kind TEXT NOT NULL,
+    response TEXT NOT NULL,
+    will_pay_date TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_reminder_response_unique
+    ON reminder_response (notification_id, account_id);
+  CREATE INDEX IF NOT EXISTS idx_reminder_response_institute
+    ON reminder_response (institute_id, created_at DESC);
+
+  CREATE TABLE IF NOT EXISTS reminder_pref (
+    account_id TEXT PRIMARY KEY REFERENCES account(id) ON DELETE CASCADE,
+    digest_enabled INTEGER NOT NULL DEFAULT 0,
+    quiet_start TEXT,
+    quiet_end TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
   `);
 
   // KID-746: mirror of supabase/migrations/0039_kid746_contract_drafts.sql —
@@ -1197,6 +1245,14 @@ export function sqliteSchema(db: any): void {
   if (!invoiceCols.some((c) => c.name === "payment_reference")) {
     db.exec("ALTER TABLE daycare_invoice ADD COLUMN payment_reference TEXT");
   }
+  // KID-2644: mirror of migration 0065 — child_billing.paid_at for the
+  // days-to-collect metric, on databases created before it existed.
+  try {
+    const billingCols = db.prepare("PRAGMA table_info(child_billing)").all() as { name: string }[];
+    if (billingCols.length > 0 && !billingCols.some((c) => c.name === "paid_at")) {
+      db.exec("ALTER TABLE child_billing ADD COLUMN paid_at TEXT");
+    }
+  } catch {}
   // KID-2435: mirror of migration 0047 — the pricing-v2 snapshot columns for
   // databases created before they existed.
   for (const [col, ddl] of [

@@ -4,7 +4,8 @@ import { getAccount, mustChangePasswordFor } from "@/lib/auth";
 import { i18nForAccount } from "@/lib/i18n-session";
 import { tr } from "@/lib/i18n";
 import { getNotificationPrefs, PARENT_NOTIFICATION_ACTIVITIES } from "@/lib/store";
-import { saveParentNotificationPrefsAction } from "@/lib/actions";
+import { getReminderPref } from "@/lib/reminders";
+import { saveParentNotificationPrefsAction, saveReminderPrefsAction } from "@/lib/actions";
 import LanguageSettingsCard from "@/components/LanguageSettingsCard";
 import ChangePasswordCard from "@/components/ChangePasswordCard";
 import PushNotificationsCard from "@/components/PushNotificationsCard";
@@ -34,6 +35,8 @@ export default async function ParentSettingsPage(
   const { locale, dict } = await i18nForAccount(session.accountId);
   await ensureSchema();
   const prefs = await getNotificationPrefs(session.accountId);
+  // KID-2644: digest + quiet-hours state for the reminder prefs card.
+  const reminderPrefs = await getReminderPref(session.accountId);
   // KID-495: temp-password parents get the same non-blocking hint + change
   // password card as staff/admin (pw= rides the action's redirect feedback).
   const tempPasswordFlagged = mustChangePasswordFor(await getAccount(session.accountId));
@@ -113,6 +116,41 @@ export default async function ParentSettingsPage(
               ))}
             </tbody>
           </table>
+          <button className="btn btn-primary mt-3" type="submit">
+            {tr(dict, "parent.savePrefs")}
+          </button>
+        </form>
+      </div>
+
+      {/* KID-2644: digest + quiet hours for reminders. The in-app inbox always
+          receives every reminder; these only gate the immediate push for
+          non-urgent kinds. Urgent reminders (attendance exceptions, due and
+          overdue fees) ignore both settings by design. */}
+      <div className="card mb-4">
+        <h3 className="subtitle">{tr(dict, "parent.reminderPrefsTitle")}</h3>
+        <p className="small muted">{tr(dict, "parent.reminderPrefsHint")}</p>
+        {searchParams.saved === "reminders" && (
+          <div className="card mb-3" role="status">
+            <strong>{tr(dict, "parent.reminderPrefsSaved")}</strong>
+          </div>
+        )}
+        <form action={saveReminderPrefsAction}>
+          <div className="row" style={{ gap: 8, alignItems: "center" }}>
+            <input type="checkbox" id="digestEnabled" name="digestEnabled" value="1" defaultChecked={reminderPrefs.digestEnabled} />
+            <label htmlFor="digestEnabled" className="small" style={{ fontWeight: 600 }}>
+              {tr(dict, "parent.reminderPrefsDigest")}
+            </label>
+          </div>
+          <div className="row mt-3" style={{ gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            <label className="small" style={{ fontWeight: 600 }} htmlFor="quietStart">
+              {tr(dict, "parent.reminderPrefsQuietFrom")}
+            </label>
+            <input type="time" id="quietStart" name="quietStart" defaultValue={reminderPrefs.quietStart ?? ""} />
+            <label className="small" htmlFor="quietEnd">
+              {tr(dict, "parent.reminderPrefsQuietUntil")}
+            </label>
+            <input type="time" id="quietEnd" name="quietEnd" defaultValue={reminderPrefs.quietEnd ?? ""} />
+          </div>
           <button className="btn btn-primary mt-3" type="submit">
             {tr(dict, "parent.savePrefs")}
           </button>

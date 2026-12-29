@@ -5994,3 +5994,95 @@ export async function createEnhancementRequestAction(formData: FormData) {
   }
   redirect("/portal/enhancements?submitted=1");
 }
+
+// ---- KID-2644: in-app fee and attendance reminders ----
+
+/** Parent response to a reminder card in the notification inbox. Ownership
+ *  is enforced by reading the notification through the caller's account — a
+ *  notification id that is not theirs resolves to nothing and the action
+ *  silently no-ops. A response NEVER changes the invoice status and NEVER
+ *  writes an attendance row; staff see it on /portal/reminders. */
+export async function respondReminderAction(formData: FormData) {
+  const me = await authAccount({ allowReadOnly: true });
+  await ensureSchema();
+  const { notificationForAccount, markNotificationRead } = await import("@/lib/store");
+  const { saveReminderResponse, FEE_RESPONSES, ATTENDANCE_RESPONSES } = await import("@/lib/reminders");
+  const notificationId = String(formData.get("notificationId") ?? "");
+  const response = String(formData.get("response") ?? "");
+  if (!notificationId) return;
+  const row = await notificationForAccount(me.accountId, notificationId);
+  if (!row) return;
+  const kind = String(row.kind ?? "");
+  const instituteId = row.institute_id ? String(row.institute_id) : "";
+  const payload = (() => {
+    try {
+      return JSON.parse(String(row.payload ?? "{}")) as Record<string, unknown>;
+    } catch {
+      return {} as Record<string, unknown>;
+    }
+  })();
+  if (kind === "fee_reminder" && (FEE_RESPONSES as readonly string[]).includes(response)) {
+    await saveReminderResponse({
+      instituteId,
+      notificationId,
+      accountId: me.accountId,
+      childId: payload.childId ? String(payload.childId) : null,
+      billingId: payload.billingId ? String(payload.billingId) : null,
+      kind: "fee",
+      response,
+      willPayDate: String(formData.get("willPayDate") ?? ""),
+    });
+  } else if (
+    kind === "attendance_exception" &&
+    (ATTENDANCE_RESPONSES as readonly string[]).includes(response)
+  ) {
+    await saveReminderResponse({
+      instituteId,
+      notificationId,
+      accountId: me.accountId,
+      childId: payload.childId ? String(payload.childId) : null,
+      billingId: null,
+      kind: "attendance",
+      response,
+    });
+  } else {
+    return;
+  }
+  // An answered reminder reads as handled in the parent's inbox too.
+  await markNotificationRead(me.accountId, notificationId);
+  revalidatePath("/child/notifications");
+}
+
+/** Owner/admin configuration of reminder timing and the attendance cutoff.
+ *  Unauthorized roles bounce to the dashboard (KID-105 convention). */
+export async function saveReminderSettingAction(formData: FormData) {
+  const me = await requireAdmin();
+  await ensureSchema();
+  const instituteId = await resolveTenantInstituteId();
+  if (!instituteId) redirect("/portal/dashboard");
+  const { saveReminderSetting } = await import("@/lib/reminders");
+  await saveReminderSetting(instituteId, {
+    feeBeforeDays: Number(formData.get("feeBeforeDays") ?? 3),
+    feeOnDue: String(formData.get("feeOnDue") ?? "0") === "1",
+    feeAfterDays: Number(formData.get("feeAfterDays") ?? 5),
+    attendanceCutoff: String(formData.get("attendanceCutoff") ?? ""),
+  });
+  revalidatePath("/portal/reminders");
+  redirect("/portal/reminders?saved=settings");
+}
+
+/** Parent digest + quiet-hours preferences. Any signed-in account may set
+ *  these for itself; urgent reminders ignore both by design. */
+export async function saveReminderPrefsAction(formData: FormData) {
+  const me = await authAccount({ allowReadOnly: true });
+  await ensureSchema();
+  const { setReminderPref } = await import("@/lib/reminders");
+  await setReminderPref(me.accountId, {
+    digestEnabled: String(formData.get("digestEnabled") ?? "0") === "1",
+    quietStart: String(formData.get("quietStart") ?? "") || null,
+    quietEnd: String(formData.get("quietEnd") ?? "") || null,
+  });
+  revalidatePath("/child/settings");
+  revalidatePath("/child/notifications");
+  redirect("/child/settings?saved=reminders");
+}
