@@ -11,14 +11,18 @@
       "track": "alpha",
       "releases": [
         {
-          "name": "6.0.0",
+          "name": "8 (8.0.0)",
           "versionCodes": [
-            "6"
+            "8"
           ],
           "releaseNotes": [
             {
               "language": "en-US",
-              "text": "Closed test build. v6: location permissions removed — app behaviour otherwise unchanged."
+              "text": "New native Sunshine Daycare app: sign in, newsfeed, messages, photo uploads, in-app notifications and daily reports. This update replaces the previous app in place."
+            },
+            {
+              "language": "ar",
+              "text": "تطبيق حضانة صن شاين الجديد: تسجيل الدخول، آخر الأخبار، الرسائل، رفع الصور، الإشعارات داخل التطبيق والتقارير اليومية. يستبدل هذا التحديث التطبيق السابق في مكانه."
             }
           ],
           "status": "completed"
