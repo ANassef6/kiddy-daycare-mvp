@@ -3,7 +3,7 @@
 Date: 2026-12-29. Author: Cody. Parent: KID-2633. Plan: approved Capacitor
 plan (revision 3d7f468a). P0: KID-2638 (GO, closed).
 
-## Status: Play internal + early-access (alpha) tracks shipped (v8 / 8.0.0) — founder smoke pending
+## Status: Play internal + early-access (alpha) tracks shipped (v8 / 8.0.0) — founder accepted 2026-12-29
 
 The Capacitor app now uses the Play TWA's package `sunshine.kiddy.app` with a
 new release-signed AAB (versionCode 8 / 8.0.0) uploaded to the **internal**
@@ -17,10 +17,10 @@ Early-access testers on the `alpha` track previously had v6 (`6.0.0`); the
 same en-US/ar release notes as `internal`, so those testers receive the new
 native app in place (Play API edit committed 2026-12-29).
 
-**Founder acceptance is the last step:** the in-place Play update on the
-founder's device replaces the TWA and the flows pass (checklist below). Push is
-P2 / KID-2640 by founder decision (not in this build); the public rollout waits
-for P2.
+**Founder accepted the device check on 2026-12-29:** the in-place Play update
+on the founder's device replaced the TWA and the flows passed (checklist
+below). Push is P2 / KID-2640 by founder decision (not in this build); the
+public rollout waits for P2.
 
 ## Deliverable — Play internal track
 
