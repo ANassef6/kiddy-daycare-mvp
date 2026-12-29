@@ -1,0 +1,21 @@
+KID-2638 round 2 smoke — staging in-app notification check (2026-12-29)
+Host: https://sunshine.kiddyapp.net
+Account: parent@example.test (role parent, id ae412a83-94bb-4a6a-ae6d-3aba90407d48)
+Auth: POST /api/mobile/login -> 200 (password not recorded); session cookie used for reads.
+
+GET /api/notifications/unread -> 200 {"count":31,...}
+
+GET /child/notifications -> 200. Latest item at the top:
+  New post from bluestaff
+  4m ago
+  testing new app
+  Mark read
+
+GET /child/newsfeed as the same parent -> contains the post by bluestaff: "testing new app".
+
+Conclusion: the announcement in-app notification row was created for the parent by the founder's post.
+There is no matching push notification because P0 ships no native push (see APK manifest: INTERNET only)
+and the Capacitor WebView cannot register the PWA's VAPID web-push subscription. Native push is P2 / KID-2640.
+
+Manual child check-in/out note: checkInOutAction writes check_in + audit only; no notification row
+is emitted for parent check-in/out (only bus_on/bus_off and auto_checkout emit attendance notifications).
