@@ -1906,6 +1906,11 @@ export const en = {
     paymentProofMeta: "Reference: {reference}",
     checkedInTitle: "Checked in: {name}",
     checkedOutTitle: "Checked out: {name}",
+    // KID-2640: parent notification copy for manual child check-in / check-out.
+    childCheckInTitle: "{name} checked in",
+    childCheckInBody: "Check-in recorded at {time}.",
+    childCheckOutTitle: "{name} checked out",
+    childCheckOutBody: "Check-out recorded at {time}.",
     // KID-1385: pickup-time set/changed notification for the classroom's teachers.
     pickupTimeTitle: "Pickup time set for {name} at {time}",
     // KID-2447: staff notification after the end-of-working-hours auto check-out.
@@ -4735,6 +4740,11 @@ export const ar = {
     paymentProofMeta: "المرجع: {reference}",
     checkedInTitle: "تسجيل حضور: {name}",
     checkedOutTitle: "تسجيل انصراف: {name}",
+    // KID-2640: نص إشعار ولي الأمر عند تسجيل الحضور أو الانصراف يدويًا (AR).
+    childCheckInTitle: "تسجيل حضور {name}",
+    childCheckInBody: "سُجّل الحضور في {time}.",
+    childCheckOutTitle: "تسجيل انصراف {name}",
+    childCheckOutBody: "سُجّل الانصراف في {time}.",
     // KID-1385: إشعار وقت الانصراف لمعلمي الفصل (AR).
     pickupTimeTitle: "تم تسجيل وقت انصراف {name} الساعة {time}",
     // KID-2447: إشعار الموظفين بعد الانصراف التلقائي عند نهاية ساعات العمل (AR).
@@ -5988,6 +5998,11 @@ export type FeedCopy = {
   paymentProofMeta: (reference: string) => string;
   checkedInTitle: (name: string) => string;
   checkedOutTitle: (name: string) => string;
+  // KID-2640: manual child check-in / check-out parent notification copy.
+  childCheckInTitle: (name: string) => string;
+  childCheckInBody: (time: string) => string;
+  childCheckOutTitle: (name: string) => string;
+  childCheckOutBody: (time: string) => string;
   // KID-1385: pickup-time set/changed notification title (name + minute).
   pickupTimeTitle: (name: string, time: string) => string;
   // KID-2447: end-of-working-hours auto check-out notification copy.
@@ -6077,6 +6092,10 @@ export function feedCopyFor(locale: Locale, timeZone: string = DEFAULT_CENTER_TI
     paymentProofMeta: (reference) => t("feed.paymentProofMeta", { reference }),
     checkedInTitle: (name) => t("feed.checkedInTitle", { name }),
     checkedOutTitle: (name) => t("feed.checkedOutTitle", { name }),
+    childCheckInTitle: (name) => t("feed.childCheckInTitle", { name }),
+    childCheckInBody: (time) => t("feed.childCheckInBody", { time }),
+    childCheckOutTitle: (name) => t("feed.childCheckOutTitle", { name }),
+    childCheckOutBody: (time) => t("feed.childCheckOutBody", { time }),
     pickupTimeTitle: (name, time) => t("feed.pickupTimeTitle", { name, time }),
     autoCheckoutTitle: () => t("feed.autoCheckoutTitle"),
     autoCheckoutBody: (names) => t("feed.autoCheckoutBody", { names }),

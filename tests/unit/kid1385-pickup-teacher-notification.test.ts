@@ -227,12 +227,20 @@ describe("KID-1385 recipient scoping", () => {
     expect(await attendanceRows(teacherOtherRoomId)).toHaveLength(0);
   });
 
-  it("family and pickup links, and the unscoped owner, are never notified", async () => {
+  it("family and pickup links, and the unscoped owner, are never notified of the teacher pickup_time", async () => {
     await registerCheckInOut({ childId, accountId: pickupAccountId, type: "out", at: new Date("2026-11-11T15:30:00.000Z") });
     for (const accountId of [familyAccountId, pickupAccountId, ownerAccountId]) {
-      expect(await attendanceRows(accountId)).toHaveLength(0);
-      expect(await listNotificationsFor(accountId)).toHaveLength(0);
+      const teacherRows = (await attendanceRows(accountId)).filter(
+        (r) => String(r.kind) === "pickup_time"
+      );
+      expect(teacherRows).toHaveLength(0);
     }
+    // KID-2640: the same manual check-out now emits the parent-facing
+    // check_out notification to parent-role links; the teacher kind never
+    // reaches them, and the unscoped owner stays outside the family fan-out.
+    expect((await attendanceRows(familyAccountId)).map((r) => String(r.kind))).toEqual(["check_out"]);
+    expect((await attendanceRows(pickupAccountId)).map((r) => String(r.kind))).toEqual(["check_out"]);
+    expect(await listNotificationsFor(ownerAccountId)).toHaveLength(0);
   });
 
   it("a check-in registration (type 'in') is not a pickup change — no emission", async () => {

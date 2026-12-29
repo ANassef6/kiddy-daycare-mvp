@@ -605,7 +605,7 @@ export function sqliteSchema(db: any): void {
     payment_reference TEXT,
     -- KID-2644: stamped when the invoice is marked paid, so the reminders
     -- analytics can compute days-to-collect. Legacy databases get the column
-    -- via the ALTER below (mirror of 0065_kid2644_reminders.sql).
+    -- via the ALTER below (mirror of 0075_kid2644_reminders.sql).
     paid_at TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
@@ -1063,7 +1063,7 @@ export function sqliteSchema(db: any): void {
   CREATE INDEX IF NOT EXISTS idx_bulk_upload_institute
     ON bulk_upload (institute_id, created_at DESC);
 
-  -- KID-2644: mirror of supabase/migrations/0065_kid2644_reminders.sql —
+  -- KID-2644: mirror of supabase/migrations/0075_kid2644_reminders.sql —
   -- per-institute reminder configuration (fee offsets + attendance cutoff),
   -- the parent's per-notification answer, and per-account digest/quiet-hour
   -- preferences. A response never changes an invoice status.
@@ -1107,7 +1107,7 @@ export function sqliteSchema(db: any): void {
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
-  -- KID-2647: mirror of supabase/migrations/0066_kid2647_push_delivery.sql —
+  -- KID-2647: mirror of supabase/migrations/0076_kid2647_push_delivery.sql —
   -- one row per web-push send attempt (per account subscription) with the
   -- delivery outcome and the short failure reason, so the owner analytics
   -- can report an honest push delivery-failure rate. Written best-effort by
@@ -1128,6 +1128,27 @@ export function sqliteSchema(db: any): void {
     ON push_delivery (institute_id, created_at DESC);
   CREATE INDEX IF NOT EXISTS idx_push_delivery_account
     ON push_delivery (account_id, created_at DESC);
+
+  -- KID-2640: mirror of supabase/migrations/0077_kid2640_push_device.sql —
+  -- native-app device tokens (FCM/APNs). A token is unique per platform so a
+  -- re-registration or a different account on the same install re-points the
+  -- row. Sent through FCM HTTP v1 / APNs by lib/push.ts alongside web-push.
+  CREATE TABLE IF NOT EXISTS push_device (
+    id TEXT PRIMARY KEY,
+    account_id TEXT NOT NULL REFERENCES account(id) ON DELETE CASCADE,
+    platform TEXT NOT NULL CHECK (platform IN ('android', 'ios')),
+    token TEXT NOT NULL,
+    device_id TEXT,
+    app_version TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS uq_push_device_token
+    ON push_device (platform, token);
+  CREATE INDEX IF NOT EXISTS idx_push_device_account
+    ON push_device (account_id);
+  CREATE INDEX IF NOT EXISTS idx_push_device_install
+    ON push_device (platform, device_id);
   `);
 
   // KID-746: mirror of supabase/migrations/0039_kid746_contract_drafts.sql —

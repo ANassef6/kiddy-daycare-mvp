@@ -137,15 +137,31 @@ curl -sG https://digitalassetlinks.googleapis.com/v1/assetlinks:check \
   --data-urlencode 'relation=delegate_permission/common.handle_all_urls'
 ```
 
+## Native push (P2 / KID-2640)
+
+- **Plugin** — `@capacitor/push-notifications` 9.0.3 (`capacitor.config.ts`
+  sets `PushNotifications.presentationOptions` for foreground banners/sound).
+  `components/NativePushRegistration.tsx` (mounted in the root layout, no-op on
+  the web) registers the app on an authenticated surface, POSTs the FCM/APNs
+  token to `POST /api/push/device`, and routes notification taps through
+  `resolveCapacitorDeepLink`.
+- **Registry + dual-stack** — `push_device` (migration `0075`), with `lib/push.ts`
+  sending web-push (VAPID) and FCM/APNs for the same account. See
+  `docs/PUSH_NOTIFICATIONS.md` for the full contract, env vars
+  (`FCM_SERVICE_ACCOUNT_JSON`, `APNS_*`) and the guided Firebase console steps.
+- **Android build** — bump to **versionCode 9 / 9.0.0**. The build requires
+  the gitignored `android/app/google-services.json`; materialize it from the
+  Paperclip secret with `npm run android:google-services` before
+  `npx cap sync android` / `./gradlew bundleRelease`. `AndroidManifest.xml`
+  declares `POST_NOTIFICATIONS` for Android 13+ runtime permission.
+- **Public Play rollout** — still gated on verifying push on the founder's
+  device with the Firebase credentials configured.
+
 ## Known gaps (next phases)
 
-- **Push** — P1 has no native push plugin; P2 adds
-  `@capacitor/push-notifications`, FCM `google-services.json` (never committed),
-  token registry and dual-stack send path. Public Play rollout waits for P2 so
-  TWA users do not lose push.
 - **Android 15/16 device edge-to-edge** — code calls `EdgeToEdge.enable(this)`
   and SystemBars handles insets; API 36 runtime verification needs a device or
   KVM emulator (this host only has an API 33 image and no `/dev/kvm`).
 - **iOS** — P3 adds `@capacitor/ios`, an Apple App Site Association
-  (`apple-app-site-association`) endpoint for universal links, and the Xcode /
-  TestFlight / App Store steps.
+  (`apple-app-site-association`) endpoint for universal links, `APNS_*` secrets,
+  and the Xcode / TestFlight / App Store steps.

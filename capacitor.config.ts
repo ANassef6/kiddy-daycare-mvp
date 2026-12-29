@@ -57,6 +57,12 @@ const config: CapacitorConfig = {
       insetsHandling: "native",
       style: "LIGHT",
     },
+    PushNotifications: {
+      // KID-2640: show foreground pushes as a banner + sound so a parent with
+      // the app open still sees the notification (background pushes are shown
+      // by the OS from the FCM/APNs notification payload).
+      presentationOptions: ["badge", "sound", "alert", "banner", "list"],
+    },
   },
 };
 

@@ -626,7 +626,7 @@ export async function listReminderFollowUps(
 }
 
 /** KID-2647: push delivery outcomes for the reminder kinds over a trailing
- *  window, from the push_delivery ledger (migration 0066). The rate is
+ *  window, from the push_delivery ledger (migration 0076). The rate is
  *  failed attempts / send attempts — NULL when nothing was attempted, so an
  *  empty period never reads as a perfect delivery rate. Attempts only exist
  *  for accounts that hold a subscription and passed the push opt-out gate;
