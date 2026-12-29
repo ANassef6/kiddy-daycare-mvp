@@ -3,7 +3,7 @@
 Date: 2026-12-28. Author: Cody. Parent: KID-2633. Plan: approved Capacitor
 plan (revision 3d7f468a, copied onto KID-2638).
 
-## Verdict: **GO (conditional on the founder's re-smoke of the fixed APK)**
+## Verdict: **GO (round-2 `/login` fix confirmed on device; awaiting the founder's pass/fail on the remaining flow checklist)**
 
 The Capacitor architecture works on Android: the project builds, installs and
 renders its native splash, loads **https://sunshine.kiddyapp.net/login** in the
@@ -19,6 +19,27 @@ marketing site `/`** ("It loads on the main website, not the sunshine login
 screen!"). Fixed: the shell's launch URL is now `<origin>/login`
 (`https://sunshine.kiddyapp.net/login`), and `allowNavigation` is derived from
 the same origin. Round 2 APK attached; the founder re-smoke closes the gate.
+
+**Founder device smoke round 2 (2026-12-29):** the round-2 APK opens on the
+Sunshine sign-in screen (**pass**), and the founder signed in, checked in Becca
+and created a newsfeed post on the device. The only reported issue was a
+missing push notification; the remaining flow list (uploads, messenger, Back,
+deep link) is still to be confirmed. Push findings:
+
+- **In-app newsfeed notification works.** The founder's post ("testing new app"
+  by `bluestaff`) created a parent in-app row on staging: signed in as
+  `parent@example.test`, `/child/notifications` shows "New post from bluestaff —
+  testing new app". The announcement emission path is intact.
+- **OS push is out of P0 scope (P2 / KID-2640).** The spike APK declares only
+  `INTERNET` and has no `@capacitor/push-notifications`/FCM plugin; the PWA's
+  VAPID web-push subscription cannot be registered inside the Capacitor WebView.
+  Push is delivered by P2, after P1's Play internal-testing cut.
+- **Manual child check-in/out sends no notification today.** `checkInOutAction`
+  writes `check_in` + audit only; the only attendance notifications are bus
+  arrival (`bus_on`/`bus_off`) and end-of-day auto-checkout. Checking in Becca
+  therefore sends nothing on any surface (PWA/TWA included); it is pre-existing
+  behavior, not a shell regression. Candidate for P2's "audit every push send
+  path" if the founder wants parent arrival notifications.
 
 The one incomplete leg is **in-WebView** interaction testing on this host:
 there is no `/dev/kvm`. Under QEMU TCG the Android 13 system-server/SystemUI
@@ -160,7 +181,9 @@ sources; installs alongside the Play "Sunshine Daycare" app; updates the round
 6. Deep link: run or tap `https://sunshine.kiddyapp.net/child/newsfeed` — the
    app should open directly on that page. (App Links are verified; if another
    verified handler opens, choose Sunshine Spike / set it as default.)
-7. Confirm push is **not expected** in this spike build (P2).
+7. Push is **not expected** in this spike build (P2 / KID-2640). In-app
+   notifications still appear in the app's Notifications bell. Manual child
+   check-in does not notify on any surface today (only bus arrival does).
 
 ## Findings → P1/P2/P3 scope changes
 
@@ -186,7 +209,11 @@ sources; installs alongside the Play "Sunshine Daycare" app; updates the round
 6. **P2 push:** no native push plugin in P0. P2 adds
    `@capacitor/push-notifications`, FCM/APNs backend + token registry, dual
    stack with web-push, and re-registration; needs the founder's Firebase
-   console step (`google-services.json` stays out of the repo).
+   console step (`google-services.json` stays out of the repo). Keep the public
+   Play rollout after P2 so replacing the TWA does not leave Android users
+   without push (P1 is the internal-testing track only). P2's push-path audit
+   should also decide whether manual child check-in/out becomes a parent
+   notification (it sends none today; only bus arrival does).
 7. **P3 iOS:** add `@capacitor/ios`, Apple App Site Association endpoint for
    universal links, TestFlight/App Store; hard founder gate remains Apple
    Developer account + Mac with Xcode.
@@ -215,3 +242,5 @@ App Links, hosted SSR in WebView, upload path) from P1's risk.
 - `apksigner.txt`, `aapt2-badging.txt`, `AndroidManifest.plain.txt`,
   `apk-sha256.txt`, `apk-capacitor-config.json`, `chatwoot-bundle-check.txt` —
   APK / deploy checks
+- `staging-in-app-notification.txt` — round 2: founder's post created the
+  parent in-app notification on staging (push remains P2)
