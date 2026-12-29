@@ -116,8 +116,13 @@ Wrangler's local platform proxy during the CLI command; the remote Worker uses
 the real binding.
 
 Secrets are set out of band with `wrangler secret put <NAME> --env staging`.
-The GitHub Actions workflow verifies on every PR/push and deploys staging only
-when the `CF_DEPLOY_ENABLED` repository variable is `true`.
+The GitHub Actions workflow verifies on every PR/push. The `Deploy staging
+Worker` job runs on `staging` pushes only when the `CF_DEPLOY_ENABLED`
+repository variable is `true` and the required staging deploy secrets are
+configured. The staging deploy secrets were added on 2026-12-24 and a
+workflow-triggered staging deploy succeeded, so automated deploys are the
+standard; the manual path in `docs/STAGING.md#deploy-automation-kid-2630`
+remains the fallback and rollback path.
 
 ### Logs and cron
 
@@ -190,6 +195,17 @@ founder signs off on staging.
    cacheable route appears.
 6. **Image optimization:** the app uses `<img>` today, so no `IMAGES` binding is
    configured. Add one if `next/image` is adopted.
+7. **RLS policy for new tables (KID-2575):** production reaches Postgres as
+   `kiddy_hyperdrive`, which is **not** the table owner, so RLS is *not*
+   bypassed there (staging/local connect as the `postgres` owner and never see
+   this). Every production app table needs the permissive
+   `kiddy_app_rw` policy for `kiddy_hyperdrive`; tables added after the original
+   provisioning missed it and silently read empty / rejected writes with
+   `42501`. When a migration enables RLS on a new table, add the policy in the
+   same production repair (see
+   [`supabase/repairs/2026-12-12_kid2575_app_role_rls_policies.sql`](../supabase/repairs/2026-12-12_kid2575_app_role_rls_policies.sql)).
+   That repair is idempotent and backfills every RLS-enabled table that lacks
+   the policy.
 
 ## Production cutover (executed 2026-11-22)
 

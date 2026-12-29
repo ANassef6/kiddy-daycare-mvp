@@ -1,0 +1,108 @@
+[
+ {
+  "label": "who",
+  "ok": true,
+  "rows": [
+   {
+    "usr": "kiddy_hyperdrive",
+    "db": "postgres"
+   }
+  ],
+  "rowCount": 1
+ },
+ {
+  "label": "bypassrls",
+  "ok": true,
+  "rows": [
+   {
+    "rolname": "kiddy_hyperdrive",
+    "rolbypassrls": false,
+    "rolsuper": false
+   }
+  ],
+  "rowCount": 1
+ },
+ {
+  "label": "five_policies",
+  "ok": true,
+  "rows": [
+   {
+    "table_name": "bulk_upload",
+    "rls": true,
+    "app_rw_policies": 1
+   },
+   {
+    "table_name": "closing_day",
+    "rls": true,
+    "app_rw_policies": 1
+   },
+   {
+    "table_name": "message_thread_view_log",
+    "rls": true,
+    "app_rw_policies": 1
+   },
+   {
+    "table_name": "role",
+    "rls": true,
+    "app_rw_policies": 1
+   },
+   {
+    "table_name": "staff_schedule_room",
+    "rls": true,
+    "app_rw_policies": 1
+   }
+  ],
+  "rowCount": 5
+ },
+ {
+  "label": "still_missing",
+  "ok": true,
+  "rows": [],
+  "rowCount": 0
+ },
+ {
+  "label": "role_rows",
+  "ok": true,
+  "rows": [
+   {
+    "n": 1
+   }
+  ],
+  "rowCount": 1
+ },
+ {
+  "label": "role_cols",
+  "ok": true,
+  "rows": [
+   {
+    "column_name": "id",
+    "data_type": "text"
+   },
+   {
+    "column_name": "institute_id",
+    "data_type": "text"
+   },
+   {
+    "column_name": "name",
+    "data_type": "text"
+   },
+   {
+    "column_name": "is_system",
+    "data_type": "smallint"
+   },
+   {
+    "column_name": "permissions",
+    "data_type": "text"
+   },
+   {
+    "column_name": "created_at",
+    "data_type": "timestamp with time zone"
+   }
+  ],
+  "rowCount": 6
+ },
+ {
+  "label": "insert_probe",
+  "ok": true
+ }
+]

@@ -107,7 +107,7 @@ describe("the Account billing tab under Tools (owner-only)", () => {
       expect(own).toBeDefined();
       expect(own.label).toBe(dict.nav.accountBilling);
 
-      for (const role of ["admin", "staff", "carer", "parent"] as const) {
+      for (const role of ["admin", "staff", "parent"] as const) {
         const group = toolsGroup(dict, role);
         if (role !== "admin") {
           // No Tools group at all — the isAdminRole gate is unchanged.

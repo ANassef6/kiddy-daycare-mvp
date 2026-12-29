@@ -1,0 +1,416 @@
+{
+  "base": "https://staging.kiddyapp.net",
+  "startedAt": "2026-12-01T11:46:34.394Z",
+  "finishedAt": "2026-12-01T11:49:25.838Z",
+  "runs": {
+    "owner": {
+      "login": {
+        "url": "https://staging.kiddyapp.net/portal/dashboard",
+        "title": "Founder Test Daycare \u2014 childcare, in your pocket"
+      },
+      "pages": [
+        {
+          "path": "/portal/dashboard",
+          "dir": "ltr",
+          "lang": "en",
+          "title": "Founder Test Daycare \u2014 childcare, in your pocket",
+          "violations": 0,
+          "console": 0,
+          "error": null
+        },
+        {
+          "path": "/portal/children",
+          "dir": "ltr",
+          "lang": "en",
+          "title": "Founder Test Daycare \u2014 childcare, in your pocket",
+          "violations": 0,
+          "console": 0,
+          "error": null
+        },
+        {
+          "path": "/portal/newsfeed",
+          "dir": "ltr",
+          "lang": "en",
+          "title": "Founder Test Daycare \u2014 childcare, in your pocket",
+          "violations": 0,
+          "console": 0,
+          "error": null
+        },
+        {
+          "path": "/portal/messages",
+          "dir": "ltr",
+          "lang": "en",
+          "title": "Founder Test Daycare \u2014 childcare, in your pocket",
+          "violations": 0,
+          "console": 0,
+          "error": null
+        },
+        {
+          "path": "/portal/drive",
+          "dir": "ltr",
+          "lang": "en",
+          "title": "Founder Test Daycare \u2014 childcare, in your pocket",
+          "violations": 0,
+          "console": 0,
+          "error": null
+        },
+        {
+          "path": "/portal/attendance",
+          "dir": "ltr",
+          "lang": "en",
+          "title": "Founder Test Daycare \u2014 childcare, in your pocket",
+          "violations": 0,
+          "console": 0,
+          "error": null
+        },
+        {
+          "path": "/portal/rooms",
+          "dir": "ltr",
+          "lang": "en",
+          "title": "Founder Test Daycare \u2014 childcare, in your pocket",
+          "violations": 0,
+          "console": 0,
+          "error": null
+        },
+        {
+          "path": "/portal/staff",
+          "dir": "ltr",
+          "lang": "en",
+          "title": "Founder Test Daycare \u2014 childcare, in your pocket",
+          "violations": 0,
+          "console": 0,
+          "error": null
+        },
+        {
+          "path": "/portal/account",
+          "dir": "ltr",
+          "lang": "en",
+          "title": "Founder Test Daycare \u2014 childcare, in your pocket",
+          "violations": 0,
+          "console": 0,
+          "error": null
+        },
+        {
+          "path": "/portal/account-billing",
+          "dir": "ltr",
+          "lang": "en",
+          "title": "Founder Test Daycare \u2014 childcare, in your pocket",
+          "violations": 0,
+          "console": 0,
+          "error": null
+        },
+        {
+          "path": "/portal/finance",
+          "dir": "ltr",
+          "lang": "en",
+          "title": "Founder Test Daycare \u2014 childcare, in your pocket",
+          "violations": 0,
+          "console": 0,
+          "error": null
+        },
+        {
+          "path": "/portal/report-center",
+          "dir": "ltr",
+          "lang": "en",
+          "title": "Founder Test Daycare \u2014 childcare, in your pocket",
+          "violations": 0,
+          "console": 0,
+          "error": null
+        },
+        {
+          "path": "/portal/settings",
+          "dir": "ltr",
+          "lang": "en",
+          "title": "Founder Test Daycare \u2014 childcare, in your pocket",
+          "violations": 0,
+          "console": 0,
+          "error": null
+        },
+        {
+          "path": "/portal/tags",
+          "dir": "ltr",
+          "lang": "en",
+          "title": "Founder Test Daycare \u2014 childcare, in your pocket",
+          "violations": 0,
+          "console": 0,
+          "error": null
+        }
+      ],
+      "chatwoot": {
+        "script": true,
+        "iframe": true,
+        "bubble": true
+      },
+      "serviceWorker": {
+        "ok": true,
+        "scope": "https://staging.kiddyapp.net/"
+      },
+      "presign": {
+        "status": 200,
+        "hasUploadUrl": true,
+        "ref": "r2-private:messages/mwmgz2us-lrvm80et/7d",
+        "error": null
+      },
+      "export": {
+        "status": 200,
+        "type": "text/csv; charset=utf-8"
+      },
+      "httpErrors": [],
+      "pageErrors": [],
+      "mediaResponses": {
+        "chatwoot.kiddyapp.net 200": 373,
+        "staging.kiddyapp.net 200": 17,
+        "chatwoot.kiddyapp.net 204": 16,
+        "85c675833ff17bc65e8b5b5ae43455cd.r2.cloudflarestorage.com 200": 7,
+        "85c675833ff17bc65e8b5b5ae43455cd.r2.cloudflarestorage.com 206": 6,
+        "pjubkhhuccoqboypgpty.supabase.co 200": 3,
+        "pjubkhhuccoqboypgpty.supabase.co 206": 2
+      }
+    },
+    "parent": {
+      "login": {
+        "url": "https://staging.kiddyapp.net/child",
+        "title": "Founder Test Daycare \u2014 childcare, in your pocket"
+      },
+      "pages": [
+        {
+          "path": "/child",
+          "dir": "ltr",
+          "lang": "en",
+          "title": "Founder Test Daycare \u2014 childcare, in your pocket",
+          "violations": 0,
+          "console": 0,
+          "error": null
+        },
+        {
+          "path": "/child/newsfeed",
+          "dir": "ltr",
+          "lang": "en",
+          "title": "Founder Test Daycare \u2014 childcare, in your pocket",
+          "violations": 0,
+          "console": 0,
+          "error": null
+        },
+        {
+          "path": "/child/messages",
+          "dir": "ltr",
+          "lang": "en",
+          "title": "Founder Test Daycare \u2014 childcare, in your pocket",
+          "violations": 0,
+          "console": 0,
+          "error": null
+        },
+        {
+          "path": "/child/drive",
+          "dir": "ltr",
+          "lang": "en",
+          "title": "Founder Test Daycare \u2014 childcare, in your pocket",
+          "violations": 0,
+          "console": 0,
+          "error": null
+        },
+        {
+          "path": "/child/notifications",
+          "dir": "ltr",
+          "lang": "en",
+          "title": "Founder Test Daycare \u2014 childcare, in your pocket",
+          "violations": 0,
+          "console": 0,
+          "error": null
+        },
+        {
+          "path": "/child/incidents",
+          "dir": "ltr",
+          "lang": "en",
+          "title": "Founder Test Daycare \u2014 childcare, in your pocket",
+          "violations": 0,
+          "console": 0,
+          "error": null
+        },
+        {
+          "path": "/child/consents",
+          "dir": "ltr",
+          "lang": "en",
+          "title": "Founder Test Daycare \u2014 childcare, in your pocket",
+          "violations": 0,
+          "console": 0,
+          "error": null
+        },
+        {
+          "path": "/child/forms",
+          "dir": "ltr",
+          "lang": "en",
+          "title": "Founder Test Daycare \u2014 childcare, in your pocket",
+          "violations": 0,
+          "console": 0,
+          "error": null
+        }
+      ],
+      "chatwoot": {
+        "script": true,
+        "iframe": true,
+        "bubble": true
+      },
+      "serviceWorker": {
+        "ok": true,
+        "scope": "https://staging.kiddyapp.net/"
+      },
+      "presign": {
+        "status": 200,
+        "hasUploadUrl": true,
+        "ref": "r2-private:messages/mwmgz2us-lrvm80et/01",
+        "error": null
+      },
+      "export": {
+        "status": 200,
+        "type": "text/csv; charset=utf-8"
+      },
+      "httpErrors": [],
+      "pageErrors": [],
+      "mediaResponses": {
+        "chatwoot.kiddyapp.net 200": 235,
+        "staging.kiddyapp.net 200": 11,
+        "chatwoot.kiddyapp.net 204": 10,
+        "85c675833ff17bc65e8b5b5ae43455cd.r2.cloudflarestorage.com 206": 4,
+        "85c675833ff17bc65e8b5b5ae43455cd.r2.cloudflarestorage.com 200": 1,
+        "pjubkhhuccoqboypgpty.supabase.co 206": 2,
+        "pjubkhhuccoqboypgpty.supabase.co 200": 2
+      }
+    },
+    "admin": {
+      "login": {
+        "url": "https://staging.kiddyapp.net/platform",
+        "title": "Kiddy \u2014 childcare, in your pocket"
+      },
+      "pages": [
+        {
+          "path": "/platform",
+          "dir": "ltr",
+          "lang": "en",
+          "title": "Kiddy \u2014 childcare, in your pocket",
+          "violations": 0,
+          "console": 0,
+          "error": null
+        },
+        {
+          "path": "/platform/daycares",
+          "dir": "ltr",
+          "lang": "en",
+          "title": "Kiddy \u2014 childcare, in your pocket",
+          "violations": 0,
+          "console": 0,
+          "error": null
+        },
+        {
+          "path": "/platform/pricing",
+          "dir": "ltr",
+          "lang": "en",
+          "title": "Kiddy \u2014 childcare, in your pocket",
+          "violations": 0,
+          "console": 0,
+          "error": null
+        }
+      ],
+      "chatwoot": {
+        "script": true,
+        "iframe": true,
+        "bubble": true
+      },
+      "serviceWorker": {
+        "ok": true,
+        "scope": "https://staging.kiddyapp.net/"
+      },
+      "presign": {
+        "status": 403,
+        "hasUploadUrl": false,
+        "ref": null,
+        "error": "forbidden"
+      },
+      "export": {
+        "status": 200,
+        "type": "text/csv; charset=utf-8"
+      },
+      "httpErrors": [
+        {
+          "status": 403,
+          "url": "https://staging.kiddyapp.net/api/media/presign"
+        }
+      ],
+      "pageErrors": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "mediaResponses": {
+        "chatwoot.kiddyapp.net 200": 119,
+        "staging.kiddyapp.net 200": 6,
+        "chatwoot.kiddyapp.net 204": 5
+      }
+    },
+    "ownerAr": {
+      "login": {
+        "url": "https://staging.kiddyapp.net/portal/dashboard"
+      },
+      "pages": [
+        {
+          "path": "/portal/dashboard",
+          "dir": "ltr",
+          "lang": "en",
+          "title": "Founder Test Daycare \u2014 childcare, in your pocket",
+          "violations": 0,
+          "console": 0,
+          "error": null
+        },
+        {
+          "path": "/portal/children",
+          "dir": "ltr",
+          "lang": "en",
+          "title": "Founder Test Daycare \u2014 childcare, in your pocket",
+          "violations": 0,
+          "console": 0,
+          "error": null
+        },
+        {
+          "path": "/portal/newsfeed",
+          "dir": "ltr",
+          "lang": "en",
+          "title": "Founder Test Daycare \u2014 childcare, in your pocket",
+          "violations": 0,
+          "console": 0,
+          "error": null
+        }
+      ],
+      "chatwoot": null,
+      "serviceWorker": null,
+      "presign": null,
+      "export": null,
+      "httpErrors": [],
+      "pageErrors": [],
+      "mediaResponses": {
+        "chatwoot.kiddyapp.net 200": 97,
+        "staging.kiddyapp.net 200": 5,
+        "chatwoot.kiddyapp.net 204": 4,
+        "85c675833ff17bc65e8b5b5ae43455cd.r2.cloudflarestorage.com 200": 4,
+        "85c675833ff17bc65e8b5b5ae43455cd.r2.cloudflarestorage.com 206": 6,
+        "pjubkhhuccoqboypgpty.supabase.co 206": 2,
+        "pjubkhhuccoqboypgpty.supabase.co 200": 2
+      }
+    }
+  },
+  "probe": {
+    "inline": "ran (unsafe-inline still in scope)",
+    "external": "error/blocked",
+    "violations": [
+      {
+        "directive": "script-src-elem",
+        "blocked": "https://example.com/kid2536-csp-probe.js",
+        "document": "https://staging.kiddyapp.net/portal/dashboard",
+        "disposition": "enforce"
+      }
+    ],
+    "console": [
+      {
+        "type": "error",
+        "text": "Loading the script 'https://example.com/kid2536-csp-probe.js' violates the following Content Security Policy directive: \"script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com https://chatwoot.kiddyapp.net\". Note that 'script-src-elem' was not explicitly set, so 'script-src' is used as a fallback. The action has been blocked."
+      }
+    ]
+  }
+}

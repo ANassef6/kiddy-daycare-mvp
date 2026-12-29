@@ -6,9 +6,10 @@
 // into lib/store.ts registerCheckInOut (the user-facing pickup write both the
 // web action and the mobile route take):
 //
-//   - recipients = classroom-assigned teacher accounts (account.role
-//     staff|carer with a linked active staff row assigned to the child's
-//     room); owners/admins (unscoped managers), family links and pickup links
+//   - recipients = classroom-assigned staff accounts (account.role `staff`
+//     with a linked active staff row assigned to the child's room;
+//     KID-2566 merged the old separate `carer` role into `staff`);
+//     owners/admins (unscoped managers), family links and pickup links
 //     are never recipients,
 //   - a time change re-emits under a new ref; a SAME-VALUE retry (double tap,
 //     network retry, "set it again") dedupes on one (account, ref) row,
@@ -78,7 +79,7 @@ let pickupAccountId = "";
 async function createClassroomTeacher(opts: {
   tag: string;
   roomId: string;
-  accountRole: "staff" | "carer";
+  accountRole: "staff";
   staffRole?: string;
 }): Promise<string> {
   const staffId = `kid1385-staff-${opts.tag}-${Math.random().toString(36).slice(2, 8)}`;
@@ -120,10 +121,10 @@ beforeEach(async () => {
     (await queryGet("SELECT id FROM account WHERE email = 'trois4ever+admin@gmail.com'"))!.id
   );
 
-  // The child's classroom: one teacher (account role 'staff') and one carer
-  // (account role 'carer'), both assigned to room A.
+  // The child's classroom: two classroom staff accounts (account role
+  // 'staff' — KID-2566 merged the old 'carer' role), both assigned to room A.
   teacherId = await createClassroomTeacher({ tag: "teacher-a", roomId: roomAId, accountRole: "staff" });
-  carerId = await createClassroomTeacher({ tag: "carer-a", roomId: roomAId, accountRole: "carer" });
+  carerId = await createClassroomTeacher({ tag: "carer-a", roomId: roomAId, accountRole: "staff" });
   // A teacher assigned OUTSIDE the child's classroom (Preschool).
   teacherOtherRoomId = await createClassroomTeacher({ tag: "teacher-b", roomId: roomB, accountRole: "staff" });
 

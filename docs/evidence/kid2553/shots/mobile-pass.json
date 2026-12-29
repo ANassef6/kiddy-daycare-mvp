@@ -1,0 +1,280 @@
+{
+  "base": "http://127.0.0.1:4620",
+  "width": 360,
+  "height": 800,
+  "results": [
+    {
+      "locale": "en",
+      "day": "today",
+      "status": 200,
+      "ok": true,
+      "dir": "ltr",
+      "clientWidth": 360,
+      "scrollWidth": 360,
+      "bodyScrollWidth": 360,
+      "offenders": [
+        {
+          "el": "a.skip-link \"Skip to content\"",
+          "left": -9999,
+          "right": -9823,
+          "width": 176,
+          "overflow": 9999
+        },
+        {
+          "el": "button \"Incidents & accidents\"",
+          "left": 1372,
+          "right": 1577,
+          "width": 204,
+          "overflow": 1217
+        },
+        {
+          "el": "button \"Learning history\"",
+          "left": 1206,
+          "right": 1368,
+          "width": 162,
+          "overflow": 1008
+        },
+        {
+          "el": "button \"Invoices\"",
+          "left": 1107,
+          "right": 1202,
+          "width": 95,
+          "overflow": 842
+        },
+        {
+          "el": "button \"Schedules (Beta)\"",
+          "left": 940,
+          "right": 1103,
+          "width": 162,
+          "overflow": 743
+        },
+        {
+          "el": "button \"Signed documents & consents\"",
+          "left": 681,
+          "right": 936,
+          "width": 255,
+          "overflow": 576
+        },
+        {
+          "el": "button \"Media (1)\"",
+          "left": 574,
+          "right": 677,
+          "width": 104,
+          "overflow": 317
+        },
+        {
+          "el": "button \"Pickup & family contacts\"",
+          "left": 340,
+          "right": 570,
+          "width": 230,
+          "overflow": 210
+        }
+      ]
+    },
+    {
+      "locale": "en",
+      "day": "2026-11-28",
+      "status": 200,
+      "ok": true,
+      "dir": "ltr",
+      "clientWidth": 360,
+      "scrollWidth": 360,
+      "bodyScrollWidth": 360,
+      "offenders": [
+        {
+          "el": "a.skip-link \"Skip to content\"",
+          "left": -9999,
+          "right": -9823,
+          "width": 176,
+          "overflow": 9999
+        },
+        {
+          "el": "button \"Incidents & accidents\"",
+          "left": 1423,
+          "right": 1627,
+          "width": 204,
+          "overflow": 1267
+        },
+        {
+          "el": "button \"Learning history\"",
+          "left": 1256,
+          "right": 1419,
+          "width": 162,
+          "overflow": 1059
+        },
+        {
+          "el": "button \"Invoices\"",
+          "left": 1157,
+          "right": 1252,
+          "width": 95,
+          "overflow": 892
+        },
+        {
+          "el": "button \"Schedules (Beta)\"",
+          "left": 991,
+          "right": 1153,
+          "width": 162,
+          "overflow": 793
+        },
+        {
+          "el": "button \"Signed documents & consents\"",
+          "left": 732,
+          "right": 987,
+          "width": 255,
+          "overflow": 627
+        },
+        {
+          "el": "button \"Media (1)\"",
+          "left": 624,
+          "right": 728,
+          "width": 104,
+          "overflow": 368
+        },
+        {
+          "el": "button \"Pickup & family contacts\"",
+          "left": 390,
+          "right": 620,
+          "width": 230,
+          "overflow": 260
+        }
+      ]
+    },
+    {
+      "locale": "ar",
+      "day": "today",
+      "status": 200,
+      "ok": true,
+      "dir": "rtl",
+      "clientWidth": 360,
+      "scrollWidth": 360,
+      "bodyScrollWidth": 360,
+      "offenders": [
+        {
+          "el": "a.skip-link \"تخطَّ إلى المحتوى\"",
+          "left": 10228,
+          "right": 10359,
+          "width": 131,
+          "overflow": 9999
+        },
+        {
+          "el": "button \"الحوادث والإصابات\"",
+          "left": -916,
+          "right": -781,
+          "width": 134,
+          "overflow": 916
+        },
+        {
+          "el": "button \"سجل التعلّم\"",
+          "left": -777,
+          "right": -678,
+          "width": 99,
+          "overflow": 777
+        },
+        {
+          "el": "button \"الفواتير\"",
+          "left": -674,
+          "right": -597,
+          "width": 77,
+          "overflow": 674
+        },
+        {
+          "el": "button \"الجداول (تجريبي)\"",
+          "left": -593,
+          "right": -469,
+          "width": 123,
+          "overflow": 593
+        },
+        {
+          "el": "button \"المستندات والموافقات الموقعة\"",
+          "left": -465,
+          "right": -260,
+          "width": 206,
+          "overflow": 465
+        },
+        {
+          "el": "button \"الوسائط (1)\"",
+          "left": -256,
+          "right": -145,
+          "width": 111,
+          "overflow": 256
+        },
+        {
+          "el": "button \"الاستلام وجهات اتصال العائلة\"",
+          "left": -141,
+          "right": 73,
+          "width": 214,
+          "overflow": 141
+        }
+      ]
+    },
+    {
+      "locale": "ar",
+      "day": "2026-11-28",
+      "status": 200,
+      "ok": true,
+      "dir": "rtl",
+      "clientWidth": 360,
+      "scrollWidth": 360,
+      "bodyScrollWidth": 360,
+      "offenders": [
+        {
+          "el": "a.skip-link \"تخطَّ إلى المحتوى\"",
+          "left": 10228,
+          "right": 10359,
+          "width": 131,
+          "overflow": 9999
+        },
+        {
+          "el": "button \"الحوادث والإصابات\"",
+          "left": -991,
+          "right": -857,
+          "width": 134,
+          "overflow": 991
+        },
+        {
+          "el": "button \"سجل التعلّم\"",
+          "left": -853,
+          "right": -753,
+          "width": 99,
+          "overflow": 853
+        },
+        {
+          "el": "button \"الفواتير\"",
+          "left": -749,
+          "right": -672,
+          "width": 77,
+          "overflow": 749
+        },
+        {
+          "el": "button \"الجداول (تجريبي)\"",
+          "left": -668,
+          "right": -545,
+          "width": 123,
+          "overflow": 668
+        },
+        {
+          "el": "button \"المستندات والموافقات الموقعة\"",
+          "left": -541,
+          "right": -335,
+          "width": 206,
+          "overflow": 541
+        },
+        {
+          "el": "button \"الوسائط (1)\"",
+          "left": -331,
+          "right": -221,
+          "width": 111,
+          "overflow": 331
+        },
+        {
+          "el": "button \"الاستلام وجهات اتصال العائلة\"",
+          "left": -217,
+          "right": -2,
+          "width": 214,
+          "overflow": 217
+        }
+      ]
+    }
+  ],
+  "consoleErrors": []
+}

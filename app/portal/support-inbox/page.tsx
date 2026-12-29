@@ -5,6 +5,7 @@ import { requireSession } from "@/lib/require";
 import { listSupportTickets } from "@/lib/store";
 import { firstInstituteId } from "@/lib/helpers";
 import { setTicketStatusAction } from "@/lib/actions";
+import InlineSelectForm from "@/components/InlineSelectForm";
 import { i18nForAccount } from "@/lib/i18n-session";
 import { fmtDateFor, tr } from "@/lib/i18n";
 
@@ -37,15 +38,20 @@ export default async function PortalSupportInboxPage() {
               <p className="small mt-2">{t.body}</p>
             </div>
           </div>
-          <form action={setTicketStatusAction} className="mt-2 row">
-            <input type="hidden" name="ticketId" value={t.id} />
-            <select className="select small" name="status" style={{ width: 160 }}>
-              <option value="open" selected={t.status === "open"}>{tr(dict, "supportInbox.statusOpen")}</option>
-              <option value="answered" selected={t.status === "answered"}>{tr(dict, "supportInbox.statusAnswered")}</option>
-              <option value="closed" selected={t.status === "closed"}>{tr(dict, "supportInbox.statusClosed")}</option>
-            </select>
-            <button className="btn btn-ghost small" type="submit">{tr(dict, "supportInbox.update")}</button>
-          </form>
+          <InlineSelectForm
+            action={setTicketStatusAction}
+            hiddenFields={{ ticketId: String(t.id) }}
+            options={[
+              { value: "open", label: tr(dict, "supportInbox.statusOpen") },
+              { value: "answered", label: tr(dict, "supportInbox.statusAnswered") },
+              { value: "closed", label: tr(dict, "supportInbox.statusClosed") },
+            ]}
+            defaultValue={String(t.status ?? "open")}
+            submitLabel={tr(dict, "supportInbox.update")}
+            dict={dict}
+            className="mt-2 row"
+            selectStyle={{ width: 160 }}
+          />
         </div>
       ))}
     </div>

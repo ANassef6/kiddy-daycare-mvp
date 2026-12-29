@@ -1,0 +1,501 @@
+{
+  "identity": [
+    {
+      "current_user": "kiddy_hyperdrive",
+      "session_user": "kiddy_hyperdrive",
+      "current_database": "postgres"
+    }
+  ],
+  "schema_privs": [
+    {
+      "usage": true,
+      "create_priv": false
+    }
+  ],
+  "role_table_privs": [
+    {
+      "sel": true,
+      "ins": true,
+      "upd": true,
+      "del": true
+    }
+  ],
+  "role_rls": [
+    {
+      "relrowsecurity": true,
+      "relforcerowsecurity": false
+    }
+  ],
+  "role_policies": [],
+  "role_grants": [
+    {
+      "grantee": "kiddy_hyperdrive",
+      "privilege_type": "DELETE"
+    },
+    {
+      "grantee": "kiddy_hyperdrive",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "kiddy_hyperdrive",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "kiddy_hyperdrive",
+      "privilege_type": "UPDATE"
+    }
+  ],
+  "role_bypassrls": [
+    {
+      "rolname": "kiddy_hyperdrive",
+      "rolbypassrls": false,
+      "rolsuper": false
+    }
+  ],
+  "migrations": [
+    {
+      "n": 75,
+      "latest": "0070_kid2569_communication_settings.sql"
+    }
+  ],
+  "role_rows": [
+    {
+      "n": 0
+    }
+  ],
+  "rls_enabled_tables": [
+    {
+      "table_name": "account",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 3
+    },
+    {
+      "table_name": "activation_resend_log",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 1
+    },
+    {
+      "table_name": "attendance_schedule",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 1
+    },
+    {
+      "table_name": "audit_event",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 1
+    },
+    {
+      "table_name": "billing_plan",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 2
+    },
+    {
+      "table_name": "branch",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 1
+    },
+    {
+      "table_name": "branch_billing",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 1
+    },
+    {
+      "table_name": "bulk_upload",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 0
+    },
+    {
+      "table_name": "bus_event",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 1
+    },
+    {
+      "table_name": "check_in",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 3
+    },
+    {
+      "table_name": "child",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 2
+    },
+    {
+      "table_name": "child_billing",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 1
+    },
+    {
+      "table_name": "child_health",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 1
+    },
+    {
+      "table_name": "child_status",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 1
+    },
+    {
+      "table_name": "child_tag",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 1
+    },
+    {
+      "table_name": "closing_day",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 0
+    },
+    {
+      "table_name": "consent_request",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 3
+    },
+    {
+      "table_name": "contact",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 2
+    },
+    {
+      "table_name": "contact_request",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 2
+    },
+    {
+      "table_name": "curriculum_area",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 1
+    },
+    {
+      "table_name": "curriculum_learning_point",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 1
+    },
+    {
+      "table_name": "curriculum_milestone",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 1
+    },
+    {
+      "table_name": "daily_report",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 2
+    },
+    {
+      "table_name": "daycare_billing",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 1
+    },
+    {
+      "table_name": "daycare_contract",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 1
+    },
+    {
+      "table_name": "daycare_invoice",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 1
+    },
+    {
+      "table_name": "drive_file",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 1
+    },
+    {
+      "table_name": "enhancement_request",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 1
+    },
+    {
+      "table_name": "enrollment",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 1
+    },
+    {
+      "table_name": "event",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 1
+    },
+    {
+      "table_name": "family_member",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 2
+    },
+    {
+      "table_name": "form_response",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 1
+    },
+    {
+      "table_name": "form_template",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 1
+    },
+    {
+      "table_name": "homework",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 1
+    },
+    {
+      "table_name": "incident_report",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 3
+    },
+    {
+      "table_name": "institute",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 2
+    },
+    {
+      "table_name": "invite",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 1
+    },
+    {
+      "table_name": "invoice",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 2
+    },
+    {
+      "table_name": "learning_observation",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 1
+    },
+    {
+      "table_name": "media",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 1
+    },
+    {
+      "table_name": "media_event",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 1
+    },
+    {
+      "table_name": "message",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 1
+    },
+    {
+      "table_name": "message_thread",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 1
+    },
+    {
+      "table_name": "message_thread_participant",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 1
+    },
+    {
+      "table_name": "message_thread_view_log",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 0
+    },
+    {
+      "table_name": "newsfeed_comment",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 2
+    },
+    {
+      "table_name": "newsfeed_like",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 1
+    },
+    {
+      "table_name": "newsfeed_post",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 2
+    },
+    {
+      "table_name": "newsfeed_tag",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 2
+    },
+    {
+      "table_name": "notification",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 1
+    },
+    {
+      "table_name": "notification_pref",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 1
+    },
+    {
+      "table_name": "payment",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 2
+    },
+    {
+      "table_name": "payment_method",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 2
+    },
+    {
+      "table_name": "platform_access_log",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 1
+    },
+    {
+      "table_name": "platform_setting",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 1
+    },
+    {
+      "table_name": "pricing_band",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 1
+    },
+    {
+      "table_name": "pricing_config",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 1
+    },
+    {
+      "table_name": "push_subscription",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 1
+    },
+    {
+      "table_name": "role",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 0
+    },
+    {
+      "table_name": "room",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 2
+    },
+    {
+      "table_name": "schema_migrations",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 1
+    },
+    {
+      "table_name": "staff",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 1
+    },
+    {
+      "table_name": "staff_room",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 1
+    },
+    {
+      "table_name": "staff_schedule",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 1
+    },
+    {
+      "table_name": "staff_schedule_room",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 0
+    },
+    {
+      "table_name": "staff_status",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 1
+    },
+    {
+      "table_name": "supply_request",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 1
+    },
+    {
+      "table_name": "support_ticket",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 1
+    },
+    {
+      "table_name": "tag",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 1
+    },
+    {
+      "table_name": "tool_usage_event",
+      "rls": true,
+      "owner": "postgres",
+      "policies": 1
+    }
+  ],
+  "tables_missing_app_policy": [
+    "bulk_upload",
+    "closing_day",
+    "message_thread_view_log",
+    "role",
+    "staff_schedule_room"
+  ],
+  "missing_grants": [],
+  "insert_probe": {
+    "ok": false,
+    "code": "42501",
+    "message": "new row violates row-level security policy for table \"role\""
+  }
+}

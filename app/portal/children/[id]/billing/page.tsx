@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { requireSession } from "@/lib/require";
 import { getChild,listChildBilling, isChildInScope, getInstitute } from "@/lib/store";
 import { addChildBillingAction, updateBillingStatusAction } from "@/lib/actions";
+import InlineSelectForm from "@/components/InlineSelectForm";
 import { DEFAULT_CURRENCY, SUPPORTED_CURRENCIES, normalizeCurrency } from "@/lib/currency";
 import { i18nForAccount } from "@/lib/i18n-session";
 import { tr, fmtDateFor } from "@/lib/i18n";
@@ -154,7 +155,7 @@ export default async function ChildBillingPage(
       {bills.length === 0 ? (
         <p className="muted small">{tr(dict, "childBilling.noBillingRecords")}</p>
       ) : (
-        <table className="data">
+        <table className="data table-wide">
           <thead>
             <tr>
               <th>{tr(dict, "common.description")}</th>
@@ -171,26 +172,31 @@ export default async function ChildBillingPage(
           <tbody>
             {bills.map((b: any) => (
               <tr key={b.id}>
-                <td><strong>{b.description}</strong></td>
-                <td><strong>{money(Number(b.amount_cents) || 0, b.currency)}</strong></td>
-                <td className="small">{b.period ?? "—"}</td>
-                <td className="small">{b.due_date ?? "—"}</td>
-                <td>
-                  <form action={updateBillingStatusAction} className="row" style={{ gap: 6, alignItems: "center" }}>
-                    <input type="hidden" name="billingId" value={b.id} />
-                    <input type="hidden" name="childId" value={child.id} />
-                    <select className="select" name="status" defaultValue={b.status} style={{ maxWidth: 120, padding: "4px 8px", fontSize: 13 }}>
-                      {STATUSES.map((s) => <option key={s} value={s}>{billingStatusLabel(s, dict)}</option>)}
-                    </select>
-                    <button className="btn btn-ghost" type="submit" style={{ fontSize: 12, padding: "4px 10px" }}>{tr(dict, "childBilling.updateBtn")}</button>
-                  </form>
+                <td data-label={tr(dict, "common.description")}><strong>{b.description}</strong></td>
+                <td data-label={tr(dict, "childBilling.colAmount")}><strong>{money(Number(b.amount_cents) || 0, b.currency)}</strong></td>
+                <td className="small" data-label={tr(dict, "childBilling.colPeriod")}>{b.period ?? "—"}</td>
+                <td className="small" data-label={tr(dict, "accountBilling.colDue")}>{b.due_date ?? "—"}</td>
+                <td data-label={tr(dict, "common.status")}>
+                  <InlineSelectForm
+                    action={updateBillingStatusAction}
+                    hiddenFields={{ billingId: String(b.id), childId: String(child.id) }}
+                    options={STATUSES.map((s) => ({ value: s, label: billingStatusLabel(s, dict) }))}
+                    defaultValue={String(b.status ?? "pending")}
+                    submitLabel={tr(dict, "childBilling.updateBtn")}
+                    dict={dict}
+                    className="row"
+                    style={{ gap: 6, alignItems: "center" }}
+                    selectStyle={{ maxWidth: 120, padding: "4px 8px", fontSize: 13 }}
+                    buttonClassName="btn btn-ghost"
+                    buttonStyle={{ fontSize: 12, padding: "4px 10px" }}
+                  />
                 </td>
-                <td className="small">
+                <td className="small" data-label={tr(dict, "childBilling.colPay")}>
                   {b.payment_link ? (
                     <a href={String(b.payment_link)} target="_blank" rel="noreferrer">{tr(dict, "child.payWithInstapay")}</a>
                   ) : "—"}
                 </td>
-                <td className="small">
+                <td className="small" data-label={tr(dict, "childBilling.colProof")}>
                   {/* KID-489 item 3 (KID-492): the parent's uploaded proof,
                       visible to the center admin — open the file, then keep
                       updating the invoice status through the control above.
@@ -205,8 +211,8 @@ export default async function ChildBillingPage(
                     </div>
                   ) : "—"}
                 </td>
-                <td className="small">{fmtDateFor(billingLocale, b.created_at, timeZone)}</td>
-                <td>
+                <td className="small" data-label={tr(dict, "childBilling.colCreated")}>{fmtDateFor(billingLocale, b.created_at, timeZone)}</td>
+                <td data-label={tr(dict, "childBilling.colBy")}>
                   <Attribution
                     locale={billingLocale}
                     timeZone={timeZone}

@@ -1,0 +1,104 @@
+{
+  "verifiedAt": "2026-12-18T07:33:51.034Z",
+  "base": "https://staging.kiddyapp.net",
+  "route": "/portal/settings (owner session)",
+  "chunks": [
+    {
+      "chunk": "1255-5c52f9904c02958a.js",
+      "path": "/_next/static/chunks/1255-5c52f9904c02958a.js",
+      "sha256": "c8511081406a364b066a10f4922ad5e1e9d5510f84657a6e31cfd571098eceff",
+      "remote": "c8511081406a364b066a10f4922ad5e1e9d5510f84657a6e31cfd571098eceff",
+      "status": 200,
+      "match": true
+    },
+    {
+      "chunk": "131-972f0532b9a4050b.js",
+      "path": "/_next/static/chunks/131-972f0532b9a4050b.js",
+      "sha256": "2d73e210179e8704599f20f911c79c9bcfee919a97ec17c12b74be01af0e49e0",
+      "remote": "2d73e210179e8704599f20f911c79c9bcfee919a97ec17c12b74be01af0e49e0",
+      "status": 200,
+      "match": true
+    },
+    {
+      "chunk": "2619-3c9e02e22d10480a.js",
+      "path": "/_next/static/chunks/2619-3c9e02e22d10480a.js",
+      "sha256": "7fe044bde88179fcddab68e119ff3f40e55f3a0ecd8cec7fc420b14c9f350f9b",
+      "remote": "7fe044bde88179fcddab68e119ff3f40e55f3a0ecd8cec7fc420b14c9f350f9b",
+      "status": 200,
+      "match": true
+    },
+    {
+      "chunk": "4bd1b696-f785427dddbba9fb.js",
+      "path": "/_next/static/chunks/4bd1b696-f785427dddbba9fb.js",
+      "sha256": "51a7146e32f6a18a96676813fd791cd1b0265c675292acb31196720ca9e79726",
+      "remote": "51a7146e32f6a18a96676813fd791cd1b0265c675292acb31196720ca9e79726",
+      "status": 200,
+      "match": true
+    },
+    {
+      "chunk": "9082-9d71f4fcf8661f03.js",
+      "path": "/_next/static/chunks/9082-9d71f4fcf8661f03.js",
+      "sha256": "3e4814c00eca1a020c8c2bd9a4ec9b0404a2e28781c682d64fe922aa93c09994",
+      "remote": "3e4814c00eca1a020c8c2bd9a4ec9b0404a2e28781c682d64fe922aa93c09994",
+      "status": 200,
+      "match": true
+    },
+    {
+      "chunk": "error-89940e0e28b85cd9.js",
+      "path": "/_next/static/chunks/app/error-89940e0e28b85cd9.js",
+      "sha256": "1d36084b2ca3928a81522b41562db17da46a4c2ae60471a60ec589080295e9fa",
+      "remote": "1d36084b2ca3928a81522b41562db17da46a4c2ae60471a60ec589080295e9fa",
+      "status": 200,
+      "match": true
+    },
+    {
+      "chunk": "layout-a8a3ab6d3c8c2bae.js",
+      "path": "/_next/static/chunks/app/layout-a8a3ab6d3c8c2bae.js",
+      "sha256": "1fa213157b5388190bf8c2464945a726f2fdd823902de7f9a5715436d25b0d4c",
+      "remote": "1fa213157b5388190bf8c2464945a726f2fdd823902de7f9a5715436d25b0d4c",
+      "status": 200,
+      "match": true
+    },
+    {
+      "chunk": "layout-6e4f79de9e70b888.js",
+      "path": "/_next/static/chunks/app/portal/layout-6e4f79de9e70b888.js",
+      "sha256": "e31aabb04311f9679e37e0152cc3991b89ec8ddd7feba932908be8717d22ecb9",
+      "remote": "e31aabb04311f9679e37e0152cc3991b89ec8ddd7feba932908be8717d22ecb9",
+      "status": 200,
+      "match": true
+    },
+    {
+      "chunk": "page-d4e13e41defe72a0.js",
+      "path": "/_next/static/chunks/app/portal/settings/page-d4e13e41defe72a0.js",
+      "sha256": "13c043245a1acfbe721b561edda0bcad39b2f7a8e0cbf0a59f3a768cae16aa03",
+      "remote": "13c043245a1acfbe721b561edda0bcad39b2f7a8e0cbf0a59f3a768cae16aa03",
+      "status": 200,
+      "match": true
+    },
+    {
+      "chunk": "main-app-eea7090e67793d8d.js",
+      "path": "/_next/static/chunks/main-app-eea7090e67793d8d.js",
+      "sha256": "a4aacfb4afb96e3f193572257869368248e047c28c83f379ff09911b77b42c08",
+      "remote": "a4aacfb4afb96e3f193572257869368248e047c28c83f379ff09911b77b42c08",
+      "status": 200,
+      "match": true
+    },
+    {
+      "chunk": "polyfills-42372ed130431b0a.js",
+      "path": "/_next/static/chunks/polyfills-42372ed130431b0a.js",
+      "sha256": "0973c1d64c88adc8e3c950410cb58b288f72118d5965b78049438deb8f2f9683",
+      "remote": "0973c1d64c88adc8e3c950410cb58b288f72118d5965b78049438deb8f2f9683",
+      "status": 200,
+      "match": true
+    },
+    {
+      "chunk": "webpack-d282787ed3063711.js",
+      "path": "/_next/static/chunks/webpack-d282787ed3063711.js",
+      "sha256": "1018f88d85b854078ec2de44898a9928e477ecb66e674734a3c2812311b95e7f",
+      "remote": "1018f88d85b854078ec2de44898a9928e477ecb66e674734a3c2812311b95e7f",
+      "status": 200,
+      "match": true
+    }
+  ],
+  "allMatch": true
+}

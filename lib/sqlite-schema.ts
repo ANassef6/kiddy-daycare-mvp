@@ -44,6 +44,12 @@ export function sqliteSchema(db: any): void {
     -- KID-1329: mirror of supabase/migrations/0042 — the center-level
     -- "Allow parents to check in/out" toggle. 0 = off, anything else = on.
     allow_parent_check_inout INTEGER NOT NULL DEFAULT 1,
+    -- KID-2570: the other three Parents settings toggles. Default ON so every
+    -- existing center keeps the behavior it had before the settings revamp.
+    -- 0 = off, anything else = on.
+    allow_parent_media_tagging INTEGER NOT NULL DEFAULT 1,
+    allow_parent_child_data INTEGER NOT NULL DEFAULT 1,
+    allow_parent_child_contacts INTEGER NOT NULL DEFAULT 1,
     default_currency TEXT NOT NULL DEFAULT 'EGP',
     instapay_url TEXT,
     -- KID-2503: premises latitude/longitude + radius. Both coordinates unset
@@ -51,6 +57,18 @@ export function sqliteSchema(db: any): void {
     premises_lat REAL,
     premises_lng REAL,
     geofence_radius_m INTEGER NOT NULL DEFAULT 150,
+    -- KID-2554: operator-managed Demo-enforcement exemption. 0 = the normal
+    -- KID-2552 limits apply; 1 = this daycare stays fully writable (trial
+    -- read-only state, room/child caps and the bus gate do not apply).
+    -- Mirror of supabase/migrations/0066.
+    demo_exempt INTEGER NOT NULL DEFAULT 0,
+    -- KID-2569: Communication settings. The newsfeed flag is the default for
+    -- NEW posts (a poster can override per post). Messaging flags default ON
+    -- to preserve current behavior; monitoring defaults OFF (opt-in).
+    newsfeed_comments_enabled INTEGER NOT NULL DEFAULT 1,
+    messaging_staff_parent_enabled INTEGER NOT NULL DEFAULT 1,
+    messaging_staff_staff_enabled INTEGER NOT NULL DEFAULT 1,
+    messaging_monitoring_enabled INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
@@ -80,11 +98,31 @@ export function sqliteSchema(db: any): void {
     full_name TEXT NOT NULL,
     role TEXT NOT NULL DEFAULT 'parent',
     staff_id TEXT,
+    -- KID-2571: mirror of supabase/migrations/0068 — the custom role assigned
+    -- to this staff-side account. NULL = the built-in account role (owner /
+    -- admin / staff) behaves exactly as before; nothing gains access it
+    -- didn't have. The owner is never assigned a role (implicitly all-access).
+    role_id TEXT REFERENCES role(id) ON DELETE SET NULL,
     pin TEXT,
     language TEXT NOT NULL DEFAULT 'en',
     auth_user_id TEXT,
     email_confirmed INTEGER NOT NULL DEFAULT 1,
     must_change_password INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  -- KID-2571: one custom role per institute. permissions is a JSON array of
+  -- page keys from the KID-2571 catalog (lib/permissions.ts), grouped by the
+  -- sidebar's main label in the role builder. is_system marks immutable
+  -- built-in rows (seeded only if ever needed — the built-in admin/staff
+  -- levels are constants today, not rows). Mirror of
+  -- supabase/migrations/0068.
+  CREATE TABLE IF NOT EXISTS role (
+    id TEXT PRIMARY KEY,
+    institute_id TEXT NOT NULL REFERENCES institute(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    is_system INTEGER NOT NULL DEFAULT 0,
+    permissions TEXT NOT NULL DEFAULT '[]',
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
@@ -223,6 +261,25 @@ export function sqliteSchema(db: any): void {
   );
   CREATE INDEX IF NOT EXISTS idx_bus_event_child ON bus_event (child_id, recorded_at DESC);
 
+  -- KID-2568: planned closing-day registry (mirror of
+  -- supabase/migrations/0068_kid2568_closing_days.sql). daycare- or
+  -- classroom-scoped single dates / inclusive date ranges; the legacy
+  -- institute.closing_days seed column is absorbed into these rows in code.
+  CREATE TABLE IF NOT EXISTS closing_day (
+    id TEXT PRIMARY KEY,
+    institute_id TEXT NOT NULL REFERENCES institute(id) ON DELETE CASCADE,
+    scope TEXT NOT NULL DEFAULT 'daycare',
+    room_id TEXT REFERENCES room(id) ON DELETE CASCADE,
+    start_date TEXT NOT NULL,
+    end_date TEXT NOT NULL,
+    title TEXT,
+    note TEXT,
+    created_by TEXT REFERENCES account(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_closing_day_institute ON closing_day (institute_id);
+  CREATE INDEX IF NOT EXISTS idx_closing_day_room ON closing_day (room_id);
+
   CREATE TABLE IF NOT EXISTS child_status (
     id TEXT PRIMARY KEY,
     child_id TEXT NOT NULL REFERENCES child(id) ON DELETE CASCADE,
@@ -259,6 +316,9 @@ export function sqliteSchema(db: any): void {
     account_id TEXT NOT NULL REFERENCES account(id) ON DELETE CASCADE,
     body TEXT NOT NULL,
     media_url TEXT,
+    -- KID-2569: per-post override of the center's newsfeed comments switch.
+    -- Defaulted from institute.newsfeed_comments_enabled at creation.
+    allow_comments INTEGER NOT NULL DEFAULT 1,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
@@ -313,6 +373,22 @@ export function sqliteSchema(db: any): void {
     archived_at TEXT,
     PRIMARY KEY (thread_id, account_id)
   );
+
+  -- KID-2569: monitoring audit trail — one row per owner/admin view of a
+  -- staff <-> parent thread on the monitoring surface (mirror of
+  -- supabase/migrations/0070_kid2569_communication_settings.sql).
+  CREATE TABLE IF NOT EXISTS message_thread_view_log (
+    id TEXT PRIMARY KEY,
+    institute_id TEXT NOT NULL REFERENCES institute(id) ON DELETE CASCADE,
+    thread_id TEXT NOT NULL REFERENCES message_thread(id) ON DELETE CASCADE,
+    viewer_account_id TEXT REFERENCES account(id) ON DELETE SET NULL,
+    viewer_name TEXT,
+    viewed_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_thread_view_log_institute
+    ON message_thread_view_log (institute_id, viewed_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_thread_view_log_thread
+    ON message_thread_view_log (thread_id, viewed_at DESC);
 
   -- KID-2543: idx_message_thread is created at the end, after message.thread_id
   -- is guaranteed to exist on legacy databases.
@@ -418,6 +494,9 @@ export function sqliteSchema(db: any): void {
     child_id TEXT REFERENCES child(id) ON DELETE CASCADE,
     answers_json TEXT NOT NULL DEFAULT '{}',
     status TEXT NOT NULL DEFAULT 'new',
+    -- KID-2587: per-respondent dedupe key ('account:<id>' / 'anon:<uuid>').
+    -- Legacy duplicate rows keep NULL and are kept (mirror of migration 0072).
+    respondent_key TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
@@ -491,6 +570,8 @@ export function sqliteSchema(db: any): void {
     learning_point_id TEXT REFERENCES curriculum_learning_point(id) ON DELETE SET NULL,
     milestone_id TEXT REFERENCES curriculum_milestone(id) ON DELETE SET NULL,
     recorded_at TEXT,
+    -- KID-2618: JSON array of { ref, name, kind } private media attachments.
+    attachments TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
@@ -838,7 +919,8 @@ export function sqliteSchema(db: any): void {
     ('demo.room_limit', '1'),
     ('demo.child_limit', '20'),
     ('demo.branded_app', '1'),
-    ('demo.bus_tracking', '1'),
+    -- KID-2552 (pricing plan v3 rule 10): bus tracking is excluded from Demo.
+    ('demo.bus_tracking', '0'),
     ('founding.enabled', '1'),
     ('founding.cap', '10'),
     ('founding.offer_days', '90'),
@@ -1070,10 +1152,6 @@ export function sqliteSchema(db: any): void {
   if (!roomCols.some((c) => c.name === "colour")) {
     db.exec("ALTER TABLE room ADD COLUMN colour TEXT NOT NULL DEFAULT '#3B82F6'");
   }
-  // KID-2481: mirror of supabase/migrations/0061_kid2481_room_photo.sql.
-  if (!roomCols.some((c) => c.name === "photo_url")) {
-    db.exec("ALTER TABLE room ADD COLUMN photo_url TEXT");
-  }
   // KID-2487: mirror of supabase/migrations/0058. Existing media rows have no
   // newsfeed post link (NULL) and keep rendering exactly as before.
   const mediaCols = db.prepare("PRAGMA table_info(media)").all() as { name: string }[];
@@ -1106,6 +1184,10 @@ export function sqliteSchema(db: any): void {
     db.exec("ALTER TABLE staff_schedule ADD COLUMN schedule_date TEXT");
     db.exec("CREATE INDEX IF NOT EXISTS idx_schedule_date ON staff_schedule (schedule_date)");
     db.exec("CREATE INDEX IF NOT EXISTS idx_schedule_staff_day ON staff_schedule (staff_id, day_of_week)");
+  }
+  // KID-2481: mirror of supabase/migrations/0061_kid2481_room_photo.sql.
+  if (!roomCols.some((c) => c.name === "photo_url")) {
+    db.exec("ALTER TABLE room ADD COLUMN photo_url TEXT");
   }
   // KID-2447 + KID-2448: mirror of the two migrations that add the
   // shared nullable check_in.source marker for databases created before it
@@ -1171,6 +1253,17 @@ export function sqliteSchema(db: any): void {
   if (!instCols.some((c) => c.name === "allow_parent_check_inout")) {
     db.exec("ALTER TABLE institute ADD COLUMN allow_parent_check_inout INTEGER NOT NULL DEFAULT 1");
   }
+  // KID-2570: mirror of supabase/migrations/0069 — the three new Parents
+  // settings toggles. Default ON for every existing center.
+  if (!instCols.some((c) => c.name === "allow_parent_media_tagging")) {
+    db.exec("ALTER TABLE institute ADD COLUMN allow_parent_media_tagging INTEGER NOT NULL DEFAULT 1");
+  }
+  if (!instCols.some((c) => c.name === "allow_parent_child_data")) {
+    db.exec("ALTER TABLE institute ADD COLUMN allow_parent_child_data INTEGER NOT NULL DEFAULT 1");
+  }
+  if (!instCols.some((c) => c.name === "allow_parent_child_contacts")) {
+    db.exec("ALTER TABLE institute ADD COLUMN allow_parent_child_contacts INTEGER NOT NULL DEFAULT 1");
+  }
   // KID-2435 v3: mirror of supabase/migrations/0049. Billing no longer
   // hard-disables an account; record why a row is inactive and re-enable the
   // rows the overdue sweep disabled under the old rule.
@@ -1199,6 +1292,33 @@ export function sqliteSchema(db: any): void {
   }
   if (!instCols.some((c) => c.name === "geofence_radius_m")) {
     db.exec("ALTER TABLE institute ADD COLUMN geofence_radius_m INTEGER NOT NULL DEFAULT 150");
+  }
+  // KID-2554: mirror of supabase/migrations/0066_kid2554_demo_exempt.sql.
+  if (!instCols.some((c) => c.name === "demo_exempt")) {
+    db.exec("ALTER TABLE institute ADD COLUMN demo_exempt INTEGER NOT NULL DEFAULT 0");
+  }
+  // KID-2569: mirror of supabase/migrations/0070 — Communication settings for
+  // databases created before the columns existed. The defaults reproduce the
+  // current behavior (newsfeed comments + both messaging directions ON,
+  // monitoring OFF).
+  if (!instCols.some((c) => c.name === "newsfeed_comments_enabled")) {
+    db.exec("ALTER TABLE institute ADD COLUMN newsfeed_comments_enabled INTEGER NOT NULL DEFAULT 1");
+  }
+  if (!instCols.some((c) => c.name === "messaging_staff_parent_enabled")) {
+    db.exec("ALTER TABLE institute ADD COLUMN messaging_staff_parent_enabled INTEGER NOT NULL DEFAULT 1");
+  }
+  if (!instCols.some((c) => c.name === "messaging_staff_staff_enabled")) {
+    db.exec("ALTER TABLE institute ADD COLUMN messaging_staff_staff_enabled INTEGER NOT NULL DEFAULT 1");
+  }
+  if (!instCols.some((c) => c.name === "messaging_monitoring_enabled")) {
+    db.exec("ALTER TABLE institute ADD COLUMN messaging_monitoring_enabled INTEGER NOT NULL DEFAULT 0");
+  }
+  // KID-2569: per-post comments override for databases created before it.
+  // Existing posts keep comments on (the implicit pre-migration behavior).
+  const newsfeedPostCols = db.prepare("PRAGMA table_info(newsfeed_post)").all() as { name: string }[];
+  if (newsfeedPostCols.length > 0 && !newsfeedPostCols.some((c) => c.name === "allow_comments")) {
+    db.exec("ALTER TABLE newsfeed_post ADD COLUMN allow_comments INTEGER NOT NULL DEFAULT 1");
+    db.exec("CREATE INDEX IF NOT EXISTS idx_newsfeed_post_comments ON newsfeed_post (institute_id, allow_comments)");
   }
   try {
     db.exec("UPDATE institute SET timezone = 'Africa/Cairo' WHERE timezone IS NULL OR TRIM(timezone) = ''");
@@ -1253,6 +1373,11 @@ export function sqliteSchema(db: any): void {
   const accountCols = db.prepare("PRAGMA table_info(account)").all() as { name: string }[];
   if (!accountCols.some((c) => c.name === "must_change_password")) {
     db.exec("ALTER TABLE account ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0");
+  }
+  // KID-2571: mirror of supabase/migrations/0068 — the custom-role link on
+  // legacy account tables. NULL stays "built-in role, unchanged behavior".
+  if (!accountCols.some((c) => c.name === "role_id")) {
+    db.exec("ALTER TABLE account ADD COLUMN role_id TEXT REFERENCES role(id) ON DELETE SET NULL");
   }
   // KID-737: mirror of supabase/migrations/0037_kid737_platform_payment.sql
   // part 2 — the daycare_invoice proof columns for databases created before
@@ -1318,10 +1443,24 @@ export function sqliteSchema(db: any): void {
   db.exec(
     "CREATE INDEX IF NOT EXISTS idx_branch_billing_band ON branch_billing (band_key)"
   );
-  // KID-2435: mirror of 0052 — bus tracking and branded app are always on.
+  // KID-2435: mirror of 0052 — bus tracking is included in every paid band
+  // and branded app is always on for demo accounts.
   db.exec("UPDATE pricing_band SET bus_tracking_included = 1");
   db.exec(
-    "UPDATE pricing_config SET value = '1' WHERE key IN ('demo.branded_app', 'demo.bus_tracking')"
+    "UPDATE pricing_config SET value = '1' WHERE key = 'demo.branded_app'"
+  );
+  // KID-2552: mirror of 0065 — demo bus tracking returns to OFF (pricing plan
+  // v3 section 5 rule 10: bus tracking is excluded from Demo). Runs once per
+  // database; the `kid2552.demo_bus_gate` marker keeps operator edits made
+  // afterwards on /platform/pricing durable across restarts.
+  db.exec(
+    "INSERT OR IGNORE INTO pricing_config (key, value) VALUES ('kid2552.demo_bus_gate', 'pending')"
+  );
+  db.exec(
+    "UPDATE pricing_config SET value = '0' WHERE key = 'demo.bus_tracking' AND (SELECT value FROM pricing_config WHERE key = 'kid2552.demo_bus_gate') = 'pending'"
+  );
+  db.exec(
+    "UPDATE pricing_config SET value = 'done' WHERE key = 'kid2552.demo_bus_gate'"
   );
   // KID-2435 v3: mirror of 0050 — the branch is the subscription record.
   // Add the invoice branch anchor for databases created before it, move the
@@ -1367,6 +1506,10 @@ export function sqliteSchema(db: any): void {
   }
   if (!obsCols.some((c) => c.name === "milestone_id")) {
     db.exec("ALTER TABLE learning_observation ADD COLUMN milestone_id TEXT REFERENCES curriculum_milestone(id) ON DELETE SET NULL");
+  }
+  // KID-2618: mirror of 0074 — observation attachments JSON for existing DBs.
+  if (!obsCols.some((c) => c.name === "attachments")) {
+    db.exec("ALTER TABLE learning_observation ADD COLUMN attachments TEXT");
   }
   try {
     const formCols = db.prepare("PRAGMA table_info(form_template)").all() as { name: string }[];
@@ -1431,6 +1574,10 @@ export function sqliteSchema(db: any): void {
     const frCols = db.prepare("PRAGMA table_info(form_response)").all() as { name: string }[];
     if (!frCols.some((c) => c.name === "status")) {
       db.exec("ALTER TABLE form_response ADD COLUMN status TEXT NOT NULL DEFAULT 'new'");
+    }
+    // KID-2587: respondent dedupe key (mirror of 0072). Legacy rows stay NULL.
+    if (frCols.length > 0 && !frCols.some((c) => c.name === "respondent_key")) {
+      db.exec("ALTER TABLE form_response ADD COLUMN respondent_key TEXT");
     }
   } catch {}
   try {
@@ -1681,6 +1828,31 @@ export function sqliteSchema(db: any): void {
         WHERE staff_id IS NULL AND role <> 'parent'`);
     } catch {}
 
+  // KID-2576: mirror of supabase/migrations/0071. One "Administrator" custom
+  // role per center with the full page checklist minus the owner-exclusive
+  // pages, assigned to every existing admin-tier account that has no role yet.
+  // Idempotent through the NOT EXISTS / role_id IS NULL guards.
+  try {
+    db.exec(`INSERT INTO role (id, institute_id, name, is_system, permissions)
+      SELECT lower(hex(randomblob(16))), i.id, 'Administrator', 0,
+        '["dashboard","newsfeed","calendar","events","drive","children","attendance","consents","supplies","rooms","learning","learning-activities","learning-homework","staff","staff-schedule","staff-hours","report-center","tags","forms","surveys","performance","finance"]'
+      FROM institute i
+      WHERE NOT EXISTS (
+        SELECT 1 FROM role r WHERE r.institute_id = i.id AND r.name = 'Administrator'
+      )`);
+    db.exec(`UPDATE account
+      SET role_id = (
+        SELECT r.id FROM role r
+        JOIN staff s ON s.institute_id = r.institute_id
+        WHERE s.id = account.staff_id
+          AND r.name = 'Administrator'
+        LIMIT 1
+      )
+      WHERE role = 'admin' AND role_id IS NULL AND staff_id IS NOT NULL`);
+  } catch (err) {
+    console.error("KID-2576 Administrator role backfill failed:", err);
+  }
+
   // KID-2543: indexes that reference a column added by an ALTER TABLE in this
   // function. They run last so a pre-existing database (where the first block's
   // CREATE TABLE IF NOT EXISTS was a no-op) has every column before the index
@@ -1726,6 +1898,43 @@ export function sqliteSchema(db: any): void {
     "form_response",
     ["form_id", "status"],
     "CREATE INDEX IF NOT EXISTS idx_form_resp_status ON form_response (form_id, status)"
+  );
+  // KID-2587 follow-up (migration 0073): collapse duplicate account responses
+  // keeping the earliest created_at (id tie-break), then enforce one response
+  // per (form, account). The cleanup runs only until the unique index exists
+  // so legacy local databases converge without deleting rows on every boot.
+  try {
+    const hasAccountUnique = db
+      .prepare("SELECT 1 AS x FROM sqlite_master WHERE type = 'index' AND name = 'uq_form_resp_form_account'")
+      .get();
+    if (!hasAccountUnique) {
+      db.exec(`DELETE FROM form_response
+        WHERE account_id IS NOT NULL AND EXISTS (
+          SELECT 1 FROM form_response keep
+          WHERE keep.form_id = form_response.form_id
+            AND keep.account_id = form_response.account_id
+            AND (
+              keep.created_at < form_response.created_at
+              OR (keep.created_at = form_response.created_at AND keep.id < form_response.id)
+            )
+        )`);
+      db.exec(
+        "UPDATE form_response SET respondent_key = 'account:' || account_id WHERE account_id IS NOT NULL AND respondent_key IS NULL"
+      );
+    }
+  } catch {}
+  // KID-2587: one keyed response per form; legacy NULL-keyed duplicates stay.
+  createIndexIfColumns(
+    db,
+    "form_response",
+    ["form_id", "respondent_key"],
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_form_resp_respondent_unique ON form_response (form_id, respondent_key) WHERE respondent_key IS NOT NULL"
+  );
+  createIndexIfColumns(
+    db,
+    "form_response",
+    ["form_id", "account_id"],
+    "CREATE UNIQUE INDEX IF NOT EXISTS uq_form_resp_form_account ON form_response (form_id, account_id) WHERE account_id IS NOT NULL"
   );
   createIndexIfColumns(
     db,

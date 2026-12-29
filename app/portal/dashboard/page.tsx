@@ -15,10 +15,13 @@ import {
 } from "@/lib/store";
 import { i18nForAccount } from "@/lib/i18n-session";
 import { isAdminRole } from "@/lib/role";
-import { fmtDateFor, fmtTimeFor } from "@/lib/i18n";
-import { tr } from "@/lib/i18n";
+import { fmtDateFor, fmtTimeFor, tr } from "@/lib/i18n";
 import { reminderAnalytics } from "@/lib/reminders";
 import { recordToolUsage } from "@/lib/tool-usage";
+// KID-2568: the home-surface closure banner reads the same closing-day
+// registry the check-in gate enforces.
+import ClosingDayBanner from "@/components/ClosingDayBanner";
+import { closingBannerFor } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
@@ -62,9 +65,14 @@ export default async function PortalDashboard() {
   const pct = (num: number, den: number): string =>
     den > 0 ? `${Math.round((num / den) * 100)}%` : "—";
 
+  const closingBanner = await closingBannerFor(
+    String(instituteId),
+    children.map((c: any) => c.room_id)
+  );
   return (
     <div>
       <h1 className="title">{tr(dict, "dashboard.title")}</h1>
+      <ClosingDayBanner data={closingBanner} dict={dict} />
       <div className="grid mb-4">
         <Link href="/portal/children" className="card" style={{ textDecoration: "none", color: "inherit" }}><div style={{ fontSize: 28, fontWeight: 800 }}>{children.length}</div><div className="muted">{tr(dict, "dashboard.children")}</div></Link>
         <Link href="/portal/attendance" className="card" style={{ textDecoration: "none", color: "inherit" }}><div style={{ fontSize: 28, fontWeight: 800 }}>{checkedIn.length}</div><div className="muted">{tr(dict, "dashboard.checkedInNow")}</div></Link>

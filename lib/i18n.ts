@@ -62,9 +62,12 @@ export const en = {
     seeLess: "See less",
     search: "Search",
     loading: "Loading…",
+    loadFailed: "Could not load. Try again.",
     noData: "No data yet.",
     unread: "unread",
     saving: "Saving…",
+    saved: "Saved",
+    saveFailed: "Could not save. Try again.",
     group: "Group",
     private: "Private",
     thread: "Thread",
@@ -122,6 +125,17 @@ export const en = {
     enhancements: "Enhancements requests",
     supplies: "Supplies",
     settings: "Settings",
+    // KID-2568: the sidebar Settings group (owner + admin only) after Tools.
+    // KID-2585: the "Center" section caption was removed from the sidebar;
+    // the key stays for callers that still reference it.
+    center: "Center",
+    settingsGeneral: "General",
+    settingsOpening: "Opening",
+    settingsClosings: "Closings",
+    // KID-2570: the Parents submenu item inside the Settings group.
+    settingsParents: "Parents",
+    settingsNewsfeed: "Newsfeed posts",
+    settingsMessenger: "Messenger",
     centerDetails: "Center details",
     rooms: "Rooms",
     signOut: "Sign out",
@@ -136,6 +150,51 @@ export const en = {
     childrenConsents: "Consents",
     account: "Account",
     portal: "Portal",
+    roles: "Roles",
+  },
+  // KID-2571: dynamic roles — the Staff > Roles list, the grouped role-builder
+  // checklist and the staff-record assignment picker. (Named rolesMgmt — the
+  // existing roles.* section holds the staff-row role labels.)
+  rolesMgmt: {
+    title: "Roles",
+    subtitle: "Build a role from the pages below, then assign it to a staff member from their record.",
+    newRole: "New role",
+    newHeading: "New role",
+    editHeading: "Edit role: {name}",
+    nameLabel: "Role name",
+    namePlaceholder: "e.g. Front desk",
+    permissionsHeading: "Pages this role can open",
+    permissionsHint: "Everything you leave unchecked stays hidden in the sidebar and is refused on direct URL access.",
+    dashboardLocked: "always on",
+    save: "Save role",
+    cancel: "Cancel",
+    grantedCount: "{n} pages granted",
+    builtInHeading: "Built-in roles",
+    builtInNote: "The assignable defaults. Existing admin and staff accounts keep exactly today's access.",
+    builtInAdmin: "Administrator",
+    builtInStaff: "Staff",
+    builtInBadge: "Built-in",
+    customHeading: "Custom roles",
+    empty: "No custom roles yet — build one to grant a chosen set of pages.",
+    pageCount: "{n} pages",
+    memberCount: "{n} assigned",
+    edit: "Edit",
+    delete: "Delete",
+    savedBanner: "Role saved.",
+    deletedBanner: "Role deleted. Its members fell back to their built-in account role.",
+    errorName: "Give the role a name.",
+    errorSystemLocked: "Built-in roles cannot be changed or deleted.",
+    errorNotFound: "That role no longer exists.",
+    errorInvalid: "That role request was incomplete — try again.",
+    assignLabel: "Custom role",
+    assignNone: "No role — no portal access",
+    assignSave: "Save",
+    assignNoLogin: "This staff member has no linked login yet — link one below before assigning a role.",
+    assignHint: "This is the only place to assign portal access. A staff member with no role cannot open the portal. The owner is never selectable.",
+  },
+  noAccess: {
+    title: "No access yet",
+    message: "Your account has no role assigned, so the portal is locked. Ask your centre administrator to assign you a role.",
   },
   topbar: {
     messages: "Messages",
@@ -269,6 +328,26 @@ export const en = {
     incidentReports: "Incident reports",
     acknowledged: "Acknowledged",
     needsAcknowledgement: "Needs acknowledgement",
+    // KID-2570: the parents' own child-data and contacts editing surfaces,
+    // shown only while the center's Parents toggles are on.
+    editChildData: "Edit child data",
+    editChildDataHint: "Change your child's profile and health details.",
+    childDataSaved: "Child details saved.",
+    childNameError: "Enter the child's first and last name.",
+    childDobError: "Enter a valid date of birth.",
+    childGenderError: "Choose a valid gender.",
+    photoTypeError: "Use a JPEG, PNG, WebP, GIF or HEIC image under 4 MB.",
+    photoSizeError: "The image is larger than 4 MB. Nothing was saved.",
+    photoUploadError: "The photo could not be uploaded. Nothing was saved.",
+    parentToggleOff: "The daycare turned this off, so you cannot change it right now.",
+    parentOnly: "Only a parent account can change this.",
+    healthConditions: "Medical conditions",
+    healthNotes: "Health notes",
+    manageContacts: "Manage contacts",
+    contactsSaved: "Contacts saved.",
+    contactNameError: "Enter the contact's full name.",
+    contactRelationshipError: "Choose Parent, Family or Pickup.",
+    contactNotFound: "That contact no longer exists.",
     helpAndSupport: "Help & Support",
     backToChildren: "My children",
   },
@@ -324,6 +403,8 @@ export const en = {
     likesAndComments: "{likes} likes · {comments} comments",
     likesCount: "{count} likes",
     commentsCount: "{count} comments",
+    showComments: "Show comments",
+    hideComments: "Hide comments",
     noLikes: "No likes yet.",
     openPhoto: "Open photo",
     openVideo: "Open video",
@@ -340,8 +421,15 @@ export const en = {
       "Some children were not tagged because the post's audience does not include their parents. The allowed tags were saved.",
     tagErrorForbidden: "You cannot tag children on this post.",
     tagErrorNoMedia: "This post has no photo to tag.",
+    tagErrorDisabled: "The daycare turned off parent media tagging.",
     addCommentPlaceholder: "Add a comment…",
     comment: "Comment",
+    // KID-2590: inline like/comment refusal messages.
+    likeErrorForbidden: "You cannot like this post.",
+    commentErrorForbidden: "You cannot comment on this post.",
+    // KID-2569: per-post comments override + the hidden-comment state.
+    allowComments: "Allow comments",
+    commentsDisabled: "Comments are turned off for this post.",
     composerTitle: "New post — composer (recipients + attachment)",
     postUpdate: "Post an update",
     writeHere: "Click here and write…",
@@ -453,6 +541,9 @@ export const en = {
     kindSurvey: "Survey",
     kindList: "List / sign-up",
     errorTitleRequired: "Enter a title before saving. Nothing was created.",
+    // KID-2587: one response per parent — already-responded state.
+    alreadyResponded: "You have already responded to this survey.",
+    alreadyRespondedBadge: "Already responded",
   },
   // KID-368 (DEF-004): /child/consents strings. Consent status badges carry
   // the exact DB enum (pending | approved | denied) — the page bakes each
@@ -571,6 +662,9 @@ export const en = {
     threadReplyBlocked:
       "You cannot reply in this thread. Start a new message with staff assigned to your child's classroom instead.",
     sendFailedGeneric: "Your message was not sent. Check the details and try again.",
+    // KID-2569: the center turned staff <-> parent messaging off.
+    sendDisabled:
+      "Messaging is turned off by your daycare. Contact the front desk if you need to reach someone.",
     // KID-534 (KID-482 D-2): a transient read failure used to throw during
     // render and surface as a server-side 500. The page now degrades to this
     // recoverable state instead — nothing was lost, the page just refreshes.
@@ -596,6 +690,7 @@ export const en = {
     kind: "Kind",
     attach: "Attach",
     attachMedia: "Attach media or files",
+    attachmentError: "The observation was not saved. Check the attached files and try again.",
     curriculumGoalAttached: "1 curriculum goal attached",
     hideCurriculumGoals: "Hide curriculum goals",
     addCurriculumGoals: "+ Add curriculum goals",
@@ -668,6 +763,66 @@ export const en = {
       "Center details (name, contact, address) and the white-label branding. Rooms are managed on the",
     subtitleTail: " page.",
     roomsPage: "Rooms",
+    // KID-2568: the Closings page (Center > Closings) — the planned
+    // closing-day registry and its create/edit/cancel form.
+    closingDaysTitle: "Closing days",
+    closingDaysHint:
+      "Planned days the daycare or one classroom is closed. Check-in is blocked for the affected children on those days, and parents and staff are notified.",
+    closingDaysNone: "No closing days registered.",
+    closingScope: "Scope",
+    closingScopeDaycare: "Whole daycare",
+    closingScopeClassroom: "One classroom",
+    closingRoom: "Classroom",
+    closingRoomAny: "Applies when the scope is a classroom",
+    closingStartDate: "From",
+    closingEndDate: "To",
+    closingDateHint: "One day = same start and end date. The range is inclusive.",
+    closingTitleLabel: "Title",
+    closingNoteLabel: "Note",
+    closingCreate: "Add closing day",
+    closingUpdate: "Save changes",
+    closingEdit: "Edit",
+    closingCancel: "Cancel closing",
+    closingSaved: "Closing day saved.",
+    closingCancelled: "Closing day cancelled.",
+    closingErrorDates:
+      "Enter a valid date range — the end date cannot be before the start date.",
+    closingErrorRoom: "Pick a classroom for a classroom closing.",
+    closingErrorNotFound: "That closing day no longer exists.",
+    // KID-2569: Communication settings — Newsfeed posts + Messenger.
+    communicationSaved: "Communication settings saved.",
+    newsfeedSettingsTitle: "Newsfeed comments",
+    newsfeedSettingsHint:
+      "The center-wide default for new posts. A poster can still turn comments off on a single post. When a post has comments off, its existing comments are hidden and new comments are refused.",
+    newsfeedCommentsEnabled: "Allow comments on new posts",
+    newsfeedCommentsEnabledHint:
+      "On: new posts allow comments unless the poster turns them off. Off: new posts start with comments off; the poster can still turn them on for a single post.",
+    messengerSettingsTitle: "Messenger",
+    messengerSettingsHint:
+      "Control who can message whom. These switches apply to the web and mobile apps and are enforced on the server.",
+    messengerStaffParentEnabled: "Staff and parents can message each other",
+    messengerStaffParentEnabledHint:
+      "When off, parents cannot message staff and staff cannot message parents. Existing threads stay visible only to their participants.",
+    messengerStaffStaffEnabled: "Staff can message other staff",
+    messengerStaffStaffEnabledHint:
+      "When off, staff can no longer start or reply to staff-only conversations.",
+    messengerMonitoringEnabled: "Owner and admin monitoring",
+    messengerMonitoringEnabledHint:
+      "When on, owners and admins can open staff–parent threads in a read-only view. Every view is written to the monitoring log (who viewed which thread, and when). Default is off.",
+    messengerMonitoringLink: "Open the monitoring view",
+    messengerMonitoringTitle: "Staff–parent monitoring",
+    messengerMonitoringHint:
+      "Read-only view of staff–parent conversations. You cannot send or reply here. Every thread you open is recorded in the monitoring log.",
+    messengerMonitoringNone: "No staff–parent threads yet.",
+    messengerMonitoringDisabled: "Monitoring is turned off. Enable it on the Messenger settings page first.",
+    messengerMonitoringViewOnly: "Read-only monitoring view",
+    messengerMonitoringThread: "Thread",
+    messengerMonitoringBack: "Back to monitoring",
+    messengerMonitoringLog: "Monitoring log",
+    messengerMonitoringLogEmpty: "No monitoring views recorded yet.",
+    messengerMonitoringViewedAt: "Viewed at",
+    messengerMonitoringViewedBy: "Viewer",
+    messengerMonitoringSelect: "Open",
     centerDetails: "Center details",
     centerName: "Center name",
     // KID-2486: the center name is read-only here — the platform sets it.
@@ -690,6 +845,23 @@ export const en = {
     allowParentCheckInOut: "Allow parents to check in/out",
     allowParentCheckInOutHint:
       "When off, parents cannot check their children in or out and the button disappears. Their attendance status stays visible. Pickup contacts can still register a pickup time.",
+    // KID-2570: Settings > Parents — the four parent-permission toggles. All
+    // default ON for existing centers and are enforced on the server (web and
+    // mobile), never only hidden in the UI.
+    parentsTitle: "Parents",
+    parentsSubtitle:
+      "Choose what parents can do in their own app for their children. Parents settings stay center-wide and apply to the web and mobile apps.",
+    parentsSaved: "Parent permissions saved.",
+    parentsCheckInOut: "Check children in and out",
+    parentsMediaTagging: "Tag children in newsfeed media",
+    parentsMediaTaggingHint:
+      "When on, parents can tag their own children in photos they post. Media tagging is staff-only today; this permission is stored and enforced now and applies to any parent tagging surface added later.",
+    parentsChildData: "Manage child data",
+    parentsChildDataHint:
+      "When on, parents can edit their child's name, date of birth, gender, photo and health notes. Classroom, enrollment status and last date stay center-managed.",
+    parentsChildContacts: "Manage child contacts",
+    parentsChildContactsHint:
+      "When on, parents can add, edit and remove their child's pickup and emergency contacts.",
     // KID-2503: premises geofence. Both coordinates empty = feature off.
     geofenceTitle: "Check-in location (geofence)",
     geofenceHint:
@@ -772,7 +944,8 @@ export const en = {
     photoError:
       "The photo was not saved. Use a JPEG, PNG, WebP, GIF or HEIC image under 4 MB.",
     notificationPrefs: "Notification preferences",
-    notificationPrefsHint: "Choose how (email / in-app) and for which activities you get notified.",
+    notificationPrefsHint:
+      "Choose how (email / in-app) and for which activities you get notified. Each row is one activity; tick the Email or In-app box to pick the channel.",
     prefsSaved: "Preferences saved.",
     activity: "Activity",
     activityNewsfeed: "Newsfeed posts",
@@ -798,6 +971,9 @@ export const en = {
     notifMessages: "Messages",
     notifDailyReport: "Daily reports",
     notifEvents: "Events",
+    notifConsents: "Consents",
+    notifActivities: "Activities",
+    notifObservations: "Observations",
     // KID-495: change password (staff/admin + parent) and the temp-password
     // prompt that follows a login made with a shared temporary password.
     changePasswordTitle: "Change password",
@@ -819,24 +995,14 @@ export const en = {
     forcePasswordContinue: "Continue to Kiddy",
   },
   children: {
-    // KID-495: admin-created parent login beside the invite flow — a temporary
-    // password shared in person instead of an activation email.
-    createParentLoginTitle: "Create a parent login",
-    createParentLoginHint: "Create the login with a temporary password and share the email + password in person. The parent is asked to change it after the first sign-in.",
-    createParentLoginChild: "Child",
-    createParentLoginChildPlaceholder: "— select a child —",
-    createParentLoginName: "Parent full name",
-    createParentLoginEmail: "Parent email",
-    createParentLoginRelationship: "Relationship",
+    // KID-495: temporary password on the Add-a-child login flow — shared in
+    // person instead of an activation email.
     createParentLoginPassword: "Temporary password",
     changePasswordMinLengthHint: "At least 8 characters, or press Generate",
     createParentLoginGenerate: "Generate",
-    createParentLoginSubmit: "Create parent login",
     parentLoginCreated: "Parent login created.",
     parentLoginCreatedHint: "Share the email and temporary password in person; the parent changes it after signing in.",
     parentLoginLinked: "An account with this email already existed — it was linked to the new child; no duplicate account was created.",
-    parentLoginChildRequired: "Every parent login must be attached to a child. Select the child, then try again.",
-    parentLoginError: "Parent login not created. Check the email, the relationship, and that the password is at least 8 characters, then try again.",
     // KID-733: the Add a child form can create (or link) the parent login in
     // the same flow, using the guardian email.
     addChildLoginSection: "Create a parent login (optional)",
@@ -885,15 +1051,22 @@ export const en = {
     markAsSick: "Mark as sick",
     saveReport: "Save report",
     statusLog: "Status log",
+    statusLogForDate: "Status log for {date}",
     loggedInstantly: "Logged instantly with the current time — multiple entries per day.",
     statusSleepStateError: "That entry was not logged: the child is already marked as asleep. Log \"Woke up\" first.",
     statusNoSleepError: "That entry was not logged: the child is not marked as asleep. Log \"Fell asleep\" first.",
     statusDuplicateError: "That entry was not logged: it repeats the last entry within 60 seconds.",
     statusNotCheckedInError: "That entry was not logged: the child has no check-in for today. Check the child in first.",
+    statusCheckedOutError: "That entry was not logged: the child is already checked out. Check the child in again before logging.",
     customEntry: "Custom entry",
     optional: "optional",
     logStatus: "Log status",
-    noStatusYet: "No status entries yet today.",
+    noStatusYet: "No status entries for this day.",
+    deleteStatusEntry: "Delete this status entry",
+    deleteStatusConfirm: "Delete this status entry? This cannot be undone.",
+    statusDeleteForbiddenError: "That entry was not deleted: you can only delete your own entries from today.",
+    statusInvalidError: "That action could not be completed. Refresh the page and try again.",
+    statusDeleted: "Status entry deleted.",
     mood: "Mood",
     sick: "Sick",
     happy: "Happy",
@@ -1080,10 +1253,15 @@ export const en = {
     bulkUploadRow_emailRole: "This email belongs to a non-parent account.",
     bulkUploadRow_role: "Role must be admin, teacher or caregiver.",
     bulkUploadRow_classroom: "Enter a classroom name that exists at this daycare. Every child needs a classroom.",
+    // KID-2552: Demo child cap reached during a bulk upload.
+    bulkUploadRow_childLimit: "Demo plan limit reached ({n} children). The row was not created. Upgrade to a paid plan to add more.",
     bulkUploadRow_unknown: "The row could not be created.",
     daycare: "Daycare",
     // KID-230: the visible link to the daycare's own https://<prefix>.<apex>.
     openDaycare: "Open daycare",
+    // KID-2599: the public-site link is secondary beside the audited
+    // "Enter as admin" primary action.
+    publicSite: "Public site",
     brand: "Brand",
     created: "Created",
     owners: "Owners",
@@ -1211,7 +1389,17 @@ export const en = {
     pricingReferenceFounding: "Founding year 1",
     pricingReferencePerChildAbove: "per child above {children}",
     pricingEditBands: "Edit bands",
-    pricingAlwaysOn: "Branded app and bus tracking are always on.",
+    // KID-2552: bus tracking is a Demo setting again; branded app stays always on.
+    pricingBrandedAlwaysOn: "Branded app is always on. Bus tracking follows the toggle below.",
+    pricingDemoBusTracking: "Bus tracking on Demo",
+    // KID-2554: the per-daycare Demo-enforcement exemption (operator-managed).
+    demoExemptTitle: "Demo enforcement",
+    demoExemptEnforced: "Enforced — the Demo trial read-only state, room cap, child cap and bus gate apply to this daycare.",
+    demoExemptLifted: "Exempted — all Demo limits are lifted for this daycare. It stays a Demo tenant for billing and reporting.",
+    demoExemptLabel: "Exempt this daycare from Demo enforcement",
+    demoExemptHint: "Use only for a sales-demo center that must stay fully usable past its Demo trial (e.g. Sunshine). Every other Demo center keeps the KID-2552 limits. Uncheck to restore enforcement; every change is recorded in the audit trail.",
+    demoExemptSave: "Save Demo exemption",
+    demoExemptSaved: "Demo exemption saved.",
     pricingBack: "Back to daycares",
     pricingSavedBand: "Pricing band saved.",
     pricingSavedSettings: "Demo and founding-cohort policy saved.",
@@ -1528,6 +1716,8 @@ export const en = {
     removePhoto: "Remove photo",
     photoError: "The photo was not saved. Use a JPEG, PNG, WebP, GIF or HEIC image under 4 MB.",
     addRoom: "Add room",
+    // KID-2552: Demo room cap reached; enforced in the data layer.
+    demoRoomLimit: "The Demo plan allows {n} room(s) only. The room was not added. To add more, upgrade to a paid plan — contact {email}.",
     capacityOf: "Capacity: {n}",
     childrenCount: "{count} children",
     childCount: "1 child",
@@ -1622,6 +1812,8 @@ export const en = {
     staffHoursTitle: "Staff hours — expected vs actual",
     staffHoursHint: "Choose a date range, then download each staff member's expected, actual, and difference hours (center time zone).",
     dlStaffHours: "Download staff hours (CSV)",
+    attendanceExportTitle: "Attendance export",
+    attendanceExportHint: "Choose one day or a date range (up to 30 days), then download the attendance rows (center time zone).",
     filteredAnchor: "Filtered reports ↓",
     overview: "Center overview",
     colChildren: "Children",
@@ -1689,6 +1881,10 @@ export const en = {
     forChild: "for {name}",
     forAll: "for all children",
     dueOn: "due {date}",
+    // KID-2535: parity repair — the Arabic key shipped in KID-2482 but the
+    // English copy was missed, so an out-of-scope homework pick rendered the
+    // MISSING marker instead of the explanation.
+    errorScope: "Pick a classroom or a child inside your classrooms. Nothing was assigned.",
     noInstitute: "No institute configured.",
   },
   // KID-221: the in-app notification feed strings. The feed itself is built
@@ -1768,6 +1964,19 @@ export const en = {
     attendanceExceptionTitle: "{child} has not checked in (cutoff {cutoff})",
     attendanceExceptionBody: "Please answer below: running late or absent today.",
     contractDraftReadyBody: "New Arabic + English daycare contract drafts ({plan} plan) await your review.",
+    // KID-2568: closing-day notices to all parents + all staff. The payload
+    // stays locale-independent (scope name + ISO dates); this pair renders
+    // them at view time (store.notificationViewCopy).
+    closingCreatedTitle: "Closing: {name}",
+    closingUpdatedTitle: "Closing updated: {name}",
+    closingCancelledTitle: "Closing cancelled: {name}",
+    closingClassName: "Class {room}",
+    closingBody: "{name} is closed on {dates}.",
+    closingNoteMeta: "Note: {note}",
+    // KID-2608: parent notifications for consents, activities and observations.
+    consentTitle: "New consent request for {child}",
+    activityTitle: "New activity: {title}",
+    observationTitle: "New observation for {child}",
   },
   // KID-221: the staff newsfeed composer (Home group) — it had no localized
   // keys and spoke English inside the translated shell.
@@ -1784,7 +1993,14 @@ export const en = {
     notificationsUnreadAria: "Unread notification",
     notificationsBadgeAria: "{count} unread notifications",
     notifPrefsTitle: "Notification preferences",
-    notifPrefsHint: "Choose which activities notify you in the app.",
+    // KID-2609: explain the three channel boxes (Email / In-app / Push).
+    notifPrefsHint:
+      "Each row is one activity. Tick the channels that should notify you for that activity: Email (a message to your email address), In-app (the notification list inside this app), and Push (a notification on this device). Email is off by default; In-app and Push are on by default.",
+    notifChannelEmailHint: "Send an email to your account address.",
+    notifChannelInAppHint: "Show this in the in-app notification list.",
+    notifChannelPushHint:
+      "Show a push notification on this device (needs notification permission).",
+    notifToggleAria: "Notify by {channel} for {activity}",
     notifPrefsSaved: "Preferences saved.",
     // KID-2644: reminder response buttons (parent inbox), answered-state
     // labels, digest/quiet-hours prefs, and the staff follow-up/analytics
@@ -1851,6 +2067,7 @@ export const en = {
     pushNotConfigured: "Push is not set up on this server yet. In-app notifications still work.",
     pushTestButton: "Send test notification",
     pushTestSent: "Test notification sent — check this device.",
+    pushStale: "This device needs to re-enable notifications to match the current server. Tap Enable push notifications.",
     soundLabel: "Play a sound for in-app notifications",
     soundHint: "Short beep when something new arrives while the app is open. Sounds on background pushes follow your device's notification settings.",
     chatwootSenderName: "Daycare support",
@@ -1864,6 +2081,9 @@ export const en = {
     prefAttendance: "Attendance",
     prefIncidents: "Incidents",
     prefBilling: "Billing",
+    prefConsents: "Consents",
+    prefActivities: "Activities",
+    prefObservations: "Observations",
     notificationsHoursAgo: "{count}h ago",
     notificationsDaysAgo: "{count}d ago",
     pickerChoose: "Choose recipients…",
@@ -2154,7 +2374,7 @@ export const en = {
   // components, the public register/welcome/unknown-daycare pages, and the
   // server-action error strings (act group). Keys are additive only.
   attendance: {
-    title: "Today's attendance",
+    title: "Attendance",
     subtitle: "Viewing {date} — who is here and who has checked out.",
     sweepComplete: "Sweep complete — {total} checked out automatically ({children} child, {staff} staff).",
     autoCheckoutRun: "Auto check-out run at {time}: {names} checked out by the system at the end of working hours.",
@@ -2176,11 +2396,39 @@ export const en = {
     busOnAfternoon: "On bus (home)",
     busOffAfternoon: "Dropped off at home",
     busCycleComplete: "Bus cycle complete",
+    // KID-2552: bus tracking is excluded from Demo; the plan gate rejects the
+    // action server-side and the roster hides the controls.
+    busPlanLimit: "Bus tracking is not included in the Demo plan. Upgrade to a paid plan to enable it.",
+    busPlanLimitBadge: "Bus off (Demo)",
     busSource: "Bus",
+    busCheckInAutoHint: "Arriving by bus checks the child in automatically",
     busErrorOffWithoutOn: "Register On bus before Off bus.",
     busErrorOnBeforeOff: "Register Off bus before the next On bus.",
     busErrorCycleComplete: "This child already completed both bus cycles today.",
     empty: "No children match the current filters.",
+    dayLabel: "Day",
+    export: "Export CSV",
+    historyTitle: "Check-in / check-out history",
+    historyForDate: "Check-in / check-out history for {date}",
+    historyHint: "Event log for the selected day (newest first).",
+    historyFrom: "From",
+    historyTo: "To",
+    historyApply: "Show history",
+    historyToday: "Today",
+    historyEmpty: "No check-in or check-out events for this day.",
+    historyIn: "In",
+    historyOut: "Out",
+    historySourceManual: "Manual",
+    historySourceBus: "Bus",
+    historySourceAuto: "Auto",
+    historyEdited: "Edited",
+    deleteRecord: "Delete this attendance record",
+    deleteConfirm: "Delete this attendance record? This cannot be undone.",
+    deleteForbiddenError:
+      "That attendance record was not deleted: you can only delete your own manual records from today.",
+    deleteDependentError:
+      "That check-in was not deleted: a later check-out depends on it. Delete the check-out first.",
+    historyDeleted: "Attendance record deleted.",
   },
   calendar: {
     title: "Calendar",
@@ -2331,6 +2579,7 @@ export const en = {
     addedBannerWithLogin: "Login created for {email}. Share the email and password you set with them.",
     addedBannerNoLogin: "No login email was provided — add one to let this staff member sign in.",
     accessRoles: "Access roles",
+    noRole: "No role",
     searchPlaceholder: "Search staff by name, email, or role…",
     allRoles: "All roles",
     apply: "Apply",
@@ -2547,6 +2796,7 @@ export const en = {
     questionsHeading: "Questions (up to 5 here — edit the full set under Smart form if needed)",
     createSurveyBtn: "Create survey",
     createdHeading: "Created surveys & their responses",
+    viewingResponses: "Viewing responses: {title}",
     noSurveysYet: "No surveys yet. Create your first one above.",
     responseCount: "{count} response(s)",
     askedBy: "Asked by {name}",
@@ -2603,6 +2853,8 @@ export const en = {
     checkedIn: "Checked in",
     // KID-2482: a child can never be saved without a classroom.
     classroomRequiredError: "A classroom is required. Nothing was saved — pick a classroom and try again.",
+    // KID-2552: Demo child cap reached; enforced in the data layer.
+    demoChildLimit: "The Demo plan allows up to {n} children. The child was not added. To add more, upgrade to a paid plan — contact {email}.",
     classroomRequiredHint: "A classroom is required. Create a classroom first.",
     needsClassroom: "Needs classroom",
     searchChildrenPlaceholder: "Search children…",
@@ -2659,6 +2911,10 @@ export const en = {
     closedDayNoCheckIn: "{day} is a closed day — no check-ins are allowed today.",
     beforeOpenCheckIn: "The center hasn't opened yet — opening time is {time}. Check-ins start at {time}.",
     closedDayNoPickup: "{day} is a closed day — times cannot be registered on a day the center is closed.",
+    // KID-2568: the closing-day registry gate (web child/staff actions,
+    // mobile route, bus arrival side effect, dashboard banner).
+    closingClassScope: "Class {room}",
+    centerClosedNoCheckIn: "{name} is closed on {dates} — check-in is not available.",
     beforeOpenPickup: "The center hasn't opened yet — opening time is {time}. Times can be registered from {time}.",
     afterClosePickup: "The center is closed after {time} — times can only be registered until {time}.",
     pickupInvalidTime: "The pickup time could not be read — send it as an ISO date-time (e.g. 2026-11-11T15:30) and try again.",
@@ -2722,6 +2978,9 @@ export const en = {
     invalidLink: "This form link is invalid or expired.",
     thanksTitle: "Thank you",
     thanksBody: "Your response to “{title}” was recorded.",
+    // KID-2587: one response per parent on the public share link.
+    alreadyTitle: "Already responded",
+    alreadyBody: "You have already responded to this survey.",
   },
   // KID-2400: /reset-password — a client flow, so the server wrapper resolves
   // the cookie locale and hands the strings down.
@@ -2779,9 +3038,12 @@ export const ar = {
     seeLess: "عرض أقل",
     search: "بحث",
     loading: "جارٍ التحميل…",
+    loadFailed: "تعذّر التحميل. حاول مرة أخرى.",
     noData: "لا توجد بيانات بعد.",
     unread: "غير مقروء",
     saving: "جارٍ الحفظ…",
+    saved: "تم الحفظ",
+    saveFailed: "تعذّر الحفظ. حاول مرة أخرى.",
     group: "مجموعة",
     private: "خاص",
     thread: "محادثة",
@@ -2839,6 +3101,13 @@ export const ar = {
     enhancements: "طلبات التحسينات",
     supplies: "المستلزمات",
     settings: "الإعدادات",
+    center: "المركز",
+    settingsGeneral: "عام",
+    settingsOpening: "أوقات العمل",
+    settingsClosings: "أيام الإغلاق",
+    settingsParents: "أولياء الأمور",
+    settingsNewsfeed: "منشورات الأخبار",
+    settingsMessenger: "الرسائل",
     centerDetails: "بيانات المركز",
     rooms: "الفصول",
     signOut: "تسجيل الخروج",
@@ -2853,6 +3122,51 @@ export const ar = {
     childrenConsents: "الموافقات",
     account: "الحساب",
     portal: "البوابة",
+    roles: "الأدوار",
+  },
+  // KID-2571: الأدوار الديناميكية — قائمة الأدوار في Staff، وبناء الدور
+  // بمجموعات القائمة الجانبية، وإسناد الدور من صفحة الموظف. (rolesMgmt —
+  // قسم roles.* الحالي يحمل أسماء أدوار صفوف الموظفين.)
+  rolesMgmt: {
+    title: "الأدوار",
+    subtitle: "ابنِ دورًا من الصفحات أدناه، ثم أسنده إلى أحد الموظفين من صفحته.",
+    newRole: "دور جديد",
+    newHeading: "دور جديد",
+    editHeading: "تعديل الدور: {name}",
+    nameLabel: "اسم الدور",
+    namePlaceholder: "مثال: الاستقبال",
+    permissionsHeading: "الصفحات التي يمكن لهذا الدور فتحها",
+    permissionsHint: "كل ما تتركه غير محدد يبقى مخفيًا في القائمة الجانبية ويُرفض عند الوصول المباشر بالرابط.",
+    dashboardLocked: "مفعّل دائمًا",
+    save: "حفظ الدور",
+    cancel: "إلغاء",
+    grantedCount: "{n} صفحة ممنوحة",
+    builtInHeading: "الأدوار المدمجة",
+    builtInNote: "الخيارات الافتراضية للإسناد. حسابات المدير والموظف الحالية تحتفظ بصلاحياتها كما هي تمامًا.",
+    builtInAdmin: "مدير",
+    builtInStaff: "موظف",
+    builtInBadge: "مدمج",
+    customHeading: "الأدوار المخصصة",
+    empty: "لا توجد أدوار مخصصة بعد — أنشئ دورًا لمنح مجموعة صفحات محددة.",
+    pageCount: "{n} صفحة",
+    memberCount: "{n} مسند",
+    edit: "تعديل",
+    delete: "حذف",
+    savedBanner: "تم حفظ الدور.",
+    deletedBanner: "تم حذف الدور. عاد أعضاؤه إلى صلاحيات دورهم المدمج.",
+    errorName: "أدخل اسم الدور.",
+    errorSystemLocked: "لا يمكن تعديل الأدوار المدمجة أو حذفها.",
+    errorNotFound: "هذا الدور لم يعد موجودًا.",
+    errorInvalid: "طلب الدور غير مكتمل — حاول مرة أخرى.",
+    assignLabel: "دور مخصص",
+    assignNone: "بدون دور — لا يوجد وصول إلى البوابة",
+    assignSave: "حفظ",
+    assignNoLogin: "لا يوجد لهذا الموظف حساب مرتبط بعد — أنشئ الحساب أولًا قبل إسناد الدور.",
+    assignHint: "هذا المكان الوحيد لإسناد الوصول إلى البوابة. الموظف بدون دور لا يستطيع فتح البوابة. لا يمكن اختيار المالك.",
+  },
+  noAccess: {
+    title: "لا يوجد وصول بعد",
+    message: "لا يوجد دور مسند لحسابك، لذلك البوابة مقفلة. اطلب من مدير المركز إسناد دور لك.",
   },
   topbar: {
     messages: "الرسائل",
@@ -2983,6 +3297,24 @@ export const ar = {
     incidentReports: "تقارير الحوادث",
     acknowledged: "تم الإقرار",
     needsAcknowledgement: "يحتاج إلى إقرار",
+    editChildData: "تعديل بيانات الطفل",
+    editChildDataHint: "عدّل بيانات طفلك وملاحظاته الصحية.",
+    childDataSaved: "تم حفظ بيانات الطفل.",
+    childNameError: "أدخل الاسم الأول واسم العائلة للطفل.",
+    childDobError: "أدخل تاريخ ميلاد صالحًا.",
+    childGenderError: "اختر جنسًا صالحًا.",
+    photoTypeError: "استخدم صورة JPEG أو PNG أو WebP أو GIF أو HEIC أصغر من 4 ميجابايت.",
+    photoSizeError: "الصورة أكبر من 4 ميجابايت. لم يُحفظ أي شيء.",
+    photoUploadError: "تعذّر رفع الصورة. لم يُحفظ أي شيء.",
+    parentToggleOff: "أوقفت الحضانة هذا الخيار، لذا لا يمكنك تغييره الآن.",
+    parentOnly: "يمكن لحساب ولي أمر فقط تغيير هذا.",
+    healthConditions: "الحالات الطبية",
+    healthNotes: "ملاحظات صحية",
+    manageContacts: "إدارة جهات الاتصال",
+    contactsSaved: "تم حفظ جهات الاتصال.",
+    contactNameError: "أدخل الاسم الكامل لجهة الاتصال.",
+    contactRelationshipError: "اختر ولي أمر أو فرد عائلة أو شخص استلام.",
+    contactNotFound: "جهة الاتصال هذه لم تعد موجودة.",
     helpAndSupport: "المساعدة والدعم",
     backToChildren: "أطفالي",
   },
@@ -3028,6 +3360,8 @@ export const ar = {
     likesAndComments: "{likes} إعجاب · {comments} تعليق",
     likesCount: "{count} إعجاب",
     commentsCount: "{count} تعليق",
+    showComments: "إظهار التعليقات",
+    hideComments: "إخفاء التعليقات",
     noLikes: "لا إعجابات بعد.",
     openPhoto: "فتح الصورة",
     openVideo: "فتح الفيديو",
@@ -3044,8 +3378,15 @@ export const ar = {
       "لم تتم إضافة بعض الأطفال لأن جمهور المنشور لا يشمل أولياء أمورهم. تم حفظ الوسوم المسموح بها.",
     tagErrorForbidden: "لا يمكنك إضافة أطفال إلى هذه الصورة.",
     tagErrorNoMedia: "لا توجد صورة في هذا المنشور لإضافة وسوم لها.",
+    tagErrorDisabled: "أوقفت الحضانة إضافة وسوم الأطفال من قبل أولياء الأمور.",
     addCommentPlaceholder: "أضف تعليقًا…",
     comment: "تعليق",
+    // KID-2590: inline like/comment refusal messages.
+    likeErrorForbidden: "لا يمكنك الإعجاب بهذا المنشور.",
+    commentErrorForbidden: "لا يمكنك التعليق على هذا المنشور.",
+    // KID-2569: per-post comments override + the hidden-comment state.
+    allowComments: "السماح بالتعليقات",
+    commentsDisabled: "التعليقات متوقفة لهذا المنشور.",
     composerTitle: "منشور جديد — المحرّر (المستلمون + المرفق)",
     postUpdate: "انشر تحديثًا",
     writeHere: "اضغط هنا واكتب…",
@@ -3147,6 +3488,9 @@ export const ar = {
     kindSurvey: "استبيان",
     kindList: "قائمة / تسجيل",
     errorTitleRequired: "أدخل عنوانًا قبل الحفظ. لم يتم إنشاء أي شيء.",
+    // KID-2587: الرد مرة واحدة لكل ولي أمر — حالة «تم الرد بالفعل».
+    alreadyResponded: "لقد قمت بالرد على هذا الاستبيان بالفعل.",
+    alreadyRespondedBadge: "تم الرد بالفعل",
   },
   consents: {
     title: "الموافقات والأذونات",
@@ -3258,6 +3602,9 @@ export const ar = {
     threadReplyBlocked:
       "لا يمكنك الرد في هذه المحادثة. ابدأ رسالة جديدة مع الموظفين المعيّنين في فصل طفلك.",
     sendFailedGeneric: "لم تُرسل رسالتك. راجع التفاصيل وحاول مرة أخرى.",
+    // KID-2569: messaging turned off by the center.
+    sendDisabled:
+      "الرسائل متوقفة من قِبل الحضانة. تواصل مع مكتب الاستقبال إذا احتجت للتحدث مع أحد.",
     // KID-534 (KID-482 D-2) — mirror of the English recovery copy.
     loadFailedTitle: "تعذر تحميل بعض أجزاء محادثاتك",
     loadFailedHint:
@@ -3281,6 +3628,7 @@ export const ar = {
     kind: "النوع",
     attach: "إرفاق",
     attachMedia: "إرفاق وسائط أو ملفات",
+    attachmentError: "لم تُحفظ الملاحظة. تحقق من الملفات المرفقة وحاول مرة أخرى.",
     curriculumGoalAttached: "هدف منهجي مرفق واحد",
     hideCurriculumGoals: "إخفاء أهداف المنهج",
     addCurriculumGoals: "+ إضافة أهداف المنهج",
@@ -3353,6 +3701,63 @@ export const ar = {
       "بيانات المركز (الاسم، جهة الاتصال، العنوان) والعلامة التجارية البيضاء. الفصول تُدار من صفحة",
     subtitleTail: ".",
     roomsPage: "الفصول",
+    closingDaysTitle: "أيام الإغلاق",
+    closingDaysHint:
+      "الأيام المخطط إغلاق الحضانة بالكامل أو فصل بعينه فيها. يُحجب تسجيل الحضور للأطفال المتأثرين في تلك الأيام، ويُبلَّغ أولياء الأمور والموظفون.",
+    closingDaysNone: "لا توجد أيام إغلاق مسجلة.",
+    closingScope: "النطاق",
+    closingScopeDaycare: "الحضانة بالكامل",
+    closingScopeClassroom: "فصل بعينه",
+    closingRoom: "الفصل",
+    closingRoomAny: "يُطبق عندما يكون النطاق فصلًا",
+    closingStartDate: "من",
+    closingEndDate: "إلى",
+    closingDateHint: "يوم واحد = نفس تاريخ البداية والنهاية. النطاق شامل الطرفين.",
+    closingTitleLabel: "العنوان",
+    closingNoteLabel: "ملاحظة",
+    closingCreate: "إضافة يوم إغلاق",
+    closingUpdate: "حفظ التعديلات",
+    closingEdit: "تعديل",
+    closingCancel: "إلغاء الإغلاق",
+    closingSaved: "تم حفظ يوم الإغلاق.",
+    closingCancelled: "تم إلغاء يوم الإغلاق.",
+    closingErrorDates: "أدخل نطاق تواريخ صحيحًا — لا يمكن أن تكون نهاية النطاق قبل بدايته.",
+    closingErrorRoom: "اختر فصلًا لإغلاق خاص بفصل.",
+    closingErrorNotFound: "يوم الإغلاق هذا لم يعد موجودًا.",
+    // KID-2569: Communication settings — Newsfeed posts + Messenger.
+    communicationSaved: "تم حفظ إعدادات التواصل.",
+    newsfeedSettingsTitle: "تعليقات الأخبار",
+    newsfeedSettingsHint:
+      "الإعداد الافتراضي على مستوى المركز للمنشورات الجديدة. يمكن للناشر إيقاف التعليقات على منشور واحد. عند إيقاف تعليقات منشور، تُخفى تعليقاته الحالية ويُرفض أي تعليق جديد.",
+    newsfeedCommentsEnabled: "السماح بالتعليقات على المنشورات الجديدة",
+    newsfeedCommentsEnabledHint:
+      "تشغيل: تسمح المنشورات الجديدة بالتعليقات إلا إذا أوقفها الناشر. إيقاف: تبدأ المنشورات الجديدة بتعليقات متوقفة؛ ويمكن للناشر تشغيلها لمنشور واحد.",
+    messengerSettingsTitle: "الرسائل",
+    messengerSettingsHint:
+      "تحكّم في من يمكنه مراسلة من. تنطبق هذه المفاتيح على تطبيقي الويب والجوال وتُفرض على الخادم.",
+    messengerStaffParentEnabled: "يمكن للموظفين وأولياء الأمور مراسلة بعضهم",
+    messengerStaffParentEnabledHint:
+      "عند الإيقاف، لا يمكن لأولياء الأمور مراسلة الموظفين ولا للموظفين مراسلة أولياء الأمور. تبقى المحادثات الحالية مرئية لمشاركيها فقط.",
+    messengerStaffStaffEnabled: "يمكن للموظفين مراسلة الموظفين الآخرين",
+    messengerStaffStaffEnabledHint:
+      "عند الإيقاف، لا يمكن للموظفين بدء محادثات الموظفين فقط أو الرد عليها.",
+    messengerMonitoringEnabled: "مراقبة المالك والمسؤول",
+    messengerMonitoringEnabledHint:
+      "عند التشغيل، يمكن للمالك والمسؤول فتح محادثات الموظفين وأولياء الأمور في عرض للقراءة فقط. تُسجَّل كل مشاهدة في سجل المراقبة (من شاهد أي محادثة ومتى). الافتراضي هو الإيقاف.",
+    messengerMonitoringLink: "افتح عرض المراقبة",
+    messengerMonitoringTitle: "مراقبة محادثات الموظفين وأولياء الأمور",
+    messengerMonitoringHint:
+      "عرض للقراءة فقط لمحادثات الموظفين وأولياء الأمور. لا يمكنك الإرسال أو الرد هنا. تُسجَّل كل محادثة تفتحها في سجل المراقبة.",
+    messengerMonitoringNone: "لا توجد محادثات بين الموظفين وأولياء الأمور بعد.",
+    messengerMonitoringDisabled: "المراقبة متوقفة. شغّلها من صفحة إعدادات الرسائل أولًا.",
+    messengerMonitoringViewOnly: "عرض مراقبة للقراءة فقط",
+    messengerMonitoringThread: "المحادثة",
+    messengerMonitoringBack: "العودة إلى المراقبة",
+    messengerMonitoringLog: "سجل المراقبة",
+    messengerMonitoringLogEmpty: "لم تُسجَّل أي مشاهدات مراقبة بعد.",
+    messengerMonitoringViewedAt: "وقت المشاهدة",
+    messengerMonitoringViewedBy: "المشاهد",
+    messengerMonitoringSelect: "فتح",
     centerDetails: "بيانات المركز",
     centerName: "اسم المركز",
     // KID-2486: اسم المركز للقراءة فقط هنا — تضبطه المنصة.
@@ -3373,6 +3778,22 @@ export const ar = {
     allowParentCheckInOut: "السماح لأولياء الأمور بتسجيل الحضور والانصراف",
     allowParentCheckInOutHint:
       "عند الإيقاف، لا يستطيع أولياء الأمور تسجيل حضور أو انصراف أطفالهم ويختفي الزر، مع بقاء حالة الحضور ظاهرة. ويظل الشخص المصرّح له بالاستلام قادرًا على تسجيل وقت الاستلام.",
+    // KID-2570: إعدادات أولياء الأمور — أربعة مفاتيح صلاحيات، مفعّلة افتراضيًا
+    // لكل المراكز الحالية، ويُفرض كل منها على الخادم (الويب والتطبيق).
+    parentsTitle: "أولياء الأمور",
+    parentsSubtitle:
+      "اختر ما يمكن لأولياء الأمور فعله في تطبيقهم لأطفالهم. إعدادات أولياء الأمور على مستوى المركز بالكامل وتنطبق على الويب والتطبيق.",
+    parentsSaved: "تم حفظ صلاحيات أولياء الأمور.",
+    parentsCheckInOut: "تسجيل حضور وانصراف الأطفال",
+    parentsMediaTagging: "إضافة وسوم الأطفال في صور الأخبار",
+    parentsMediaTaggingHint:
+      "عند التفعيل، يستطيع أولياء الأمور إضافة وسوم أطفالهم في الصور التي ينشرونها. إضافة الوسوم للموظفين فقط حاليًا؛ يُحفظ هذا الإذن ويُفرض الآن ويُطبّق على أي واجهة لإضافة الوسوم تُضاف لاحقًا.",
+    parentsChildData: "إدارة بيانات الطفل",
+    parentsChildDataHint:
+      "عند التفعيل، يستطيع أولياء الأمور تعديل اسم طفلهم وتاريخ ميلاده وجنسه وصورته وملاحظات صحته. يبقى الفصل وحالة التسجيل وتاريخ آخر يوم تحت إدارة المركز.",
+    parentsChildContacts: "إدارة جهات الاتصال",
+    parentsChildContactsHint:
+      "عند التفعيل، يستطيع أولياء الأمور إضافة وتعديل وحذف جهات اتصال الاستلام والطوارئ الخاصة بطفلهم.",
     // KID-2503: السياج الجغرافي لمقر المركز. تركه فارغًا يعني إيقاف الميزة.
     geofenceTitle: "موقع تسجيل الحضور (السياج الجغرافي)",
     geofenceHint:
@@ -3453,7 +3874,8 @@ export const ar = {
     photoError:
       "لم تُحفظ الصورة. استخدم صورة JPEG أو PNG أو WebP أو GIF أو HEIC بحجم أقل من 4 ميجابايت.",
     notificationPrefs: "تفضيلات الإشعارات",
-    notificationPrefsHint: "اختر كيف (بريد إلكتروني / داخل التطبيق) وأي الأنشطة تتلقى عنها إشعارات.",
+    notificationPrefsHint:
+      "اختر كيف (بريد إلكتروني / داخل التطبيق) وأي الأنشطة تتلقى عنها إشعارات. كل صف نشاط واحد؛ فعّل مربع البريد الإلكتروني أو داخل التطبيق لاختيار القناة.",
     prefsSaved: "تم حفظ التفضيلات.",
     activity: "النشاط",
     activityNewsfeed: "منشورات الأخبار",
@@ -3478,6 +3900,9 @@ export const ar = {
     notifMessages: "الرسائل",
     notifDailyReport: "التقارير اليومية",
     notifEvents: "الفعاليات",
+    notifConsents: "الموافقات",
+    notifActivities: "الأنشطة",
+    notifObservations: "الملاحظات",
     // KID-495: تغيير كلمة المرور (للموظفين/الإدارة + أولياء الأمور) والتنبيه
     // المؤقت الذي يلي تسجيل دخول بكلمة مرور مشتركة مؤقتة.
     changePasswordTitle: "تغيير كلمة المرور",
@@ -3499,24 +3924,14 @@ export const ar = {
     forcePasswordContinue: "المتابعة إلى Kiddy",
   },
   children: {
-    // KID-495: admin-created parent login beside the invite flow — a temporary
-    // password shared in person instead of an activation email. (AR twin.)
-    createParentLoginTitle: "إنشاء حساب لولي أمر",
-    createParentLoginHint: "أنشئ الحساب بكلمة مرور مؤقتة وسلّم البريد وكلمة المرور مباشرةً. وعلى ولي الأمر تغيير كلمة المرور بعد أول تسجيل دخول.",
-    createParentLoginChild: "الطفل",
-    createParentLoginChildPlaceholder: "— اختر طفلًا —",
-    createParentLoginName: "اسم ولي الأمر الكامل",
-    createParentLoginEmail: "بريد ولي الأمر الإلكتروني",
-    createParentLoginRelationship: "صلة القرابة",
+    // KID-495: temporary password on the Add-a-child login flow — shared in
+    // person instead of an activation email. (AR twin.)
     createParentLoginPassword: "كلمة مرور مؤقتة",
     changePasswordMinLengthHint: "8 أحرف على الأقل، أو اضغط إنشاء تلقائي",
     createParentLoginGenerate: "إنشاء تلقائي",
-    createParentLoginSubmit: "إنشاء حساب ولي الأمر",
     parentLoginCreated: "تم إنشاء حساب ولي الأمر.",
     parentLoginCreatedHint: "سلّم البريد وكلمة المرور المؤقتة مباشرةً؛ يغيّرها ولي الأمر بعد تسجيل الدخول.",
     parentLoginLinked: "يوجد بالفعل حساب بهذا البريد — تم ربطه بالطفل الجديد ولم يُنشأ حساب مكرّر.",
-    parentLoginChildRequired: "يجب ربط كل حساب لولي أمر بطفل. اختر الطفل ثم أعد المحاولة.",
-    parentLoginError: "لم يتم إنشاء الحساب. تحقق من البريد وصلة القرابة ومن أن كلمة المرور 8 أحرف على الأقل، ثم أعد المحاولة.",
     // KID-733: the Add a child form can create (or link) the parent login in
     // the same flow, using the guardian email. (AR twin.)
     addChildLoginSection: "إنشاء حساب لولي الأمر (اختياري)",
@@ -3565,15 +3980,22 @@ export const ar = {
     markAsSick: "تحديد كمريض",
     saveReport: "حفظ التقرير",
     statusLog: "سجل الحالة",
+    statusLogForDate: "سجل الحالة ليوم {date}",
     loggedInstantly: "يُسجَّل فورًا بالوقت الحالي — إدخالات متعددة في اليوم.",
     statusSleepStateError: "لم يُسجَّل الإدخال: الطفل مسجَّل بالفعل كأنه نائم. سجّل «استيقظ» أولًا.",
     statusNoSleepError: "لم يُسجَّل الإدخال: الطفل غير مسجَّل كأنه نائم. سجّل «خلد إلى النوم» أولًا.",
     statusDuplicateError: "لم يُسجَّل الإدخال: إنه يكرر الإدخال الأخير خلال 60 ثانية.",
     statusNotCheckedInError: "لم يُسجَّل الإدخال: لا يوجد تسجيل حضور للطفل اليوم. سجّل حضوره أولًا.",
+    statusCheckedOutError: "لم يُسجَّل الإدخال: الطفل مسجَّل مغادرة بالفعل. سجّل حضوره مرة أخرى قبل التسجيل.",
     customEntry: "إدخال مخصص",
     optional: "اختياري",
     logStatus: "تسجيل الحالة",
-    noStatusYet: "لا توجد إدخالات حالة اليوم.",
+    noStatusYet: "لا توجد إدخالات حالة لهذا اليوم.",
+    deleteStatusEntry: "حذف إدخال الحالة",
+    deleteStatusConfirm: "هل تريد حذف إدخال الحالة؟ لا يمكن التراجع عن ذلك.",
+    statusDeleteForbiddenError: "لم يُحذف الإدخال: يمكنك حذف إدخالاتك فقط من اليوم.",
+    statusInvalidError: "لم يُنفَّذ الإجراء. حدّث الصفحة وحاول مرة أخرى.",
+    statusDeleted: "تم حذف إدخال الحالة.",
     mood: "المزاج",
     sick: "مريض",
     happy: "سعيد",
@@ -3746,6 +4168,7 @@ export const ar = {
     bulkUploadRow_emailRole: "هذا البريد الإلكتروني يخص حسابًا ليس ولي أمر.",
     bulkUploadRow_role: "يجب أن يكون الدور admin أو teacher أو caregiver.",
     bulkUploadRow_classroom: "أدخل اسم فصل موجود في هذه الحضانة. كل طفل يحتاج إلى فصل.",
+    bulkUploadRow_childLimit: "تم الوصول إلى حد خطة الديمو ({n} من الأطفال). لم يتم إنشاء الصف. قوموا بالترقية إلى خطة مدفوعة لإضافة المزيد.",
     bulkUploadRow_unknown: "تعذّر إنشاء الصف.",
     daycare: "الحضانة",
     brand: "الهوية",
@@ -3780,6 +4203,7 @@ export const ar = {
     subdomainHint: "كلمة قصيرة لعنوان الحضانة على الويب (مثل sunshine). اتركه فارغًا ليُشتق من الاسم.",
     subdomainSave: "حفظ العنوان",
     openDaycare: "فتح الحضانة",
+    publicSite: "الموقع العام",
     editPrefix: "تعديل بادئة العنوان",
     copyUrl: "نسخ الرابط",
     copied: "تم النسخ",
@@ -3873,7 +4297,16 @@ export const ar = {
     pricingReferenceFounding: "المؤسِّس للسنة الأولى",
     pricingReferencePerChildAbove: "لكل طفل فوق {children}",
     pricingEditBands: "تعديل الفئات",
-    pricingAlwaysOn: "التطبيق المخصص وتتبع الحافلة مفعّلان دائمًا.",
+    pricingBrandedAlwaysOn: "التطبيق المخصص مفعّل دائمًا. تتبع الحافلة يتبع المفتاح أدناه.",
+    pricingDemoBusTracking: "تتبع الباص في الديمو",
+    // KID-2554: إعفاء الحضانة من قيود الديمو (يديره المشغل).
+    demoExemptTitle: "قيود الديمو",
+    demoExemptEnforced: "مفروضة — تنطبق على هذه الحضانة حالة انتهاء تجربة الديمو وحد الغرف وحد الأطفال ومنع تتبع الحافلة.",
+    demoExemptLifted: "معفاة — كل قيود الديمو مرفوعة عن هذه الحضانة. تظل حضانة ديمو لأغراض الفوترة والتقارير.",
+    demoExemptLabel: "إعفاء هذه الحضانة من قيود الديمو",
+    demoExemptHint: "تُستخدم فقط لمركز عرض تجريبي يجب أن يبقى قابلًا للاستخدام بالكامل بعد انتهاء تجربته (مثل Sunshine). تبقى قيود KID-2552 سارية على كل مراكز الديمو الأخرى. أزل العلامة لاستعادة القيود؛ وكل تغيير يُسجَّل في سجل التدقيق.",
+    demoExemptSave: "حفظ الإعفاء",
+    demoExemptSaved: "تم حفظ إعفاء الديمو.",
     pricingBack: "العودة إلى الحضانات",
     pricingSavedBand: "تم حفظ فئة السعر.",
     pricingSavedSettings: "تم حفظ سياسة التجربة والدفعة المؤسِّسة.",
@@ -4121,6 +4554,7 @@ export const ar = {
     childCount: "طفل واحد",
     viewHint: "اضغط لعرض الإعدادات وتعديلها ←",
     noRooms: "لا توجد فصول بعد.",
+    demoRoomLimit: "تتيح خطة الديمو فصلًا واحدًا. لم يُضَف الفصل. لإضافة المزيد، قوموا بالترقية إلى خطة مدفوعة — تواصلوا مع {email}.",
   },
   // KID-221: المستلزمات (قائمة الأدوات الجانبية).
   supplies: {
@@ -4210,6 +4644,8 @@ export const ar = {
     staffHoursTitle: "ساعات الموظفين — المتوقع مقابل الفعلي",
     staffHoursHint: "اختر نطاق تواريخ ثم نزّل الساعات المتوقعة والفعلية والفرق لكل موظف (بتوقيت المركز).",
     dlStaffHours: "تنزيل ساعات الموظفين (CSV)",
+    attendanceExportTitle: "تصدير الحضور",
+    attendanceExportHint: "اختر يومًا واحدًا أو نطاق تواريخ (حتى 30 يومًا) ثم نزّل صفوف الحضور (بتوقيت المركز).",
     filteredAnchor: "التقارير المفلترة ↓",
     overview: "نظرة عامة على المركز",
     colChildren: "الأطفال",
@@ -4351,6 +4787,16 @@ export const ar = {
     attendanceExceptionTitle: "{child} لم يسجّل الحضور (الحد {cutoff})",
     attendanceExceptionBody: "يرجى الإجابة أدناه: سأمتأخر أم غائب اليوم.",
     contractDraftReadyBody: "مسودات عقد حضانة جديدة بالعربية والإنجليزية (خطة {plan}) بانتظار مراجعتك.",
+    closingCreatedTitle: "إغلاق: {name}",
+    closingUpdatedTitle: "تحديث إغلاق: {name}",
+    closingCancelledTitle: "إلغاء الإغلاق: {name}",
+    closingClassName: "فصل {room}",
+    closingBody: "{name} مغلق في {dates}.",
+    closingNoteMeta: "ملاحظة: {note}",
+    // KID-2608: إشعارات ولي الأمر للموافقات والأنشطة والملاحظات (AR).
+    consentTitle: "طلب موافقة جديد لـ {child}",
+    activityTitle: "نشاط جديد: {title}",
+    observationTitle: "ملاحظة جديدة لـ {child}",
   },
   // KID-221: محرّر الأخبار الخاص بالفريق (قائمة الرئيسية) — لم تكن له مفاتيح
   // مترجمة وكان يتحدث بالإنجليزية داخل الهيكل المترجم.
@@ -4367,7 +4813,14 @@ export const ar = {
     notificationsUnreadAria: "إشعار غير مقروء",
     notificationsBadgeAria: "إشعارات غير مقروءة: {count}",
     notifPrefsTitle: "تفضيلات الإشعارات",
-    notifPrefsHint: "اختر الأنشطة التي تريد أن تُعلمك داخل التطبيق.",
+    // KID-2609: شرح مربعات القنوات الثلاث (بريد إلكتروني / داخل التطبيق / إشعار فوري).
+    notifPrefsHint:
+      "كل صف نشاط واحد. فعّل القنوات التي تُعلمك بهذا النشاط: البريد الإلكتروني (رسالة إلى بريدك الإلكتروني)، داخل التطبيق (قائمة الإشعارات داخل التطبيق)، والإشعار الفوري (إشعار على هذا الجهاز). البريد الإلكتروني متوقف افتراضيًا؛ وداخل التطبيق والإشعار الفوري مفعّلان افتراضيًا.",
+    notifChannelEmailHint: "إرسال بريد إلكتروني إلى عنوان حسابك.",
+    notifChannelInAppHint: "عرض هذا الإشعار في قائمة الإشعارات داخل التطبيق.",
+    notifChannelPushHint:
+      "إظهار إشعار فوري على هذا الجهاز (يتطلب إذن الإشعارات).",
+    notifToggleAria: "إشعار عبر {channel} لـ {activity}",
     notifPrefsSaved: "تم حفظ التفضيلات.",
     // KID-2644: أزرار الرد على التذكيرات (صندوق ولي الأمر) وعبارات الإجابة
     // وتفضيلات التلخيص/الهدوء وصفحة المتابعة للموظفين. مشتركة بين /child و/portal.
@@ -4432,6 +4885,7 @@ export const ar = {
     pushNotConfigured: "الإشعارات الفورية غير مهيأة على هذا الخادم بعد. الإشعارات داخل التطبيق تعمل كالمعتاد.",
     pushTestButton: "إرسال إشعار تجريبي",
     pushTestSent: "تم إرسال الإشعار التجريبي — تحقق من هذا الجهاز.",
+    pushStale: "يلزم إعادة تشغيل الإشعارات الفورية على هذا الجهاز لمطابقة الخادم الحالي. اضغط تشغيل الإشعارات الفورية.",
     soundLabel: "تشغيل صوت للإشعارات داخل التطبيق",
     soundHint: "نغمة قصيرة عند وصول شيء جديد والتطبيق مفتوح. صوت الإشعارات في الخلفية يتبع إعدادات جهازك.",
     chatwootSenderName: "دعم الحضانة",
@@ -4445,6 +4899,9 @@ export const ar = {
     prefAttendance: "الحضور",
     prefIncidents: "الحوادث",
     prefBilling: "الفواتير",
+    prefConsents: "الموافقات",
+    prefActivities: "الأنشطة",
+    prefObservations: "الملاحظات",
     notificationsHoursAgo: "قبل {count} ساعة",
     notificationsDaysAgo: "قبل {count} يوم",
     pickerChoose: "اختر المستلمين…",
@@ -4793,7 +5250,7 @@ export const ar = {
     },
   },
   attendance: {
-    title: "حضور اليوم",
+    title: "الحضور",
     subtitle: "عرض {date} — من حاضر ومن سجّل الانصراف.",
     sweepComplete: "اكتملت المسح الآلي — تم تسجيل انصراف {total} تلقائيًا ({children} طفل، {staff} من الموظفين).",
     autoCheckoutRun: "تشغيل الانصراف التلقائي في {time}: سجّل النظام انصراف {names} عند نهاية ساعات العمل.",
@@ -4814,11 +5271,37 @@ export const ar = {
     busOnAfternoon: "في الباص (إلى المنزل)",
     busOffAfternoon: "وصل إلى المنزل",
     busCycleComplete: "اكتملت دورة الباص",
+    busPlanLimit: "تتبع الباص غير متضمن في خطة الديمو. قوموا بالترقية إلى خطة مدفوعة لتفعيله.",
+    busPlanLimitBadge: "الباص مغلق (ديمو)",
     busSource: "باص",
+    busCheckInAutoHint: "الوصول بالباص يسجّل حضور الطفل تلقائيًا",
     busErrorOffWithoutOn: "سجّل ركوب الباص قبل نزوله.",
     busErrorOnBeforeOff: "سجّل نزول الباص قبل الركوب التالي.",
     busErrorCycleComplete: "أكمل هذا الطفل دورتي الباص اليوم بالفعل.",
     empty: "لا يوجد أطفال يطابقون عوامل التصفية الحالية.",
+    dayLabel: "اليوم",
+    export: "تصدير CSV",
+    historyTitle: "سجل الحضور والانصراف",
+    historyForDate: "سجل الحضور والانصراف ليوم {date}",
+    historyHint: "سجل الأحداث لليوم المحدد (الأحدث أولًا).",
+    historyFrom: "من",
+    historyTo: "إلى",
+    historyApply: "عرض السجل",
+    historyToday: "اليوم",
+    historyEmpty: "لا توجد أحداث حضور أو انصراف لهذا اليوم.",
+    historyIn: "حضور",
+    historyOut: "انصراف",
+    historySourceManual: "يدوي",
+    historySourceBus: "باص",
+    historySourceAuto: "تلقائي",
+    historyEdited: "معدّل",
+    deleteRecord: "حذف سجل الحضور",
+    deleteConfirm: "هل تريد حذف سجل الحضور؟ لا يمكن التراجع عن ذلك.",
+    deleteForbiddenError:
+      "لم يُحذف سجل الحضور: يمكنك حذف سجلاتك اليدوية فقط من اليوم.",
+    deleteDependentError:
+      "لم يُحذف سجل الحضور: يعتمد عليه سجل انصراف لاحق. احذف سجل الانصراف أولًا.",
+    historyDeleted: "تم حذف سجل الحضور.",
   },
   calendar: {
     title: "التقويم",
@@ -4969,6 +5452,7 @@ export const ar = {
     addedBannerWithLogin: "تم إنشاء تسجيل دخول لـ{email}. شارِكه البريد وكلمة المرور التي حددتها.",
     addedBannerNoLogin: "لم يُدخَل بريد إلكتروني — أضِف واحدًا ليسجل هذا الموظف الدخول.",
     accessRoles: "أدوار الوصول",
+    noRole: "بدون دور",
     searchPlaceholder: "ابحث في الموظفين بالاسم أو البريد أو الدور…",
     allRoles: "كل الأدوار",
     apply: "تطبيق",
@@ -5180,6 +5664,7 @@ export const ar = {
     questionsHeading: "الأسئلة (حتى 5 هنا — عدّل المجموعة الكاملة من النموذج الذكي عند الحاجة)",
     createSurveyBtn: "إنشاء الاستبيان",
     createdHeading: "الاستبيانات المنشأة وردودها",
+    viewingResponses: "عرض الردود: {title}",
     noSurveysYet: "لا توجد استبيانات بعد. أنشئ أول استبيان أعلاه.",
     responseCount: "{count} رد",
     askedBy: "الناشر: {name}",
@@ -5235,6 +5720,7 @@ export const ar = {
     // KID-2505: النقطة الخضراء للحضور على صورة الطفل.
     checkedIn: "حاضر",
     classroomRequiredError: "الفصل مطلوب. لم يُحفظ أي شيء — اختر فصلًا وحاول مرة أخرى.",
+    demoChildLimit: "تتيح خطة الديمو حتى {n} من الأطفال. لم يُضَف الطفل. لإضافة المزيد، قوموا بالترقية إلى خطة مدفوعة — تواصلوا مع {email}.",
     classroomRequiredHint: "الفصل مطلوب. أنشئ فصلًا أولًا.",
     needsClassroom: "يحتاج فصلًا",
     searchChildrenPlaceholder: "ابحث في الأطفال…",
@@ -5286,6 +5772,8 @@ export const ar = {
     closedDayNoCheckIn: "{day} يوم عطلة — لا يُسمح بتسجيل الحضور اليوم.",
     beforeOpenCheckIn: "لم تفتح الحضانة بعد — وقت الافتتاح {time}. يبدأ تسجيل الحضور الساعة {time}.",
     closedDayNoPickup: "{day} يوم عطلة — لا يمكن تسجيل الأوقات في يوم تكون فيه الحضانة مغلقة.",
+    closingClassScope: "فصل {room}",
+    centerClosedNoCheckIn: "{name} مغلق في {dates} — لا يمكن تسجيل الحضور.",
     beforeOpenPickup: "لم تفتح الحضانة بعد — وقت الافتتاح {time}. يمكن تسجيل الأوقات ابتداءً من {time}.",
     afterClosePickup: "الحضانة مغلقة بعد {time} — يمكن تسجيل الأوقات حتى {time} فقط.",
     pickupInvalidTime: "تعذّر قراءة وقت الانصراف — أرسله بصيغة ISO للتاريخ والوقت (مثل 2026-11-11T15:30) وحاول مرة أخرى.",
@@ -5344,6 +5832,9 @@ export const ar = {
     invalidLink: "رابط النموذج هذا غير صالح أو انتهت صلاحيته.",
     thanksTitle: "شكرًا لك",
     thanksBody: "تم تسجيل ردك على «{title}».",
+    // KID-2587: الرد مرة واحدة لكل ولي أمر عبر رابط المشاركة.
+    alreadyTitle: "تم الرد بالفعل",
+    alreadyBody: "لقد قمت بالرد على هذا الاستبيان بالفعل.",
   },
   resetPassword: {
     title: "تعيين كلمة مرور جديدة",
@@ -5552,6 +6043,17 @@ export type FeedCopy = {
   feeReminderBody: (amount: string, date: string) => string;
   attendanceExceptionTitle: (child: string, cutoff: string) => string;
   attendanceExceptionBody: () => string;
+  // KID-2568: closing-day notices (all parents + all staff fan-out).
+  closingCreatedTitle: (name: string) => string;
+  closingUpdatedTitle: (name: string) => string;
+  closingCancelledTitle: (name: string) => string;
+  closingClassName: (room: string) => string;
+  closingBody: (name: string, dates: string) => string;
+  closingNoteMeta: (note: string) => string;
+  // KID-2608: consent, activity and observation parent notifications.
+  consentTitle: (child: string) => string;
+  activityTitle: (title: string) => string;
+  observationTitle: (child: string) => string;
   // status label resolvers for the raw DB enums that surface in the feed.
   supplyStatusLabel: (status: string) => string;
   billingStatusLabel: (status: string) => string;
@@ -5623,6 +6125,15 @@ export function feedCopyFor(locale: Locale, timeZone: string = DEFAULT_CENTER_TI
     attendanceExceptionTitle: (child, cutoff) =>
       t("feed.attendanceExceptionTitle", { child, cutoff }),
     attendanceExceptionBody: () => t("feed.attendanceExceptionBody"),
+    closingCreatedTitle: (name) => t("feed.closingCreatedTitle", { name }),
+    closingUpdatedTitle: (name) => t("feed.closingUpdatedTitle", { name }),
+    closingCancelledTitle: (name) => t("feed.closingCancelledTitle", { name }),
+    closingClassName: (room) => t("feed.closingClassName", { room }),
+    closingBody: (name, dates) => t("feed.closingBody", { name, dates }),
+    closingNoteMeta: (note) => t("feed.closingNoteMeta", { note }),
+    consentTitle: (child) => t("feed.consentTitle", { child }),
+    activityTitle: (title) => t("feed.activityTitle", { title }),
+    observationTitle: (child) => t("feed.observationTitle", { child }),
     supplyStatusLabel: (status) =>
       status === "fulfilled"
         ? t("supplies.fulfilled")

@@ -16,14 +16,20 @@ import {
   busBadgeIsStale,
   centerToday,
   familyAccessForAccount,
+  familyRoleForChild,
   parentCheckInOutAllowed,
+  parentPermissionsForInstitute,
   listMedia,
   getInstitute,
+  closingBannerFor,
 } from "@/lib/store";
 import { geofenceFromInstitute } from "@/lib/geofence";
 import { CheckInButton } from "@/components/CheckInButton";
+import { CheckInStatusBadge, ChildAttendanceTimes, ChildBusBadge } from "@/components/CheckInLiveParts";
+import ClosingDayBanner from "@/components/ClosingDayBanner";
 import Avatar from "@/components/Avatar";
-import NewsfeedLikers from "@/components/NewsfeedLikers";
+import NewsfeedLikeButton from "@/components/NewsfeedLikeButton";
+import NewsfeedEngagement from "@/components/NewsfeedEngagement";
 import ExpandableText from "@/components/ExpandableText";
 import ContactBadges from "@/components/ContactBadges";
 import DailyReportDateNav from "@/components/DailyReportDateNav";
@@ -34,11 +40,20 @@ import { DEFAULT_CURRENCY } from "@/lib/currency";
 import { configuredReportDate, todayIso } from "@/lib/report-dates";
 import { isPlatformOperatorRole } from "@/lib/platform";
 import { isAdminRole } from "@/lib/role";
-import { toggleLikeAction, uploadPaymentProofAction } from "@/lib/actions";
+import {
+  uploadPaymentProofAction,
+  updateOwnChildDataAction,
+  uploadOwnChildPhotoAction,
+  removeOwnChildPhotoAction,
+  addOwnChildContactAction,
+  updateOwnChildContactAction,
+  deleteOwnChildContactAction,
+} from "@/lib/actions";
 import { i18nForAccount } from "@/lib/i18n-session";
 import { fmtDateFor, fmtDateTimeFor, fmtTimeFor, tr } from "@/lib/i18n";
 import { recordToolUsage } from "@/lib/tool-usage";
 import { signedUrlsForRefs, storageSrcFor } from "@/lib/storage";
+import { queryGet } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
@@ -48,7 +63,7 @@ export default async function ChildDetailPage(
     // KID-472 item 4: ?date= selects which past day's report the parent reads.
     // KID-489 item 3 (KID-492): ?error= surfaces the upload rejection reason,
     // ?proof=uploaded surfaces the success state.
-    searchParams?: Promise<{ date?: string; error?: string; proof?: string }>;
+    searchParams?: Promise<{ date?: string; error?: string; proof?: string; saved?: string }>;
   }
 ) {
   const searchParams = await props.searchParams;
@@ -83,6 +98,12 @@ export default async function ChildDetailPage(
   // with the room colour dot as the fallback.
   const roomPhotoSrc = await storageSrcFor(child.room_photo_url);
   await recordToolUsage({ instituteId: String(child.institute_id ?? "") || null, accountId: session.accountId, toolKey: "children", source: "child", metadata: null });
+  // KID-2568: the check-in screen shows today's closure banner for the child's
+  // scope — daycare-wide closings always, classroom closings for this child's room.
+  const closingBanner = await closingBannerFor(
+    String(child.institute_id ?? ""),
+    [child.room_id]
+  );
 
   // KID-112: the family link decides what a parent-role account may read here.
   // KID-1329: pickup links render a dedicated minimal branch — the spec allows
@@ -102,6 +123,8 @@ export default async function ChildDetailPage(
       <div>
         <Link className="small muted" href="/child">← {t("child.backToChildren")}</Link>
 
+        <ClosingDayBanner data={closingBanner} dict={dict} />
+
         <div className="card mt-3">
           <div className="status-card">
             <div className="row" style={{ alignItems: "center", gap: 12 }}>
@@ -112,11 +135,11 @@ export default async function ChildDetailPage(
                 </div>
               </div>
             </div>
-            {checkedIn ? (
-              <span className="badge badge-green">{t("attendees.checkedIn")}</span>
-            ) : (
-              <span className="badge">{t("attendees.notCheckedInYet")}</span>
-            )}
+            <CheckInStatusBadge
+              childId={String(child.id)}
+              checkedIn={checkedIn}
+              labels={{ checkedIn: t("attendees.checkedIn"), notCheckedIn: t("attendees.notCheckedInYet") }}
+            />
           </div>
 
           {/* Today's pickup time: set / update / cancel runs through the same
@@ -125,13 +148,15 @@ export default async function ChildDetailPage(
             <CheckInButton childId={child.id as string} checkedIn={checkedIn} dict={dict} requireLocation={requireChildLocation} />
           </div>
 
-          {status.lastEvent && (
-            <p className="muted small mt-2">
-              {status.checkedIn && t("attendees.checkedInAt", { time: time(status.checkedIn.recorded_at, locale, timeZone) })}
-              {status.checkedIn && status.checkedOut && " · "}
-              {status.checkedOut && t(status.checkedOut.source === "auto_end_of_day" ? "attendees.autoCheckedOutAt" : "attendees.checkedOutAt", { time: time(status.checkedOut.recorded_at, locale, timeZone) })}
-            </p>
-          )}
+          <ChildAttendanceTimes
+            childId={String(child.id)}
+            initialCheckedInAt={status.checkedIn ? String(status.checkedIn.recorded_at) : null}
+            initialCheckedOutAt={status.checkedOut ? String(status.checkedOut.recorded_at) : null}
+            initialAutoOut={status.checkedOut?.source === "auto_end_of_day"}
+            dict={dict}
+            locale={locale}
+            timeZone={timeZone}
+          />
         </div>
       </div>
     );
@@ -145,6 +170,29 @@ export default async function ChildDetailPage(
     parentCheckInOpen = await parentCheckInOutAllowed(String(requestIid));
   }
   const canCheckInOut = session.role !== "parent" || parentCheckInOpen;
+
+  // KID-2570: "Manage child data" / "Manage child contacts". Only a full
+  // `parent` family link may edit (family/pickup stay limited by KID-112),
+  // and only while the matching center toggle is ON. The server actions repeat
+  // every one of these checks; this only decides the visible controls.
+  const linkRole =
+    session.role === "parent"
+      ? await familyRoleForChild(session.accountId, String(child.id))
+      : null;
+  const isFullParent = session.role === "parent" && linkRole === "parent";
+  const parentPermissions = requestIid
+    ? await parentPermissionsForInstitute(String(requestIid))
+    : { checkInOut: true, mediaTagging: true, childData: true, childContacts: true };
+  const canManageChildData = isFullParent && parentPermissions.childData;
+  const canManageContacts = isFullParent && parentPermissions.childContacts;
+  const saveBanner =
+    searchParams?.saved === "childData"
+      ? t("child.childDataSaved")
+      : searchParams?.saved === "childPhoto"
+        ? t("child.childDataSaved")
+        : searchParams?.saved === "contacts"
+          ? t("child.contactsSaved")
+          : null;
 
   // KID-472 item 4: today stays the default; a `?date=` value the parent
   // navigates to is read-only for that day (validated server-side first).
@@ -166,7 +214,7 @@ export default async function ChildDetailPage(
   const showBus = !!bus && !busStale;
   const busPhase = showBus ? busPhaseForCount(Number(bus!.day_count ?? 0)) : null;
   const onBus = showBus ? String(bus!.type) === "on" : false;
-  const [report, contacts, feed, incidents, statuses, invoices, media] = await Promise.all([
+  const [report, contacts, feed, incidents, statuses, invoices, media, viewerRow] = await Promise.all([
     reportFor(child.id, reportDate),
     listContacts(child.id),
     newsfeedForChild(child.id, session.accountId),
@@ -180,7 +228,13 @@ export default async function ChildDetailPage(
     // KID-2487: the child's photo media, including newsfeed photos tagged to
     // this child. The child access gate above already authorized the viewer.
     requestIid ? listMedia(requestIid, child.id) : Promise.resolve([]),
+    queryGet("SELECT full_name FROM account WHERE id = ?", session.accountId),
   ]);
+  const currentUser = {
+    id: String(session.accountId),
+    full_name: String(viewerRow?.full_name ?? ""),
+    role: String(session.role),
+  };
   // KID-1177: the proof links resolve to short-lived signed URLs here, in the
   // authorized render context; legacy public URLs pass through unchanged.
   const proofHrefs = await signedUrlsForRefs(
@@ -199,6 +253,53 @@ export default async function ChildDetailPage(
   return (
     <div>
       <Link className="small muted" href="/child">← {t("child.backToChildren")}</Link>
+
+      <ClosingDayBanner data={closingBanner} dict={dict} />
+
+      {/* KID-2570: parent-app outcome banners for the child-data and contact
+          forms. The server actions redirect back here with a reason. */}
+      {saveBanner && (
+        <div role="status" className="card mt-3" style={{ borderLeft: "4px solid #047857" }}>
+          <p className="small" style={{ margin: 0 }}>{saveBanner}</p>
+        </div>
+      )}
+      {(searchParams?.error === "parentToggle" ||
+        searchParams?.error === "parentOnly" ||
+        searchParams?.error === "childName" ||
+        searchParams?.error === "childDob" ||
+        searchParams?.error === "childGender" ||
+        searchParams?.error === "photoType" ||
+        searchParams?.error === "photoSize" ||
+        searchParams?.error === "photoUpload" ||
+        searchParams?.error === "contactName" ||
+        searchParams?.error === "contactRelationship" ||
+        searchParams?.error === "contactNotFound") && (
+        <div role="alert" className="card mt-3" style={{ borderLeft: "4px solid #b91c1c" }}>
+          <p className="small" style={{ margin: 0 }}>
+            {searchParams.error === "parentToggle"
+              ? t("child.parentToggleOff")
+              : searchParams.error === "parentOnly"
+                ? t("child.parentOnly")
+                : searchParams.error === "childName"
+                  ? t("child.childNameError")
+                  : searchParams.error === "childDob"
+                    ? t("child.childDobError")
+                    : searchParams.error === "childGender"
+                      ? t("child.childGenderError")
+                      : searchParams.error === "photoType"
+                        ? t("child.photoTypeError")
+                        : searchParams.error === "photoSize"
+                          ? t("child.photoSizeError")
+                          : searchParams.error === "photoUpload"
+                            ? t("child.photoUploadError")
+                            : searchParams.error === "contactName"
+                              ? t("child.contactNameError")
+                              : searchParams.error === "contactRelationship"
+                                ? t("child.contactRelationshipError")
+                                : t("child.contactNotFound")}
+          </p>
+        </div>
+      )}
 
       <div className="card mt-3" id="attendance">
         <div className="status-card">
@@ -231,17 +332,20 @@ export default async function ChildDetailPage(
               </div>
             </div>
           </div>
-          {checkedIn ? (
-            <span className="badge badge-green">{t("attendees.checkedIn")}</span>
-          ) : (
-            <span className="badge">{t("attendees.notCheckedInYet")}</span>
-          )}
+          <CheckInStatusBadge
+            childId={String(child.id)}
+            checkedIn={checkedIn}
+            labels={{ checkedIn: t("attendees.checkedIn"), notCheckedIn: t("attendees.notCheckedInYet") }}
+          />
           {/* KID-494/KID-2448: the parent-facing bus badge with the two
               morning and two afternoon wordings, so "on bus" is never
               ambiguous about which way the child is travelling. */}
-          {showBus && (
-            <span className={`badge ${onBus ? "badge-green" : "badge-gray"}`}>
-              {busPhase === "morning_on"
+          <ChildBusBadge
+            childId={String(child.id)}
+            visible={showBus}
+            onBus={onBus}
+            label={
+              busPhase === "morning_on"
                 ? t("attendees.busOnMorning")
                 : busPhase === "morning_off"
                   ? t("attendees.busOffMorning")
@@ -251,9 +355,9 @@ export default async function ChildDetailPage(
                       ? t("attendees.busOffAfternoon")
                       : onBus
                         ? t("attendees.busOn")
-                        : t("attendees.busOff")}
-            </span>
-          )}
+                        : t("attendees.busOff")
+            }
+          />
         </div>
 
         {/* KID-1329: the parent check-in/out control follows the center's
@@ -265,14 +369,77 @@ export default async function ChildDetailPage(
           </div>
         )}
 
-        {status.lastEvent && (
-          <p className="muted small mt-2">
-            {status.checkedIn && t("attendees.checkedInAt", { time: time(status.checkedIn.recorded_at, locale, timeZone) })}
-            {status.checkedIn && status.checkedOut && " · "}
-            {status.checkedOut && t(status.checkedOut.source === "auto_end_of_day" ? "attendees.autoCheckedOutAt" : "attendees.checkedOutAt", { time: time(status.checkedOut.recorded_at, locale, timeZone) })}
-          </p>
-        )}
+        <ChildAttendanceTimes
+          childId={String(child.id)}
+          initialCheckedInAt={status.checkedIn ? String(status.checkedIn.recorded_at) : null}
+          initialCheckedOutAt={status.checkedOut ? String(status.checkedOut.recorded_at) : null}
+          initialAutoOut={status.checkedOut?.source === "auto_end_of_day"}
+          dict={dict}
+          locale={locale}
+          timeZone={timeZone}
+        />
       </div>
+
+      {/* KID-2570: "Manage child data" — parents edit their child's profile and
+          health fields while the center toggle is ON. Room, enrollment status
+          and last date stay center-managed (not shown here). */}
+      {canManageChildData && (
+        <details className="card mt-3">
+          <summary style={{ cursor: "pointer", fontWeight: 700 }}>{t("child.editChildData")}</summary>
+          <p className="small muted mt-2">{t("child.editChildDataHint")}</p>
+          <form action={updateOwnChildDataAction}>
+            <input type="hidden" name="childId" value={String(child.id)} />
+            <div className="row">
+              <div className="col field">
+                <label className="label">{t("profile.firstName")}</label>
+                <input className="input" name="firstName" defaultValue={String(child.first_name ?? "")} required />
+              </div>
+              <div className="col field">
+                <label className="label">{t("profile.lastName")}</label>
+                <input className="input" name="lastName" defaultValue={String(child.last_name ?? "")} required />
+              </div>
+            </div>
+            <div className="row">
+              <div className="col field">
+                <label className="label">{t("profile.dateOfBirth")}</label>
+                <input className="input" name="dob" type="date" defaultValue={child.dob ? String(child.dob).slice(0, 10) : ""} />
+              </div>
+              <div className="col field">
+                <label className="label">{t("profile.gender")}</label>
+                <select className="select" name="gender" defaultValue={String(child.gender ?? "")}>
+                  <option value="">—</option>
+                  <option value="male">{t("profile.male")}</option>
+                  <option value="female">{t("profile.female")}</option>
+                </select>
+              </div>
+            </div>
+            <div className="field">
+              <label className="label">{t("common.allergies")}</label>
+              <input className="input" name="allergies" defaultValue={String(child.allergies ?? "")} />
+            </div>
+            <div className="field">
+              <label className="label">{t("child.healthConditions")}</label>
+              <input className="input" name="conditions" defaultValue={String(child.conditions ?? "")} />
+            </div>
+            <div className="field">
+              <label className="label">{t("child.healthNotes")}</label>
+              <textarea className="textarea" name="healthNotes" defaultValue={String(child.notes ?? "")} />
+            </div>
+            <button className="btn btn-primary" type="submit">{t("profile.saveChanges")}</button>
+          </form>
+          <form action={uploadOwnChildPhotoAction} className="mt-3" style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            <input type="hidden" name="childId" value={String(child.id)} />
+            <input className="input" type="file" name="file" accept="image/*" required style={{ maxWidth: 260 }} />
+            <button className="btn btn-ghost small" type="submit">{child.photo_url ? t("profile.changePhoto") : t("profile.addPhoto")}</button>
+          </form>
+          {child.photo_url && (
+            <form action={removeOwnChildPhotoAction} className="mt-2">
+              <input type="hidden" name="childId" value={String(child.id)} />
+              <button className="btn btn-ghost small" type="submit">{t("profile.removePhoto")}</button>
+            </form>
+          )}
+        </details>
+      )}
 
       <h2 className="title mt-5">{t("child.todaysUpdates")}</h2>
       {statuses.length === 0 ? (
@@ -439,25 +606,28 @@ export default async function ChildDetailPage(
           <div className="card mb-4" key={post.id}>
             <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
               <div className="small muted">{post.author_name} · {fmtDateTimeFor(locale, post.created_at, timeZone)}</div>
-              <form action={toggleLikeAction}>
-                <input type="hidden" name="postId" value={post.id} />
-                <button
-                  type="submit"
-                  className={post.liked ? "badge badge-green" : "badge badge-gray"}
-                  style={{ cursor: "pointer", border: "none", fontSize: 14 }}
-                  title={post.liked ? t("child.unlike") : t("child.like")}
-                  aria-label={post.liked ? t("child.unlike") : t("child.like")}
-                  aria-pressed={!!post.liked}
-                >
-                  {post.liked ? "♥" : "♡"}
-                </button>
-              </form>
+              <NewsfeedLikeButton
+                postId={String(post.id)}
+                initialLiked={!!post.liked}
+                initialLikers={post.likers ?? []}
+                currentUser={currentUser}
+                dict={dict}
+              />
             </div>
             <ExpandableText className="mt-2" text={post.body} seeMore={t("common.seeMore")} seeLess={t("common.seeLess")} />
             {post.media_url && <img src={feedMediaSrcs.get(String(post.media_url)) ?? ""} alt="" style={{ width: "100%", maxHeight: 360, objectFit: "cover", borderRadius: 8, marginTop: 10 }} />}
-            <div className="small muted mt-2">
-              <NewsfeedLikers likers={post.likers ?? []} count={Number(post.like_count ?? 0)} dict={dict} />
-            </div>
+            {/* KID-2590 fix: the child profile feed shows likers, comments and
+                the inline composer beneath each post, collapsible in place. */}
+            <NewsfeedEngagement
+              postId={String(post.id)}
+              initialLikers={post.likers ?? []}
+              initialCommentCount={Number(post.comment_count ?? 0)}
+              initialComments={post.comments ?? []}
+              allowComments={Number(post.allow_comments ?? 1) !== 0}
+              placeholder={t("newsfeed.addCommentPlaceholder")}
+              submitLabel={t("newsfeed.comment")}
+              dict={dict}
+            />
           </div>
         ))
       )}
@@ -494,16 +664,99 @@ export default async function ChildDetailPage(
         <p className="muted small">{t("child.noContacts")}</p>
       ) : (
         contacts.map((c: any) => (
-          <div className="list-item" key={c.id}>
-            <div>
-              <div style={{ fontWeight: 600 }}>{c.full_name} <span className="muted">({c.relationship})</span></div>
-              <div className="muted small">{c.phone}{c.email ? ` · ${c.email}` : ""}</div>
-            </div>
-            <div>
+          <div className="card mb-2" key={c.id}>
+            <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
+              <div>
+                <div style={{ fontWeight: 600 }}>{c.full_name} <span className="muted">({c.relationship})</span></div>
+                <div className="muted small">{c.phone}{c.email ? ` · ${c.email}` : ""}</div>
+              </div>
               <ContactBadges isPickup={c.is_pickup} isEmergency={c.is_emergency} dict={dict} />
             </div>
+            {/* KID-2570: "Manage child contacts" — a full parent may edit or
+                remove a contact only while the center toggle is ON. */}
+            {canManageContacts && (
+              <details className="mt-2">
+                <summary className="small" style={{ cursor: "pointer", fontWeight: 600 }}>{t("profile.editContact")}</summary>
+                <form action={updateOwnChildContactAction} className="mt-2">
+                  <input type="hidden" name="childId" value={String(child.id)} />
+                  <input type="hidden" name="contactId" value={String(c.id)} />
+                  <div className="field">
+                    <label className="label">{t("profile.fullName")}</label>
+                    <input className="input" name="fullName" defaultValue={String(c.full_name ?? "")} required />
+                  </div>
+                  <div className="field">
+                    <label className="label">{t("profile.relationship")}</label>
+                    <select className="select" name="relationship" defaultValue={String(c.relationship ?? "parent")}>
+                      <option value="parent">{t("profile.relParent")}</option>
+                      <option value="family">{t("profile.relFamily")}</option>
+                      <option value="pickup">{t("profile.relPickup")}</option>
+                    </select>
+                  </div>
+                  <div className="row">
+                    <div className="col field">
+                      <label className="label">{t("common.phone")}</label>
+                      <input className="input" name="phone" defaultValue={String(c.phone ?? "")} />
+                    </div>
+                    <div className="col field">
+                      <label className="label">{t("common.email")}</label>
+                      <input className="input" type="email" name="email" defaultValue={String(c.email ?? "")} />
+                    </div>
+                  </div>
+                  <label className="row small" style={{ alignItems: "center", gap: 8 }}>
+                    <input type="checkbox" name="isPickup" defaultChecked={!!c.is_pickup} /> {t("profile.authorizedPickup")}
+                  </label>
+                  <label className="row small mt-2" style={{ alignItems: "center", gap: 8 }}>
+                    <input type="checkbox" name="isEmergency" defaultChecked={!!c.is_emergency} /> {t("profile.emergencyContact")}
+                  </label>
+                  <button className="btn btn-primary small mt-3" type="submit">{t("profile.saveChanges")}</button>
+                </form>
+                <form action={deleteOwnChildContactAction} className="mt-2">
+                  <input type="hidden" name="childId" value={String(child.id)} />
+                  <input type="hidden" name="contactId" value={String(c.id)} />
+                  <button className="btn btn-ghost small" type="submit">{t("common.delete")}</button>
+                </form>
+              </details>
+            )}
           </div>
         ))
+      )}
+
+      {canManageContacts && (
+        <details className="card mt-3">
+          <summary style={{ cursor: "pointer", fontWeight: 700 }}>{t("child.manageContacts")}</summary>
+          <form action={addOwnChildContactAction} className="mt-3">
+            <input type="hidden" name="childId" value={String(child.id)} />
+            <div className="field">
+              <label className="label">{t("profile.fullName")}</label>
+              <input className="input" name="fullName" required />
+            </div>
+            <div className="field">
+              <label className="label">{t("profile.relationship")}</label>
+              <select className="select" name="relationship" defaultValue="family">
+                <option value="parent">{t("profile.relParent")}</option>
+                <option value="family">{t("profile.relFamily")}</option>
+                <option value="pickup">{t("profile.relPickup")}</option>
+              </select>
+            </div>
+            <div className="row">
+              <div className="col field">
+                <label className="label">{t("common.phone")}</label>
+                <input className="input" name="phone" />
+              </div>
+              <div className="col field">
+                <label className="label">{t("common.email")}</label>
+                <input className="input" type="email" name="email" />
+              </div>
+            </div>
+            <label className="row small" style={{ alignItems: "center", gap: 8 }}>
+              <input type="checkbox" name="isPickup" /> {t("profile.authorizedPickup")}
+            </label>
+            <label className="row small mt-2" style={{ alignItems: "center", gap: 8 }}>
+              <input type="checkbox" name="isEmergency" /> {t("profile.emergencyContact")}
+            </label>
+            <button className="btn btn-primary mt-3" type="submit">{t("profile.addContactBtn")}</button>
+          </form>
+        </details>
       )}
 
       {incidents.length > 0 && (

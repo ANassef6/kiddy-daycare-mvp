@@ -1,4 +1,5 @@
 import { requireSession } from "@/lib/require";
+import InlineSaveForm from "@/components/InlineSaveForm";
 import { ensureSchema } from "@/lib/db";
 import { getAccount, mustChangePasswordFor } from "@/lib/auth";
 import { i18nForAccount } from "@/lib/i18n-session";
@@ -23,6 +24,9 @@ const PARENT_ACTIVITY_LABEL_KEYS: Record<string, string> = {
   attendance: "parent.prefAttendance",
   incidents: "parent.prefIncidents",
   billing: "parent.prefBilling",
+  consents: "parent.prefConsents",
+  activities: "parent.prefActivities",
+  observations: "parent.prefObservations",
 };
 
 export default async function ParentSettingsPage(
@@ -62,6 +66,7 @@ export default async function ParentSettingsPage(
     notConfigured: tr(dict, "parent.pushNotConfigured"),
     testButton: tr(dict, "parent.pushTestButton"),
     testSent: tr(dict, "parent.pushTestSent"),
+    stale: tr(dict, "parent.pushStale"),
     soundLabel: tr(dict, "parent.soundLabel"),
     soundHint: tr(dict, "parent.soundHint"),
   };
@@ -95,31 +100,58 @@ export default async function ParentSettingsPage(
             <strong>{tr(dict, "parent.notifPrefsSaved")}</strong>
           </div>
         )}
-        <form action={saveParentNotificationPrefsAction}>
+        <InlineSaveForm action={saveParentNotificationPrefsAction} dict={dict} successMessage={tr(dict, "parent.notifPrefsSaved")}>
           <table className="data">
             <thead>
               <tr>
-                <th>{tr(dict, "account.activity")}</th>
-                <th>{tr(dict, "account.email")}</th>
-                <th>{tr(dict, "account.inApp")}</th>
-                <th>{tr(dict, "account.push")}</th>
+                <th scope="col">{tr(dict, "account.activity")}</th>
+                <th scope="col" title={tr(dict, "parent.notifChannelEmailHint")}>{tr(dict, "account.email")}</th>
+                <th scope="col" title={tr(dict, "parent.notifChannelInAppHint")}>{tr(dict, "account.inApp")}</th>
+                <th scope="col" title={tr(dict, "parent.notifChannelPushHint")}>{tr(dict, "account.push")}</th>
               </tr>
             </thead>
             <tbody>
-              {(PARENT_NOTIFICATION_ACTIVITIES as readonly string[]).map((a) => (
-                <tr key={a}>
-                  <td style={{ fontWeight: 600 }}>{tr(dict, PARENT_ACTIVITY_LABEL_KEYS[a] ?? a)}</td>
-                  <td><input type="checkbox" name={`${a}_email`} defaultChecked={on(a, "email")} /></td>
-                  <td><input type="checkbox" name={`${a}_inapp`} defaultChecked={on(a, "inapp")} /></td>
-                  <td><input type="checkbox" name={`${a}_push`} defaultChecked={on(a, "push")} /></td>
-                </tr>
-              ))}
+              {(PARENT_NOTIFICATION_ACTIVITIES as readonly string[]).map((a) => {
+                const activityLabel = tr(dict, PARENT_ACTIVITY_LABEL_KEYS[a] ?? a);
+                const emailLabel = tr(dict, "account.email");
+                const inAppLabel = tr(dict, "account.inApp");
+                const pushLabel = tr(dict, "account.push");
+                return (
+                  <tr key={a}>
+                    <td data-label={tr(dict, "account.activity")} style={{ fontWeight: 600 }}>{activityLabel}</td>
+                    <td data-label={emailLabel}>
+                      <input
+                        type="checkbox"
+                        name={`${a}_email`}
+                        defaultChecked={on(a, "email")}
+                        aria-label={tr(dict, "parent.notifToggleAria", { activity: activityLabel, channel: emailLabel })}
+                      />
+                    </td>
+                    <td data-label={inAppLabel}>
+                      <input
+                        type="checkbox"
+                        name={`${a}_inapp`}
+                        defaultChecked={on(a, "inapp")}
+                        aria-label={tr(dict, "parent.notifToggleAria", { activity: activityLabel, channel: inAppLabel })}
+                      />
+                    </td>
+                    <td data-label={pushLabel}>
+                      <input
+                        type="checkbox"
+                        name={`${a}_push`}
+                        defaultChecked={on(a, "push")}
+                        aria-label={tr(dict, "parent.notifToggleAria", { activity: activityLabel, channel: pushLabel })}
+                      />
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
           <button className="btn btn-primary mt-3" type="submit">
             {tr(dict, "parent.savePrefs")}
           </button>
-        </form>
+        </InlineSaveForm>
       </div>
 
       {/* KID-2644: digest + quiet hours for reminders. The in-app inbox always

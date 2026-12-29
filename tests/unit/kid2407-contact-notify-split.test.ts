@@ -1,19 +1,23 @@
-// KID-2407: contact/demo requests must actually reach the team.
+// KID-2407 → KID-2564: contact/demo requests are recorded in the portal
+// inbox; NO email goes out for them.
 //
-// Board decision (KID-215): notifications are delivered to a hidden address
-// (bluen.dev@gmail.com) while info@kiddyapp.net remains the only address shown
-// anywhere in the UI. The operator chose the smallest possible change: keep
-// the existing Supabase GoTrue invite channel, only retarget it to
-// PLATFORM_CONTACT_NOTIFY_EMAIL. No new mail vendor, no operator signup, no
-// visitor confirmation.
+// Board decision (KID-215): info@kiddyapp.net remains the only address shown
+// anywhere in the UI; a hidden delivery address (bluen.dev@gmail.com) is
+// kept out of every client bundle. KID-2564 (founder decision, 2026-12-08)
+// dropped the email notification channel entirely: the old GoTrue invite
+// path re-sent its templated invite mail on every submission while the
+// notify mailbox's user stayed unconfirmed — repeated empty emails with no
+// inquiry content. The notifier now only builds and logs the forwardable
+// content; real-content email delivery returns when a proper mail provider
+// is added to the platform.
 //
 // These tests pin:
 //   1. delivery and display are separate constants,
 //   2. the hidden address never reaches a rendered page or a client bundle,
-//   3. the notification targets the hidden address through the existing
-//      channel,
-//   4. the GoTrue one-shot limitation is recorded, not hidden,
-//   5. an unset provider degrades to record + continue.
+//   3. no email is sent for public contact/demo submissions — not even when
+//      a provider is fully configured (the GoTrue invite channel is gone),
+//   4. the submission still lands in the portal inbox with the skipped
+//      notification outcome recorded on the row.
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import fs from "node:fs";
@@ -222,7 +226,7 @@ describe("rendered marketing and portal surfaces", () => {
   });
 });
 
-// ---------- 4. Delivery through the existing channel ----------
+// ---------- 4. KID-2564: the email channel is disabled ----------
 
 function demoRow(overrides: Record<string, unknown> = {}): Row {
   return {
@@ -251,7 +255,7 @@ function clearProviderEnv() {
 }
 
 describe("team notification delivery", () => {
-  it("targets the hidden address and carries the full inquiry", async () => {
+  it("never sends mail, even with a provider fully configured", async () => {
     setProviderEnv();
     const invite = vi.fn().mockResolvedValue({ data: {}, error: null });
     vi.doMock("@supabase/supabase-js", () => ({
@@ -261,6 +265,8 @@ describe("team notification delivery", () => {
       const { notifyPlatformInbox, buildContactNotificationEmail } = await import(
         "@/lib/contact-notify"
       );
+      // The forwardable content is still built and pinned: it is what gets
+      // logged for manual forwarding to the notify address.
       const mail = buildContactNotificationEmail(demoRow());
       expect(mail.to).toBe(HIDDEN_NOTIFY_EMAIL);
       expect(mail.subject).toContain("Cody QA");
@@ -271,8 +277,9 @@ describe("team notification delivery", () => {
       expect(mail.text).toContain("req-kid2407");
 
       const outcome = await notifyPlatformInbox(demoRow());
-      expect(outcome.status).toBe("sent");
-      expect(invite).toHaveBeenCalledWith(HIDDEN_NOTIFY_EMAIL);
+      expect(outcome.status).toBe("skipped");
+      expect(outcome.detail).toContain("disabled");
+      expect(invite).not.toHaveBeenCalled();
     } finally {
       clearProviderEnv();
       vi.doUnmock("@supabase/supabase-js");
@@ -280,42 +287,13 @@ describe("team notification delivery", () => {
     }
   });
 
-  it("honours a deployment override of the notify address", async () => {
-    setProviderEnv();
+  it("the deployment override still shapes the logged forwardable content", async () => {
     process.env.PLATFORM_CONTACT_NOTIFY_EMAIL = "team@kiddy.example";
-    const invite = vi.fn().mockResolvedValue({ data: {}, error: null });
-    vi.doMock("@supabase/supabase-js", () => ({
-      createClient: () => ({ auth: { admin: { inviteUserByEmail: invite } } }),
-    }));
     try {
-      const { notifyPlatformInbox } = await import("@/lib/contact-notify");
-      await notifyPlatformInbox(demoRow());
-      expect(invite).toHaveBeenCalledWith("team@kiddy.example");
+      const { buildContactNotificationEmail } = await import("@/lib/contact-notify");
+      expect(buildContactNotificationEmail(demoRow()).to).toBe("team@kiddy.example");
     } finally {
       delete process.env.PLATFORM_CONTACT_NOTIFY_EMAIL;
-      clearProviderEnv();
-      vi.doUnmock("@supabase/supabase-js");
-      vi.resetModules();
-    }
-  });
-
-  it("records GoTrue's one-shot limitation instead of pretending to send", async () => {
-    setProviderEnv();
-    const invite = vi
-      .fn()
-      .mockResolvedValue({ data: {}, error: { message: "Email address has already been registered" } });
-    vi.doMock("@supabase/supabase-js", () => ({
-      createClient: () => ({ auth: { admin: { inviteUserByEmail: invite } } }),
-    }));
-    try {
-      const { notifyPlatformInbox } = await import("@/lib/contact-notify");
-      const outcome = await notifyPlatformInbox(demoRow());
-      expect(outcome.status).toBe("failed");
-      expect(outcome.detail).toContain("already registered");
-      expect(invite).toHaveBeenCalledWith(HIDDEN_NOTIFY_EMAIL);
-    } finally {
-      clearProviderEnv();
-      vi.doUnmock("@supabase/supabase-js");
       vi.resetModules();
     }
   });
@@ -353,32 +331,12 @@ async function storedRow(): Promise<Row | undefined> {
   return rows[0];
 }
 
-describe("no provider configured", () => {
-  it("returns pending without a network call", async () => {
-    const inviteModule = vi.fn();
-    vi.doMock("@supabase/supabase-js", () => {
-      inviteModule();
-      return { createClient: () => ({ auth: { admin: { inviteUserByEmail: vi.fn() } } }) };
-    });
-    try {
-      const { notifyPlatformInbox } = await import("@/lib/contact-notify");
-      const outcome = await notifyPlatformInbox(demoRow());
-      expect(outcome.status).toBe("pending");
-      expect(outcome.detail).toContain("no mail provider configured");
-      expect(inviteModule).not.toHaveBeenCalled();
-    } finally {
-      vi.doUnmock("@supabase/supabase-js");
-      vi.resetModules();
-    }
-  });
-});
-
-describe("submitContactAction records the notification attempt", () => {
-  it("still shows success and records the degrade outcome", async () => {
+describe("KID-2564: submissions only reach the portal inbox", () => {
+  it("still shows success and records the skipped notification outcome", async () => {
     const target = await submitContact(demoForm());
     expect(target).toBe("/contact?sent=1");
     const row = await storedRow();
     expect(row!.email_sent_at).toBeNull();
-    expect(String(row!.email_error)).toContain("no mail provider configured");
+    expect(String(row!.email_error)).toContain("email notification channel disabled");
   });
 });

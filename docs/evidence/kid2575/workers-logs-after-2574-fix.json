@@ -1,0 +1,30 @@
+[
+  {
+    "timestamp": "2026-12-12T12:52:41.945Z",
+    "level": "error",
+    "trigger": "POST /portal/staff/roles",
+    "responseStatus": 500,
+    "message": "POST https://kiddyapp.net/portal/staff/roles?new=1"
+  },
+  {
+    "timestamp": "2026-12-12T12:52:41.945Z",
+    "level": "error",
+    "trigger": "POST /portal/staff/roles",
+    "requestPath": "/portal/staff/roles",
+    "message": "    at worker.js:173975:21\n    at async r (worker.js:59094:23)\n    at async n (worker.js:84319:18)\n    at async cf (work"
+  },
+  {
+    "timestamp": "2026-12-12T12:39:23.817Z",
+    "level": "error",
+    "trigger": "POST /portal/staff/roles",
+    "responseStatus": 500,
+    "message": "POST https://kiddyapp.net/portal/staff/roles?new=1"
+  },
+  {
+    "timestamp": "2026-12-12T12:39:23.817Z",
+    "level": "error",
+    "trigger": "POST /portal/staff/roles",
+    "requestPath": "/portal/staff/roles",
+    "message": "    at worker.js:173975:21\n    at async r (worker.js:59094:23)\n    at async n (worker.js:84319:18)\n    at async cf (work"
+  }
+]

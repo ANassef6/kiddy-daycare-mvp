@@ -188,7 +188,7 @@ describe("the Vikunja label ships in EN + AR", () => {
 });
 
 describe("the page gate still refuses every daycare role", () => {
-  it.each(["admin", "staff", "carer", "parent"] as const)(
+  it.each(["admin", "staff", "parent"] as const)(
     "a %s session is redirected to /portal/dashboard",
     async (role) => {
       // The gate fires before any reads keyed by the account id, so a

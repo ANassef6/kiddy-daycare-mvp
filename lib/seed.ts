@@ -135,8 +135,11 @@ export async function seedDemo() {
   // data/curriculum-eg-kg.json — no code changes.
   await ensureCurriculumSeeded();
 
-  const roomA = await store.createRoom(iid, "Toddlers", 12);
-  const roomB = await store.createRoom(iid, "Preschool", 16);
+  // KID-2552: the demo seed is the internal fixture — it may exceed the Demo
+  // caps (2 rooms, 2 children) so the whole product stays demonstrable. The
+  // bypass is only available here, never on a user path.
+  const roomA = await store.createRoom(iid, "Toddlers", 12, undefined, { bypassLimits: true });
+  const roomB = await store.createRoom(iid, "Preschool", 16, undefined, { bypassLimits: true });
 
   const adminStaff = await store.createStaff({
     instituteId: iid,
@@ -175,6 +178,7 @@ export async function seedDemo() {
     dob: "2021-04-12",
     roomId: roomA.id as string,
     allergies: "Peanuts",
+    bypassLimits: true,
   });
   const childB = await store.createChild({
     instituteId: iid,
@@ -182,6 +186,7 @@ export async function seedDemo() {
     lastName: "Nguyen",
     dob: "2020-08-03",
     roomId: roomB.id as string,
+    bypassLimits: true,
   });
 
   await store.addContact({

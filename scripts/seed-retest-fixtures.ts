@@ -7,7 +7,7 @@
  *   owner              the daycare creator account
  *   admin              account role admin + staff row role admin
  *   teacher            account role staff + staff row teacher, room 1 only
- *   carer (caregiver)  account role carer + staff row caregiver, room 2 only
+ *   carer (caregiver)  account role staff + staff row caregiver, room 2 only
  *   parent             family link "parent" (full parent portal)
  *   family             family link "family" (read + daily loop + messaging)
  *   pickup             family link "pickup" (pickup registration only)
@@ -234,9 +234,11 @@ async function seedFixturesImpl() {
     const iid = String(inst.id);
 
     // Rooms
+    // KID-2552: internal fixture — the role-matrix tenants exceed the Demo
+    // caps, so the seed bypass applies (never available on a user path).
     const roomIds: string[] = [];
     for (const roomName of tenant.rooms) {
-      const room = await store.createRoom(iid, roomName, 10);
+      const room = await store.createRoom(iid, roomName, 10, undefined, { bypassLimits: true });
       roomIds.push(String(room.id));
     }
 
@@ -265,7 +267,8 @@ async function seedFixturesImpl() {
     });
     await db.queryRun("UPDATE account SET staff_id = ? WHERE id = ?", String(teacherStaff.id), String(teacherAccount.id));
 
-    // caregiver: the carer role, scoped to room 2.
+    // caregiver: the caregiver job title, scoped to room 2 (KID-2566: the
+    // account role is plain `staff` — `carer` is only a staff-row label).
     const carerStaff = await store.createStaff({
       instituteId: iid,
       fullName: `${tenant.name} Carer`,
@@ -276,7 +279,7 @@ async function seedFixturesImpl() {
       email: `${tenant.slug}-carer@${EMAIL_DOMAIN}`,
       password: PASSWORDS.carer,
       fullName: `${tenant.name} Carer`,
-      role: "carer",
+      role: "staff",
     });
     await db.queryRun("UPDATE account SET staff_id = ? WHERE id = ?", String(carerStaff.id), String(carerAccount.id));
 
@@ -288,6 +291,7 @@ async function seedFixturesImpl() {
       dob: tenant.children[0].dob,
       roomId: roomIds[0],
       allergies: tenant.children[0].allergies,
+      bypassLimits: true,
     });
     const childB = await store.createChild({
       instituteId: iid,
@@ -296,6 +300,7 @@ async function seedFixturesImpl() {
       dob: tenant.children[1].dob,
       roomId: roomIds[1],
       allergies: tenant.children[1].allergies,
+      bypassLimits: true,
     });
 
     await store.addContact({

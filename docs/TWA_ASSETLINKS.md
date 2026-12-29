@@ -55,3 +55,12 @@ Play-signed packages (`sunshine.kiddy.app`) publish the Play App Signing
 fingerprint as a second entry; direct-install packages
 (`net.kiddyapp.sunshine`, `com.kiddy.app`) use the release keystore
 fingerprint only.
+
+## P1 Capacitor app (KID-2639)
+
+The Play package `sunshine.kiddy.app` is now the Capacitor Android app
+(versionCode 8+, replacing the TWA in place). The same statement is still
+required: it verifies App Links into the WebView shell, so the host keeps
+publishing BOTH the release/upload cert (`8C:E1:…:01:BD`) and the Play App
+Signing cert (`AF:88:…:EB:D7`). The temporary P0 `sunshine.kiddy.app.spike`
+package and its debug cert were removed from `lib/twa.ts` in KID-2639.

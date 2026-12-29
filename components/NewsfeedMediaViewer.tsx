@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { setNewsfeedPhotoTagsAction } from "@/lib/actions";
 import { tr, type Dict } from "@/lib/i18n";
 
@@ -34,6 +34,9 @@ export default function NewsfeedMediaViewer({
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set(taggedChildIds));
   const dialogRef = useRef<HTMLDivElement>(null);
+  const [tagPending, startTag] = useTransition();
+  const [tagStatus, setTagStatus] = useState<string | null>(null);
+  const [tagError, setTagError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -161,7 +164,38 @@ export default function NewsfeedMediaViewer({
             )}
             {canTag ? (
               <form
-                action={setNewsfeedPhotoTagsAction}
+                action={(fd) => {
+                  if (tagPending) return;
+                  setTagStatus(null);
+                  setTagError(null);
+                  fd.set("inline", "1");
+                  startTag(async () => {
+                    try {
+                      const res = (await setNewsfeedPhotoTagsAction(fd)) as
+                        | { ok: true; taggedChildIds: string[] }
+                        | { ok: false; error: string }
+                        | undefined;
+                      if (res && res.ok === true) {
+                        setSelected(new Set(res.taggedChildIds));
+                        setTagStatus(t("newsfeed.tagsSaved"));
+                        return;
+                      }
+                      const code = res && "error" in res ? res.error : "audience";
+                      setTagError(
+                        code === "forbidden"
+                          ? t("newsfeed.tagErrorForbidden")
+                          : code === "disabled"
+                            ? t("newsfeed.tagErrorDisabled")
+                            : code === "no_media"
+                              ? t("newsfeed.tagErrorNoMedia")
+                              : t("newsfeed.tagErrorAudience")
+                      );
+                    } catch (err) {
+                      console.error("Inline photo tag save failed:", err);
+                      setTagError(t("common.saveFailed"));
+                    }
+                  });
+                }}
                 style={{
                   background: "var(--color-surface, #fff)",
                   color: "var(--color-text, #111)",
@@ -218,12 +252,27 @@ export default function NewsfeedMediaViewer({
                 {Array.from(selected).map((childId) => (
                   <input key={childId} type="hidden" name="childIds" value={childId} />
                 ))}
-                <button className="btn btn-primary" type="submit" style={{ width: "100%", marginTop: 10 }}>
-                  {t("newsfeed.saveTags")}
+                <button
+                  className="btn btn-primary"
+                  type="submit"
+                  disabled={tagPending}
+                  style={{ width: "100%", marginTop: 10 }}
+                >
+                  {tagPending ? tr(dict, "common.saving") : t("newsfeed.saveTags")}
                 </button>
                 <p className="small muted" style={{ margin: "6px 0 0" }}>
                   {t("newsfeed.tagSelected", { count: selected.size })}
                 </p>
+                {tagStatus && (
+                  <p role="status" className="small" style={{ color: "#047857", fontWeight: 600, margin: "6px 0 0" }}>
+                    {tagStatus}
+                  </p>
+                )}
+                {tagError && (
+                  <p role="alert" className="small" style={{ color: "#dc2626", fontWeight: 600, margin: "6px 0 0" }}>
+                    {tagError}
+                  </p>
+                )}
               </form>
             ) : null}
           </div>

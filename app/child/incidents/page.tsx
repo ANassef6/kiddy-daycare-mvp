@@ -1,6 +1,6 @@
 import { requireFamilyPage } from "@/lib/require";
 import { familiesForAccount, incidentsForChild } from "@/lib/store";
-import { acknowledgeIncidentAction } from "@/lib/actions";
+import AcknowledgeIncidentButton from "@/components/AcknowledgeIncidentButton";
 import { i18nForAccount } from "@/lib/i18n-session";
 import { fmtDateTimeFor, tr } from "@/lib/i18n";
 import { recordToolUsage } from "@/lib/tool-usage";
@@ -44,17 +44,17 @@ export default async function ParentIncidentsPage() {
               <div className="small muted">
                 {typeLabel(String(i.type ?? ""))} · {i.child} · {fmtDateTimeFor(locale, i.created_at, timeZone)}
               </div>
-              <span className={i.acknowledged ? "badge badge-green" : "badge badge-red"}>
-                {i.acknowledged ? t("child.acknowledged") : t("parent.incidentsPendingAck")}
-              </span>
+              <AcknowledgeIncidentButton
+                incidentId={String(i.id)}
+                acknowledged={!!i.acknowledged}
+                dict={dict}
+                ackedLabel={t("child.acknowledged")}
+                openLabel={t("parent.incidentsPendingAck")}
+                buttonLabel={t("profile.acknowledge")}
+                buttonClassName="btn btn-accent small"
+              />
             </div>
             <p className="mt-2">{i.description}</p>
-            {!i.acknowledged && (
-              <form action={acknowledgeIncidentAction} className="mt-3">
-                <input type="hidden" name="id" value={i.id} />
-                <button className="btn btn-accent" type="submit">{t("profile.acknowledge")}</button>
-              </form>
-            )}
           </div>
         ))
       )}

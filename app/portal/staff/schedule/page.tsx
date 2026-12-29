@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { requireSession } from "@/lib/require";
 import { staffIdForAccount } from "@/lib/auth";
 import { isAdminRole } from "@/lib/role";
+import { customPageGranted } from "@/lib/roles-store";
 import { listRoomsScoped, listStaff, listStaffSchedules } from "@/lib/store";
 import { firstInstituteId } from "@/lib/helpers";
 import { createStaffScheduleAction, deleteStaffScheduleAction } from "@/lib/actions";
@@ -13,6 +14,7 @@ export const dynamic = "force-dynamic";
 const ROLE_LABEL_KEY: Record<string, string> = {
   owner: "roles.owner",
   admin: "roles.admin",
+  staff: "roles.staff",
   teacher: "staff.roleTeacher",
   carer: "roles.carer",
   caregiver: "staff.roleCaregiver",
@@ -47,7 +49,11 @@ export default async function PortalStaffSchedulePage(
   const session = await requireSession();
   // KID-2502: this admin surface is closed to non-admin staff — they keep
   // their own schedule on their profile's Calendar tab.
-  if (!isAdminRole(session.role)) {
+  // KID-2571: a custom role that granted the Staff-schedule page manages the
+  // schedule like a built-in admin.
+  const manageSchedule =
+    isAdminRole(session.role) || (await customPageGranted(session.accountId, "staff-schedule"));
+  if (!manageSchedule) {
     const myStaffId = await staffIdForAccount(session.accountId);
     redirect(myStaffId ? `/portal/staff/${myStaffId}` : "/portal/staff");
   }

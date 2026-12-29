@@ -174,7 +174,8 @@ export default async function AuditTrailPage({
         </div>
       ) : (
         <div className="card">
-          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+          {/* KID-2565: `data` class lets the phone card rules label cells. */}
+          <table className="data" style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
             <thead>
               <tr>
                 <th style={{ textAlign: locale === "ar" ? "right" : "left", padding: 8 }}>{t("audit.thWhen")}</th>
@@ -186,13 +187,13 @@ export default async function AuditTrailPage({
             <tbody>
               {rows.map((row) => (
                 <tr key={String(row.id)} style={{ borderTop: "1px solid rgba(148,163,184,0.25)" }}>
-                  <td style={{ padding: 8, whiteSpace: "nowrap" }}>{fmtDateTimeFor(locale, row.created_at, timeZone)}</td>
-                  <td style={{ padding: 8 }}>{String(row.actor_name ?? row.actor_account_id ?? "—")}</td>
-                  <td style={{ padding: 8 }}>
+                  <td data-label={t("audit.thWhen")} style={{ padding: 8 }}>{fmtDateTimeFor(locale, row.created_at, timeZone)}</td>
+                  <td data-label={t("audit.thActor")} style={{ padding: 8 }}>{String(row.actor_name ?? row.actor_account_id ?? "—")}</td>
+                  <td data-label={t("audit.thEntity")} style={{ padding: 8 }}>
                     <span className="badge badge-gray">{String(row.action)}</span>{" "}
                     {slugFor(String(row.entity_type), row.entity_id ? String(row.entity_id) : null)}
                   </td>
-                  <td style={{ padding: 8 }}>{String(row.summary ?? "")}</td>
+                  <td data-label={t("audit.thSummary")} style={{ padding: 8 }}>{String(row.summary ?? "")}</td>
                 </tr>
               ))}
             </tbody>

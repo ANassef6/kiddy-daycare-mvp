@@ -1,0 +1,50 @@
+{
+  "switch": {
+    "status": 0,
+    "location": null
+  },
+  "restore": {
+    "status": 0,
+    "location": null
+  },
+  "pages": [
+    {
+      "path": "/portal/dashboard",
+      "name": "owner-dashboard-ar",
+      "dir": "rtl",
+      "lang": "ar",
+      "violations": 0
+    },
+    {
+      "path": "/portal/children",
+      "name": "owner-children-ar",
+      "dir": "rtl",
+      "lang": "ar",
+      "violations": 0
+    },
+    {
+      "path": "/portal/newsfeed",
+      "name": "owner-newsfeed-ar",
+      "dir": "rtl",
+      "lang": "ar",
+      "violations": 0
+    },
+    {
+      "path": "/portal/messages",
+      "name": "owner-messages-ar",
+      "dir": "rtl",
+      "lang": "ar",
+      "violations": 0
+    },
+    {
+      "path": "/portal/report-center",
+      "name": "owner-report-center-ar",
+      "dir": "rtl",
+      "lang": "ar",
+      "violations": 0
+    }
+  ],
+  "httpErrors": [],
+  "pageErrors": [],
+  "console": []
+}

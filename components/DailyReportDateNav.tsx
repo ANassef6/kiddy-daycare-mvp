@@ -54,11 +54,17 @@ export default function DailyReportDateNav({
     const mark = () => {
       dirtyRef.current = true;
     };
+    const markSaved = () => {
+      dirtyRef.current = false;
+      setBlocked(false);
+    };
     form.addEventListener("input", mark);
     form.addEventListener("change", mark);
+    form.addEventListener("daily-report-saved", markSaved);
     return () => {
       form.removeEventListener("input", mark);
       form.removeEventListener("change", mark);
+      form.removeEventListener("daily-report-saved", markSaved);
     };
   }, [formId, date]);
 
@@ -85,10 +91,10 @@ export default function DailyReportDateNav({
   return (
     <div className="card mb-3" data-testid="daily-report-date-nav">
       <div
-        className="row"
+        className="row daily-date-nav-row"
         style={{ alignItems: "center", gap: 8, flexWrap: "wrap", justifyContent: "space-between" }}
       >
-        <div className="row" style={{ alignItems: "center", gap: 6 }}>
+        <div className="row daily-date-nav-main" style={{ alignItems: "center", gap: 6 }}>
           <button
             type="button"
             className="btn btn-ghost"
@@ -133,7 +139,7 @@ export default function DailyReportDateNav({
             {labels.today}
           </button>
         </div>
-        <div className="row" style={{ gap: 4, flexWrap: "wrap", justifyContent: "flex-end" }}>
+        <div className="row daily-date-nav-chips" style={{ gap: 4, flexWrap: "wrap", justifyContent: "flex-end" }}>
           {strip.map((d) => (
             <button
               key={d}

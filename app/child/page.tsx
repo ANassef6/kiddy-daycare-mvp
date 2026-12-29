@@ -1,8 +1,9 @@
 import { requireSession } from "@/lib/require";
-import { familiesForAccount, todayStatus } from "@/lib/store";
+import { familiesForAccount, todayStatus, closingBannerFor } from "@/lib/store";
 import { i18nForAccount } from "@/lib/i18n-session";
 import { fmtTimeFor, tr } from "@/lib/i18n";
 import ChildCard from "@/components/ChildCard";
+import ClosingDayBanner from "@/components/ClosingDayBanner";
 import { recordToolUsage } from "@/lib/tool-usage";
 
 export const dynamic = "force-dynamic";
@@ -33,9 +34,14 @@ export default async function MyChildrenPage() {
     })
   );
 
+  const closingBanner = await closingBannerFor(
+    String(families[0]?.institute_id ?? ""),
+    families.map((c: any) => c.room_id)
+  );
   return (
     <div>
       <h1 className="title">{t("child.myChildren")}</h1>
+      <ClosingDayBanner data={closingBanner} dict={dict} />
       <div className="grid">
         {withStatus.map(({ child, status }: any) => {
           const seen = status.isCheckedIn;

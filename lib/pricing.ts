@@ -121,7 +121,9 @@ export const PRICING_SETTINGS_DEFAULTS: PricingSettings = {
   demoRoomLimit: 1,
   demoChildLimit: 20,
   demoBrandedApp: true,
-  demoBusTracking: true,
+  // KID-2552 (pricing plan v3 section 5 rule 10): bus tracking is excluded
+  // from Demo. Admin-editable via `demo.bus_tracking`.
+  demoBusTracking: false,
   foundingEnabled: true,
   foundingCap: 10,
   foundingOfferDays: 90,

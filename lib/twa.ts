@@ -68,7 +68,8 @@ export interface TwaApp {
  *  whose Play track is additionally signed with the Play App Signing key
  *  (KID-470): Play resigns its distributed APKs with its own key, so that
  *  package must publish BOTH fingerprints or a Play-channel install fails
- *  Digital Asset Links verification and the TWA opens with browser UI. */
+ *  Digital Asset Links verification. KID-2639: the package is now the
+ *  Capacitor app; the statement verifies its Android App Links. */
 const TWA_PACKAGES_BY_SUBDOMAIN: Record<string, string[]> = {
   sunshine: ["sunshine.kiddy.app", "net.kiddyapp.sunshine", "com.kiddy.app"],
 };

@@ -28,6 +28,10 @@ export const RESERVED_SUBDOMAINS = new Set([
   "mail",
   "ftp",
   "kiddy-one",
+  // KID-2595: the staging host must stay a generic platform surface even when
+  // staging sets PUBLIC_APEX_DOMAIN=kiddyapp.net to serve a tenant host
+  // (sunshine.kiddyapp.net) on the same zone.
+  "staging",
 ]);
 
 /** The configured apex domain (lowercase, no trailing dot, no port). Empty

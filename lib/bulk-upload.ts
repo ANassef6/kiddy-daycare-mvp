@@ -24,6 +24,9 @@ import { recordAuditEvent } from "@/lib/audit";
 import { DEFAULT_ACCOUNT_PASSWORD } from "@/lib/platform-accounts";
 import { readXlsxRows, type SheetCell } from "@/lib/xlsx-lite";
 import { writeXlsx } from "@/lib/xlsx-write";
+// KID-2552: bulk upload is an API-level path into child creation, so the Demo
+// child cap is enforced here too (pricing plan v3, section 5 rule 5).
+import { PlanLimitError, assertDemoChildAllowed } from "@/lib/plan-limits";
 
 export type BulkKind = "children" | "staff";
 
@@ -345,6 +348,16 @@ async function processChildRow(
     dob.value
   );
   if (existingChild) return { status: "skipped", name: childName, message: "duplicate-child" };
+
+  // KID-2552: a Demo center past `demo.child_limit` cannot add child 21 by
+  // any path. Rows already created in this upload count through the live
+  // query, so an over-cap sheet fails per row, not as one silent trim.
+  try {
+    await assertDemoChildAllowed(instituteId, 1);
+  } catch (err) {
+    if (err instanceof PlanLimitError) throw new RowFailure("child-limit");
+    throw err;
+  }
 
   const childId = uid();
   await tx.queryRun(

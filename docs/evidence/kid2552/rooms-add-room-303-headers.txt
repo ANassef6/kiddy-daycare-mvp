@@ -1,0 +1,18 @@
+HTTP/2 303 
+date: Tue, 01 Dec 2026 19:19:38 GMT
+location: /portal/rooms?error=demo_room_limit
+cache-control: no-cache, no-store, max-age=0, must-revalidate
+vary: rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch
+content-security-policy-report-only: default-src 'self'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com https://chatwoot.kiddyapp.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co https://*.supabase.in https://chatwoot.kiddyapp.net https://85c675833ff17bc65e8b5b5ae43455cd.r2.cloudflarestorage.com; media-src 'self' data: blob: https://*.supabase.co https://*.supabase.in https://85c675833ff17bc65e8b5b5ae43455cd.r2.cloudflarestorage.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.supabase.in wss://*.supabase.in https://cloudflareinsights.com https://chatwoot.kiddyapp.net wss://chatwoot.kiddyapp.net https://fcm.googleapis.com https://85c675833ff17bc65e8b5b5ae43455cd.r2.cloudflarestorage.com; frame-src 'self' https://chatwoot.kiddyapp.net; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self' blob:; report-uri /api/csp-report
+permissions-policy: camera=(), microphone=(), geolocation=(self), payment=(), usb=(), interest-cohort=()
+referrer-policy: strict-origin-when-cross-origin
+x-content-type-options: nosniff
+x-frame-options: SAMEORIGIN
+x-opennext: 1
+strict-transport-security: max-age=2592000
+report-to: {"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=PoHY0%2B4syp24qP2lI38OirvnWPtM%2F13lOt0Hc%2FEBbmYsppwTLAFPzbs9mysJFVg8RPCotsRlc9wJz%2FkD8jqFUVYicRl7XT0Kg5zYlEkfHCJ%2BFQII8oD8T2RgLm0R%2BJGGXSIaFhql8g%3D%3D"}]}
+nel: {"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}
+server: cloudflare
+cf-ray: a63471cc2fb5078b-MRS
+alt-svc: h3=":443"; ma=86400
+

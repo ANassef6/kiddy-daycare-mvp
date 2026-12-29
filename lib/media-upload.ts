@@ -14,6 +14,7 @@
 
 import {
   MAX_EVENT_ATTACHMENT_BYTES,
+  MAX_OBSERVATION_ATTACHMENT_BYTES,
   MAX_MESSAGE_ATTACHMENT_BYTES,
   MAX_NEWSFEED_ATTACHMENT_BYTES,
   MAX_PHOTO_UPLOAD_BYTES,
@@ -35,7 +36,15 @@ import {
   signedPrivateUpload,
 } from "./storage";
 
-export type UploadPurpose = "photo" | "proof" | "contract" | "drive" | "newsfeed" | "message" | "event";
+export type UploadPurpose =
+  | "photo"
+  | "proof"
+  | "contract"
+  | "drive"
+  | "newsfeed"
+  | "message"
+  | "event"
+  | "observation";
 
 export type UploadIntent = {
   purpose: UploadPurpose;
@@ -84,6 +93,15 @@ const PURPOSE_CONFIG: Record<UploadPurpose, PurposeConfig> = {
     maxBytes: MAX_EVENT_ATTACHMENT_BYTES,
     videoMaxBytes: MAX_VIDEO_UPLOAD_BYTES,
     mimes: { ...PHOTO_MIME_EXT, ...VIDEO_MIME_EXT },
+  },
+  // KID-2618: observation attachments accept photos, videos and the same
+  // documents the modal's picker offers, all stored privately under
+  // observations/<instituteId>/<uuid>.<ext>.
+  observation: {
+    folder: "observations",
+    maxBytes: MAX_OBSERVATION_ATTACHMENT_BYTES,
+    videoMaxBytes: MAX_VIDEO_UPLOAD_BYTES,
+    mimes: { ...PHOTO_MIME_EXT, ...VIDEO_MIME_EXT, ...DOCUMENT_MIME_EXT },
   },
 };
 
@@ -149,8 +167,10 @@ export function uploadKeyFor(
     case "photo": {
       // KID-2481: room photos ride the same photo purpose and private-REF
       // model as child/staff avatars.
-      const entityType =
-        intent.entityType === "staff" ? "staff" : intent.entityType === "room" ? "room" : "child";
+      // KID-2535/F-04: do not fold an unknown type into "child" — the presign
+      // route authorizes the exact type, and the key must encode it.
+      const entityType = String(intent.entityType ?? "");
+      if (entityType !== "child" && entityType !== "staff" && entityType !== "room") return null;
       const entityId = String(intent.entityId ?? "");
       if (!entityId) return null;
       return `${config.folder}/${instituteId}/${entityType}/${entityId}/photo-${now}-${uuid}.${ext}`;

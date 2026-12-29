@@ -130,7 +130,8 @@ describe("KID-1177: the service-role key audit", () => {
     "lib/storage.ts", // storage writes + signed URLs (this task)
     "lib/storage/supabase.ts", // KID-2453: split provider, still server-only
     "lib/invite-email.ts", // pre-existing: GoTrue admin invite
-    "lib/contact-notify.ts", // pre-existing: GoTrue admin subscribe
+    // KID-2564: lib/contact-notify no longer touches the service-role key
+    // (the contact-notify email channel was dropped) — removed from the list.
     "lib/invoice-notify.ts", // pre-existing: GoTrue admin invoice mail
     "lib/platform-accounts.ts", // KID-2442: GoTrue admin reset (server-only)
     "scripts/migrate-sensitive-objects.ts", // ops runner, never a bundle

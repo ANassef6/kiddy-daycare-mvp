@@ -6,6 +6,7 @@ import { LANG_OVERRIDE_HEADER } from "@/middleware";
 import { getCenterSchedule } from "@/lib/store";
 import { resolveTenantInstituteId } from "@/lib/tenant";
 import { DEFAULT_CENTER_TIMEZONE } from "@/lib/timezone";
+import { memo } from "@/lib/request-memo";
 
 // KID-2496: `timeZone` is the center's IANA clock every displayed timestamp
 // must use. Without it the server renderer formats in UTC (the 2-hour shift
@@ -56,33 +57,46 @@ export function effectiveLocale(
 // for signed-in sessions; the kiddy_lang device cookie decides for anonymous
 // visitors (the audience of the public EN/AR switcher).
 export async function resolveRequestLocale(): Promise<Locale> {
-  const cookieStore = await cookies();
-  const langCookie = cookieStore.get(LANG_COOKIE)?.value;
-  let accountLanguage: string | null | undefined = null;
-  try {
-    const { readSessionFromCookieValue } = await import("@/lib/auth");
-    const session = readSessionFromCookieValue(cookieStore.get("kiddy_sess")?.value ?? null);
-    if (session?.accountId) {
-      const account = await getAccount(session.accountId);
-      accountLanguage = account?.language ?? null;
+  return memo("resolveRequestLocale", async () => {
+    const cookieStore = await cookies();
+    const langCookie = cookieStore.get(LANG_COOKIE)?.value;
+    let accountLanguage: string | null | undefined = null;
+    try {
+      const { readSessionFromCookieValue } = await import("@/lib/auth");
+      const session = readSessionFromCookieValue(cookieStore.get("kiddy_sess")?.value ?? null);
+      if (session?.accountId) {
+        const account = await getAccount(session.accountId);
+        accountLanguage = account?.language ?? null;
+      }
+    } catch {
+      // never block render on DB availability; the cookie then decides
     }
-  } catch {
-    // never block render on DB availability; the cookie then decides
-  }
-  return effectiveLocale(langCookie, accountLanguage);
+    return effectiveLocale(langCookie, accountLanguage);
+  });
+}
+
+// KID-2617: locale-only lookup for /api/locale. The full i18nForAccount also
+// resolves the tenant timezone (extra tenant + institute queries) that the
+// LocaleGuard response never uses.
+export async function localeForAccount(accountId: string): Promise<Locale> {
+  return memo(`accountLocale:${accountId}`, async () => {
+    const account = await getAccount(accountId);
+    return account?.language ? localeOf(account.language) : "en";
+  });
 }
 
 // Resolve the active locale for a signed-in account from the persisted
 // `account.language` column. The value is read live so a language change in
 // Account Settings is applied on the next navigation/reload.
 export async function i18nForAccount(accountId: string | undefined | null): Promise<I18nContext> {
-  let locale: Locale = "en";
-  if (accountId) {
-    const account = await getAccount(accountId);
-    if (account?.language) locale = localeOf(account.language);
-  }
-  const timeZone = await requestCenterTimeZone();
-  return { locale, dict: getDictionary(locale), dir: dirFor(locale), timeZone };
+  return memo(`i18n:${accountId ?? "anon"}`, async () => {
+    let locale: Locale = "en";
+    if (accountId) {
+      locale = await localeForAccount(accountId);
+    }
+    const timeZone = await requestCenterTimeZone();
+    return { locale, dict: getDictionary(locale), dir: dirFor(locale), timeZone };
+  });
 }
 
 // KID-2072: the public marketing site's own locale resolution. The EN/AR
@@ -102,28 +116,30 @@ export async function i18nForAccount(accountId: string | undefined | null): Prom
 // App/portal/auth surfaces keep resolveRequestLocale: account.language stays
 // canonical there (OBS-001), and kiddy_site_lang never decides those pages.
 export async function resolveSiteLocale(): Promise<Locale> {
-  let override: string | null = null;
-  let rawCookie: string | null = null;
-  try {
-    const h = await headers();
-    override = h.get(LANG_OVERRIDE_HEADER);
-    rawCookie = h.get("cookie");
-  } catch {
-    // no request scope (static render/tests): fall through to cookies()
-  }
-  let siteCookie = lastCookieValue(rawCookie, SITE_LANG_COOKIE);
-  let langCookie = lastCookieValue(rawCookie, LANG_COOKIE);
-  try {
-    const cookieStore = await cookies();
-    if (!siteCookie) siteCookie = cookieStore.get(SITE_LANG_COOKIE)?.value ?? null;
-    if (!langCookie) langCookie = cookieStore.get(LANG_COOKIE)?.value ?? null;
-  } catch {
-    // no request scope: the defaults below hold
-  }
-  return (
-    localeFromParam(override) ??
-    localeFromParam(siteCookie) ??
-    localeFromParam(langCookie) ??
-    DEFAULT_LOCALE
-  );
+  return memo("resolveSiteLocale", async () => {
+    let override: string | null = null;
+    let rawCookie: string | null = null;
+    try {
+      const h = await headers();
+      override = h.get(LANG_OVERRIDE_HEADER);
+      rawCookie = h.get("cookie");
+    } catch {
+      // no request scope (static render/tests): fall through to cookies()
+    }
+    let siteCookie = lastCookieValue(rawCookie, SITE_LANG_COOKIE);
+    let langCookie = lastCookieValue(rawCookie, LANG_COOKIE);
+    try {
+      const cookieStore = await cookies();
+      if (!siteCookie) siteCookie = cookieStore.get(SITE_LANG_COOKIE)?.value ?? null;
+      if (!langCookie) langCookie = cookieStore.get(LANG_COOKIE)?.value ?? null;
+    } catch {
+      // no request scope: the defaults below hold
+    }
+    return (
+      localeFromParam(override) ??
+      localeFromParam(siteCookie) ??
+      localeFromParam(langCookie) ??
+      DEFAULT_LOCALE
+    );
+  });
 }

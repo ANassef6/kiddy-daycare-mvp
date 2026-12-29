@@ -1,7 +1,8 @@
 import { requireSession } from "@/lib/require";
 import { resolveTenantInstituteId } from "@/lib/tenant";
-import { listNewsfeed, listChildren, listRooms, staffRooms } from "@/lib/store";
-import { createNewsfeedWithAttachmentAction, commentAction, toggleLikeAction } from "@/lib/actions";
+import { listNewsfeed, listChildren, listRooms, staffRooms, getInstitute } from "@/lib/store";
+import { messagingFlagsFromInstitute } from "@/lib/messaging-policy";
+import { createNewsfeedWithAttachmentAction } from "@/lib/actions";
 import RecipientsPicker from "@/components/RecipientsPicker";
 import MediaUploadForm from "@/components/MediaUploadForm";
 import { mediaUploadLabels } from "@/lib/media-i18n";
@@ -13,7 +14,8 @@ import {
   MAX_VIDEO_UPLOAD_BYTES,
 } from "@/lib/media-limits";
 import Avatar from "@/components/Avatar";
-import NewsfeedLikers from "@/components/NewsfeedLikers";
+import NewsfeedLikeButton from "@/components/NewsfeedLikeButton";
+import NewsfeedEngagement from "@/components/NewsfeedEngagement";
 import NewsfeedMediaViewer from "@/components/NewsfeedMediaViewer";
 import ExpandableText from "@/components/ExpandableText";
 import { queryGet } from "@/lib/db";
@@ -37,6 +39,9 @@ export default async function PortalNewsfeedPage(props: {
   const t = (key: string, vars?: Record<string, string | number>) => tr(dict, key, vars);
   const iid = await resolveTenantInstituteId();
   await recordToolUsage({ instituteId: String(iid ?? "") || null, accountId: session.accountId, toolKey: "newsfeed", source: "portal", metadata: null });
+  // KID-2569: the center switch is the default for NEW posts (the poster can
+  // still override per post).
+  const commentsDefault = messagingFlagsFromInstitute(iid ? await getInstitute(iid) : null).newsfeedComments;
   // KID-103: composer children and visible posts are scoped to assigned classrooms.
   const [posts, children, rooms] = await Promise.all([
     iid ? listNewsfeed(iid, session.accountId) : Promise.resolve([]),
@@ -68,13 +73,19 @@ export default async function PortalNewsfeedPage(props: {
   const photoTagOptions = Array.from(tagOptionsById.values());
   // KID-53 #1: staff recipients are limited to their assigned classrooms.
   let assignedRoomIds: string[] = [];
-  if (session.role === "staff" || session.role === "carer") {
+  const viewerRow = await queryGet("SELECT full_name FROM account WHERE id = ?", session.accountId);
+  if (session.role === "staff") {
     const me = await queryGet("SELECT staff_id FROM account WHERE id = ?", session.accountId);
     if (me?.staff_id) {
       const roomsForStaff = await staffRooms(String(me.staff_id));
       assignedRoomIds = roomsForStaff.map((r) => String(r.id));
     }
   }
+  const currentUser = {
+    id: String(session.accountId),
+    full_name: String(viewerRow?.full_name ?? ""),
+    role: String(session.role),
+  };
 
   return (
     <div>
@@ -99,6 +110,11 @@ export default async function PortalNewsfeedPage(props: {
       {params.tagError === "no_media" && (
         <div role="alert" className="card mb-4" style={{ borderLeft: "4px solid #b91c1c" }}>
           <p className="small" style={{ margin: 0 }}>{t("newsfeed.tagErrorNoMedia")}</p>
+        </div>
+      )}
+      {params.tagError === "disabled" && (
+        <div role="alert" className="card mb-4" style={{ borderLeft: "4px solid #b91c1c" }}>
+          <p className="small" style={{ margin: 0 }}>{t("newsfeed.tagErrorDisabled")}</p>
         </div>
       )}
       {params.tagged === "1" && (
@@ -140,6 +156,14 @@ export default async function PortalNewsfeedPage(props: {
           </div>
         </div>
         <div className="mt-2"><button className="btn btn-primary" type="submit">{t("learning.post")}</button></div>
+        {/* KID-2569: per-post comments override, defaulted from the center's
+            Communication > Newsfeed setting. Hidden 0 + checkbox 1 makes an
+            unchecked save an explicit OFF for this post only. */}
+        <label className="row small mt-2" style={{ gap: 8, alignItems: "center" }}>
+          <input type="hidden" name="allowComments" value="0" />
+          <input type="checkbox" name="allowComments" value="1" defaultChecked={commentsDefault} />
+          {t("newsfeed.allowComments")}
+        </label>
         </MediaUploadForm>
       </details>
 
@@ -149,25 +173,19 @@ export default async function PortalNewsfeedPage(props: {
           : "other";
         const mediaSrc = mediaSrcs.get(String(post.media_url)) ?? "";
         return (
-          <div className="card mb-4" key={post.id}>
+          <div className="card mb-4" key={post.id} id={`post-${String(post.id)}`}>
             <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
               <div className="small muted row" style={{ gap: 8, alignItems: "center" }}>
                 <Avatar src={null} name={post.author_name} size={24} />
                 <span>{post.author_name} · {fmtDateTimeFor(locale, post.created_at, timeZone)}</span>
               </div>
-              <form action={toggleLikeAction}>
-                <input type="hidden" name="postId" value={post.id} />
-                <button
-                  type="submit"
-                  className={post.liked ? "badge badge-green" : "badge badge-gray"}
-                  style={{ cursor: "pointer", border: "none", fontSize: 14 }}
-                  title={post.liked ? t("child.unlike") : t("child.like")}
-                  aria-label={post.liked ? t("child.unlike") : t("child.like")}
-                  aria-pressed={!!post.liked}
-                >
-                  {post.liked ? "♥" : "♡"}
-                </button>
-              </form>
+              <NewsfeedLikeButton
+                postId={String(post.id)}
+                initialLiked={!!post.liked}
+                initialLikers={post.likers ?? []}
+                currentUser={currentUser}
+                dict={dict}
+              />
             </div>
             <ExpandableText className="mt-2" text={post.body} seeMore={t("common.seeMore")} seeLess={t("common.seeLess")} />
             {post.tags?.length > 0 && (
@@ -195,18 +213,18 @@ export default async function PortalNewsfeedPage(props: {
                   {mediaRefName(post.media_url)}
                 </a>
               ))}
-            <div className="small muted mt-2" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-              <NewsfeedLikers likers={post.likers ?? []} count={Number(post.like_count ?? 0)} dict={dict} />
-              <span>· {t("newsfeed.commentsCount", { count: Number(post.comment_count ?? 0) })}</span>
-            </div>
-            {post.comments?.map((c: any) => (
-              <div className="small mt-1" key={c.id}><strong>{c.full_name}:</strong> {c.body}</div>
-            ))}
-            <form action={commentAction} className="row mt-3">
-              <input type="hidden" name="postId" value={post.id} />
-              <input className="input" name="body" placeholder={t("parent.newsfeedCommentPlaceholder")} required style={{ flex: 1 }} />
-              <button className="btn btn-ghost" type="submit">{t("parent.newsfeedCommentAction")}</button>
-            </form>
+            {/* KID-2590/KID-2569: inline like/comment updates and the
+                comments-off composer gate; the server still refuses writes. */}
+            <NewsfeedEngagement
+              postId={String(post.id)}
+              initialLikers={post.likers ?? []}
+              initialCommentCount={Number(post.comment_count ?? 0)}
+              initialComments={post.comments ?? []}
+              allowComments={Number(post.allow_comments ?? 1) !== 0}
+              placeholder={t("parent.newsfeedCommentPlaceholder")}
+              submitLabel={t("parent.newsfeedCommentAction")}
+              dict={dict}
+            />
           </div>
         );
       })}

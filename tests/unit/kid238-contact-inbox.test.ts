@@ -9,12 +9,12 @@
 //      daycare login message names the address, and the site footer does NOT
 //      carry a raw-email mailto link (KID-240 removed it; the /contact page
 //      is the single public surface that shows the address).
-//   3. Each new inquiry is notified best-effort through the EXISTING shared
-//      mail path (lib/contact-notify.ts, the GoTrue service-role channel from
-//      lib/invite-email.ts) with the same record-and-continue degradation.
-//      KID-2407 retargeted delivery to the separate, never-displayed
-//      PLATFORM_CONTACT_NOTIFY_EMAIL; the displayed address above is
-//      unchanged.
+//   3. Each new inquiry is recorded in the portal inbox. KID-2407 retargeted
+//      the old GoTrue invite notification to the separate, never-displayed
+//      PLATFORM_CONTACT_NOTIFY_EMAIL; KID-2564 (founder decision,
+//      2026-12-08) then dropped the email channel entirely — the notifier
+//      only logs the forwardable content, no mail is sent. The displayed
+//      address above is unchanged.
 //   4. Every attempt's outcome is recorded on the contact_request row
 //      (email_sent_at / email_error, migration 0025) while the visitor still
 //      sees the success state.
@@ -140,7 +140,7 @@ describe("the disabled-daycare login error", () => {
   });
 });
 
-// ---------- 4. Best-effort inbox notification ----------
+// ---------- 4. The inbox notification (KID-2564: logged, never mailed) ----------
 
 async function submitContact(formData: FormData): Promise<string> {
   const { submitContactAction } = await import("@/lib/actions");
@@ -172,11 +172,9 @@ async function storedRequests(): Promise<Row[]> {
 }
 
 describe("submitContactAction records the inbox notification attempt", () => {
-  it("stores the row and records the no-provider degradation, then still shows success", async () => {
-    // vitest env leaves the service-role key unset — the exact no-provider
-    // state this ticket must degrade gracefully in.
-    expect(process.env.SUPABASE_SERVICE_ROLE_KEY ?? "").toBe("");
-
+  it("stores the row and records the skipped notification, then still shows success", async () => {
+    // KID-2564: no mail goes out for public submissions — the outcome is
+    // recorded on the row while the visitor still sees success.
     const target = await submitContact(demoForm());
     expect(target).toBe("/contact?sent=1");
 
@@ -185,7 +183,7 @@ describe("submitContactAction records the inbox notification attempt", () => {
     expect(row!.name).toBe("Cody QA");
     expect(row!.email).toBe("cody.qa@daycare.example");
     expect(row!.email_sent_at).toBeNull();
-    expect(String(row!.email_error)).toContain("no mail provider configured");
+    expect(String(row!.email_error)).toContain("email notification channel disabled");
   });
 
   it("validation failures still redirect to the error state and store nothing", async () => {
@@ -197,7 +195,7 @@ describe("submitContactAction records the inbox notification attempt", () => {
     expect(await storedRequests()).toHaveLength(0);
   });
 
-  it("records a successful notification when the provider accepts", async () => {
+  it("never sends mail for an inquiry, even with a provider fully configured", async () => {
     process.env.SUPABASE_SERVICE_ROLE_KEY = "test-service-role-key";
     process.env.NEXT_PUBLIC_SUPABASE_URL = "https://test-project.supabase.co";
     const invite = vi.fn().mockResolvedValue({ data: {}, error: null });
@@ -214,47 +212,14 @@ describe("submitContactAction records the inbox notification attempt", () => {
         interest: "demo",
       });
       const outcome = await notifyPlatformInbox(row as Row);
-      expect(outcome.status).toBe("sent");
-      expect(invite).toHaveBeenCalledWith(DEFAULT_NOTIFY_EMAIL);
-
-      await recordContactMailAttempt(String(row.id), { ok: true });
-      const [after] = await storedRequests();
-      expect(after!.email_sent_at).not.toBeNull();
-      expect(after!.email_error).toBeNull();
-    } finally {
-      delete process.env.SUPABASE_SERVICE_ROLE_KEY;
-      delete process.env.NEXT_PUBLIC_SUPABASE_URL;
-      vi.doUnmock("@supabase/supabase-js");
-      vi.resetModules();
-    }
-  });
-
-  it("records the already-registered degradation once the inbox user exists", async () => {
-    process.env.SUPABASE_SERVICE_ROLE_KEY = "test-service-role-key";
-    process.env.NEXT_PUBLIC_SUPABASE_URL = "https://test-project.supabase.co";
-    const invite = vi
-      .fn()
-      .mockResolvedValue({ data: {}, error: { message: "Email address has already been registered" } });
-    vi.doMock("@supabase/supabase-js", () => ({
-      createClient: () => ({ auth: { admin: { inviteUserByEmail: invite } } }),
-    }));
-    try {
-      const { createContactRequest, recordContactMailAttempt } = await import("@/lib/store");
-      const { notifyPlatformInbox } = await import("@/lib/contact-notify");
-      const row = await createContactRequest({
-        name: "Second Inquiry",
-        email: "second.inquiry@daycare.example",
-        role: "center",
-        interest: "question",
-      });
-      const outcome = await notifyPlatformInbox(row as Row);
-      expect(outcome.status).toBe("failed");
-      expect(outcome.detail).toContain("already registered");
+      expect(outcome.status).toBe("skipped");
+      expect(outcome.detail).toContain("disabled");
+      expect(invite).not.toHaveBeenCalled();
 
       await recordContactMailAttempt(String(row.id), { ok: false, error: outcome.detail });
       const [after] = await storedRequests();
       expect(after!.email_sent_at).toBeNull();
-      expect(String(after!.email_error)).toContain("already registered");
+      expect(String(after!.email_error)).toContain("email notification channel disabled");
     } finally {
       delete process.env.SUPABASE_SERVICE_ROLE_KEY;
       delete process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -286,17 +251,6 @@ describe("buildContactNotificationEmail", () => {
     const { buildContactNotificationEmail } = await import("@/lib/contact-notify");
     const mail = buildContactNotificationEmail({ id: "req-2", name: "X", email: "x@y.example" });
     expect(mail.text).not.toContain("undefined");
-  });
-});
-
-describe("isInboxAlreadyRegisteredError", () => {
-  it("matches the GoTrue re-invite rejection variants", async () => {
-    const { isInboxAlreadyRegisteredError } = await import("@/lib/contact-notify");
-    expect(isInboxAlreadyRegisteredError({ message: "User already registered" })).toBe(true);
-    expect(isInboxAlreadyRegisteredError({ message: "Email has already been registered" })).toBe(true);
-    expect(isInboxAlreadyRegisteredError({ status: 422, message: "" })).toBe(true);
-    expect(isInboxAlreadyRegisteredError({ message: "fetch failed" })).toBe(false);
-    expect(isInboxAlreadyRegisteredError(null)).toBe(false);
   });
 });
 

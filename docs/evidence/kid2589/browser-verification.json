@@ -1,0 +1,203 @@
+{
+  "base": "https://staging.kiddyapp.net",
+  "startedAt": "2026-12-17T10:36:55.860Z",
+  "steps": [
+    {
+      "step": "surveys.viewResponses.inline",
+      "noReload": true,
+      "before": {
+        "sentinel": "kid2589-0.8667929243209737",
+        "sameTimeOrigin": true,
+        "navCount": 1,
+        "url": "/portal/surveys",
+        "scrollY": 414
+      },
+      "after": {
+        "sentinel": "kid2589-0.8667929243209737",
+        "sameTimeOrigin": true,
+        "navCount": 1,
+        "url": "/portal/surveys?view=mxr8y9ak-25m1dy36",
+        "scrollY": 414
+      },
+      "loadsBefore": 2,
+      "loadsAfter": 2
+    },
+    {
+      "step": "surveys.layout",
+      "nextSibling": true,
+      "gapPx": 16,
+      "panelTop": 820,
+      "cardBottom": 804,
+      "panelInViewport": true,
+      "expanded": "true",
+      "url": "/portal/surveys?view=mxr8y9ak-25m1dy36",
+      "panelText": "Responses to “KID-2587 Uniform test”\nClear\nMona Founder\nf0: Medium"
+    },
+    {
+      "step": "surveys.collapseSameCard",
+      "noReload": true,
+      "panelGone": true,
+      "url": "/portal/surveys",
+      "expanded": "false"
+    },
+    {
+      "step": "surveys.deepLink",
+      "reloadOk": true,
+      "visible": true,
+      "expanded": "true",
+      "nextSibling": true,
+      "panelText": "Responses to “KID-2587 Uniform test”\nClear\nMona Founder\nf0: Medium"
+    },
+    {
+      "step": "forms.viewSubmissions.inline",
+      "noReload": true,
+      "before": {
+        "sentinel": "kid2589-0.3316464264598704",
+        "sameTimeOrigin": true,
+        "navCount": 1,
+        "url": "/portal/forms",
+        "scrollY": 0
+      },
+      "after": {
+        "sentinel": "kid2589-0.3316464264598704",
+        "sameTimeOrigin": true,
+        "navCount": 1,
+        "url": "/portal/forms?view=mxr8zykm-vtwxmk76",
+        "scrollY": 0
+      },
+      "loadsBefore": 4,
+      "loadsAfter": 4
+    },
+    {
+      "step": "forms.layout",
+      "reloadOk": true,
+      "panelInNextRow": true,
+      "panelInsideTable": true,
+      "gapPx": 1,
+      "expanded": "true",
+      "url": "/portal/forms?view=mxr8zykm-vtwxmk76",
+      "panelText": "Form funnel — KID-2587 Share link test\nOpen parent link\nClear\nSubmission funnel\n1\nNew submissions\n→\n0\nViewed\n→\n0\nContacted\n→\n0\nCompleted\n→\n0\nArchived\n\n1 open · 1 total submissions\n\nSubmissions\n1 total\nAnonymous · 17 Dec 2026, 09:39\nfield_0: Anonymous one · fie"
+    },
+    {
+      "step": "forms.clear",
+      "noReload": true,
+      "panelGone": true,
+      "url": "/portal/forms"
+    },
+    {
+      "step": "inquiries.title.inline",
+      "noReload": true,
+      "before": {
+        "sentinel": "kid2589-0.10144911330154949",
+        "sameTimeOrigin": true,
+        "navCount": 1,
+        "url": "/portal/forms?view=inquiries",
+        "scrollY": 0
+      },
+      "after": {
+        "sentinel": "kid2589-0.10144911330154949",
+        "sameTimeOrigin": true,
+        "navCount": 1,
+        "url": "/portal/forms?view=inquiries",
+        "scrollY": 0
+      },
+      "loadsBefore": 5,
+      "loadsAfter": 5
+    },
+    {
+      "step": "inquiries.layout",
+      "reloadOk": true,
+      "title": "KID-2587 Share link test",
+      "expanded": "true",
+      "panelAfterItem": true,
+      "gapPx": 0,
+      "inSameWrapper": true,
+      "panelText": "Form funnel — KID-2587 Share link test\nOpen parent link\nClear\nSubmission funnel\n1\nNew submissions\n→\n0\nViewed\n→\n0\nContacted\n→\n0\nCompleted\n→\n0\nArchived\n\n1 open · 1 total submissions\n\nSubmissions\n1 total\nAnonymous · 17 Dec "
+    },
+    {
+      "step": "child.checkInOut.inline",
+      "noReload": true,
+      "before": {
+        "sentinel": "kid2589-0.509073074453055",
+        "sameTimeOrigin": true,
+        "navCount": 1,
+        "url": "/child/mwmgz47k-k1b15bbk",
+        "scrollY": 0
+      },
+      "after": {
+        "sentinel": "kid2589-0.509073074453055",
+        "sameTimeOrigin": true,
+        "navCount": 1,
+        "url": "/child/mwmgz47k-k1b15bbk",
+        "scrollY": 0
+      },
+      "loadsBefore": 6,
+      "loadsAfter": 6
+    },
+    {
+      "step": "child.firstToggle",
+      "initialLabel": "Check in",
+      "toggledLabel": "Check out",
+      "reloadOk": true,
+      "label": "Check out",
+      "badge": "Checked in",
+      "cardText": "Layla Founder\n2022-04-12 · Sunflowers\nChecked in\nCheck out\n\nChecked in at 12:37 · Checked out at 12:35"
+    },
+    {
+      "step": "child.secondToggle",
+      "restoredLabel": "Check in",
+      "badge": "Not checked in yet",
+      "noReload": true
+    },
+    {
+      "step": "attendance.checkInOut.inline",
+      "noReload": true,
+      "before": {
+        "sentinel": "kid2589-0.5763527694122057",
+        "sameTimeOrigin": true,
+        "navCount": 1,
+        "url": "/portal/attendance",
+        "scrollY": 0
+      },
+      "after": {
+        "sentinel": "kid2589-0.5763527694122057",
+        "sameTimeOrigin": true,
+        "navCount": 1,
+        "url": "/portal/attendance",
+        "scrollY": 0
+      },
+      "loadsBefore": 7,
+      "loadsAfter": 7
+    },
+    {
+      "step": "attendance.firstToggle",
+      "initialLabel": "Check in",
+      "toggledLabel": "Check out",
+      "reloadOk": true,
+      "rowText": "Layla Founder\tSunflowers\tChecked inOverridden by Founder Test Owner\t—\t12:37\t12:37\t\nCheck out\nOn bus (to daycare)\nArrived at daycare"
+    },
+    {
+      "step": "attendance.secondToggle",
+      "restoredLabel": "Check in",
+      "noReload": true,
+      "rowText": "Layla Founder\tSunflowers\tChecked outOverridden by Founder Test Owner\t—\t12:37\t12:37\t\nCheck in\nOn bus (to daycare)\nArrived at daycare"
+    },
+    {
+      "step": "surveys.mobile.inline",
+      "noReload": true,
+      "nextSibling": true,
+      "gapPx": 16,
+      "panelText": "Responses to “KID-2587 Uniform test”\nClear\nMona Founder\nf0: Medium"
+    },
+    {
+      "step": "forms.mobile.inline",
+      "noReload": true,
+      "panelText": "Form funnel — KID-2587 Share link test\nOpen parent link\nClear\nSubmission funnel\n1\nNew submissions\n→\n0\nViewed\n→\n0\nContacted\n→\n0\nCompleted\n→\n0\nArchived\n\n1 open · 1 total submissions\n\nSubmissions\n1 total"
+    }
+  ],
+  "consoleErrors": [],
+  "pageErrors": [],
+  "badResponses": [],
+  "finishedAt": "2026-12-17T10:37:33.021Z",
+  "loadCount": 9
+}

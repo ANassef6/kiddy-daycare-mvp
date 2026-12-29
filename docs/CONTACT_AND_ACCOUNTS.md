@@ -1,35 +1,29 @@
 # Kiddy — contact submissions & account access (Round 5)
 
-_Last updated 2026-11-13 (KID-2407, split contact delivery from display)._
+_Last updated 2026-12-08 (KID-2564, dropped the contact-notify email channel)._
 
 ## Where demo / inquiry submissions go
 
 1. A visitor submits the **Book a demo** form on the public site (`/contact`).
 2. `submitContactAction` (`lib/actions.ts`) writes one row to the **`contact_request`**
-   table in the Supabase Postgres database.
-3. The daycare owner sees every row in the portal at **`/portal/inquiries`**
-   (Portal → Tools → Inquiries), newest first, with a one-click **Reply** mailto
-   link. The portal dashboard also shows a "Demo & inquiry requests" card.
-4. **Team notification (KID-238, retargeted in KID-2407).** Delivery target
-   and public display address are separate. The notification goes to
-   **`PLATFORM_CONTACT_NOTIFY_EMAIL`** (delivery only; default
-   `bluen.dev@gmail.com` per the KID-215 board decision) and that address is
-   never rendered anywhere. The public address
-   **`PLATFORM_CONTACT_EMAIL`** (`lib/site.ts`, default
-   `info@kiddyapp.net`) remains the only one shown in the UI: `/contact`, the
-   disabled/blocked banners, and localized strings. Delivery still uses the
-   app's existing shared mail path (`lib/contact-notify.ts`, the Supabase
-   GoTrue service-role invite channel; no new mail vendor or operator
-   signup). Two limits are recorded honestly on the row rather than papered
-   over: GoTrue sends only its templated invite mail (the inquiry content
-   lives in the `contact_request` row and the portal inbox, and the full
-   notification is logged for manual forwarding), and GoTrue refuses to invite
-   an address twice, so only the first notification can be accepted — later
-   submissions record the "already registered" outcome. With no provider
-   configured the send degrades to record + continue (the visitor still sees
-   the success state). Every attempt's outcome is recorded on the row
-   (`email_sent_at` / `email_error`, migration
-   `0025_contact_request_mail.sql`) and logged.
+   table in the Supabase Postgres database. That row IS the record: every
+   submission is visible to the team via the database (the portal dashboard
+   shows the recent count on its "Demo & inquiry requests" card).
+3. **Email notification: disabled (KID-2564, founder decision 2026-12-08).**
+   The channel used by KID-238/KID-2407 — the Supabase GoTrue service-role
+   invite path from `lib/contact-notify.ts` — sent its templated invite mail
+   on every submission while the notify mailbox's GoTrue user stayed
+   unconfirmed, so the founder received repeated empty emails with no inquiry
+   content. The channel was dropped entirely. `lib/contact-notify.ts` now
+   only builds and logs the forwardable notification content (to the
+   delivery-only `PLATFORM_CONTACT_NOTIFY_EMAIL`, default `bluen.dev@gmail.com`,
+   never rendered in the UI); it never touches the network and no email goes
+   out for public submissions. The public address **`PLATFORM_CONTACT_EMAIL`**
+   (`lib/site.ts`, default `info@kiddyapp.net`) remains the only one shown in
+   the UI. Each submission records the "skipped" outcome on the row
+   (`email_sent_at` NULL + `email_error` note, migration
+   `0025_contact_request_mail.sql`). Re-enable real-content email delivery
+   only when a proper mail provider is added to the platform.
 
 To read the raw rows directly:
 

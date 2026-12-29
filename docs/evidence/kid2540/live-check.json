@@ -1,0 +1,343 @@
+{
+  "login": {
+    "role": "staff"
+  },
+  "results": [
+    {
+      "name": "parent-home",
+      "requestedPath": "/child",
+      "finalUrl": "https://kiddyapp.net/child",
+      "expected": "visible",
+      "visible": true,
+      "state": {
+        "url": "https://kiddyapp.net/child",
+        "hasChatwootGlobal": true,
+        "hiddenFlag": false,
+        "bubble": {
+          "exists": true,
+          "classes": "woot-widget-bubble woot-elements--right",
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1",
+          "width": 64,
+          "height": 64,
+          "x": 1282,
+          "y": 816
+        },
+        "bubbleCount": 2,
+        "bubbles": [
+          {
+            "exists": true,
+            "classes": "woot-widget-bubble woot-elements--right",
+            "display": "block",
+            "visibility": "visible",
+            "opacity": "1",
+            "width": 64,
+            "height": 64,
+            "x": 1282,
+            "y": 816
+          },
+          {
+            "exists": true,
+            "classes": "woot-elements--right woot-widget-bubble woot--close woot--hide",
+            "display": "block",
+            "visibility": "hidden",
+            "opacity": "0",
+            "width": 68,
+            "height": 68,
+            "x": 1288,
+            "y": 1734
+          }
+        ],
+        "widget": {
+          "exists": true,
+          "classes": "",
+          "display": "inline",
+          "visibility": "hidden",
+          "opacity": "1",
+          "width": 400,
+          "height": 640,
+          "x": 946,
+          "y": 1200
+        },
+        "holder": {
+          "exists": true,
+          "classes": "woot-widget-holder woot--hide woot-elements--right",
+          "display": "block",
+          "visibility": "hidden",
+          "opacity": "0",
+          "width": 400,
+          "height": 640,
+          "x": 946,
+          "y": 1200
+        }
+      },
+      "newConsole": [
+        {
+          "type": "warning",
+          "text": "Error with Permissions-Policy header: Unrecognized feature: 'interest-cohort'."
+        }
+      ],
+      "newFailedRequests": [],
+      "newBadResponses": [],
+      "screenshot": "/tmp/kid2540-evidence/parent-home.png"
+    },
+    {
+      "name": "owner-dashboard",
+      "requestedPath": "/portal/dashboard",
+      "finalUrl": "https://kiddyapp.net/portal/dashboard",
+      "expected": "visible",
+      "visible": true,
+      "state": {
+        "url": "https://kiddyapp.net/portal/dashboard",
+        "hasChatwootGlobal": true,
+        "hiddenFlag": false,
+        "bubble": {
+          "exists": true,
+          "classes": "woot-widget-bubble woot-elements--right",
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1",
+          "width": 64,
+          "height": 64,
+          "x": 1282,
+          "y": 816
+        },
+        "bubbleCount": 2,
+        "bubbles": [
+          {
+            "exists": true,
+            "classes": "woot-widget-bubble woot-elements--right",
+            "display": "block",
+            "visibility": "visible",
+            "opacity": "1",
+            "width": 64,
+            "height": 64,
+            "x": 1282,
+            "y": 816
+          },
+          {
+            "exists": true,
+            "classes": "woot-elements--right woot-widget-bubble woot--close woot--hide",
+            "display": "block",
+            "visibility": "hidden",
+            "opacity": "0",
+            "width": 68,
+            "height": 68,
+            "x": 1288,
+            "y": 1734
+          }
+        ],
+        "widget": {
+          "exists": true,
+          "classes": "",
+          "display": "inline",
+          "visibility": "hidden",
+          "opacity": "1",
+          "width": 400,
+          "height": 640,
+          "x": 946,
+          "y": 1200
+        },
+        "holder": {
+          "exists": true,
+          "classes": "woot-widget-holder woot--hide woot-elements--right",
+          "display": "block",
+          "visibility": "hidden",
+          "opacity": "0",
+          "width": 400,
+          "height": 640,
+          "x": 946,
+          "y": 1200
+        }
+      },
+      "newConsole": [
+        {
+          "type": "warning",
+          "text": "Error with Permissions-Policy header: Unrecognized feature: 'interest-cohort'."
+        }
+      ],
+      "newFailedRequests": [],
+      "newBadResponses": [],
+      "screenshot": "/tmp/kid2540-evidence/owner-dashboard.png"
+    },
+    {
+      "name": "portal-messages",
+      "requestedPath": "/portal/messages",
+      "finalUrl": "https://kiddyapp.net/portal/messages",
+      "expected": "hidden",
+      "visible": false,
+      "state": {
+        "url": "https://kiddyapp.net/portal/messages",
+        "hasChatwootGlobal": true,
+        "hiddenFlag": true,
+        "bubble": {
+          "exists": true,
+          "classes": "woot-widget-bubble woot-elements--right",
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1",
+          "width": 0,
+          "height": 0,
+          "x": 0,
+          "y": 0
+        },
+        "bubbleCount": 2,
+        "bubbles": [
+          {
+            "exists": true,
+            "classes": "woot-widget-bubble woot-elements--right",
+            "display": "block",
+            "visibility": "visible",
+            "opacity": "1",
+            "width": 0,
+            "height": 0,
+            "x": 0,
+            "y": 0
+          },
+          {
+            "exists": true,
+            "classes": "woot-elements--right woot-widget-bubble woot--close woot--hide",
+            "display": "block",
+            "visibility": "hidden",
+            "opacity": "0",
+            "width": 0,
+            "height": 0,
+            "x": 0,
+            "y": 0
+          }
+        ],
+        "widget": {
+          "exists": true,
+          "classes": "",
+          "display": "inline",
+          "visibility": "hidden",
+          "opacity": "1",
+          "width": 400,
+          "height": 640,
+          "x": 946,
+          "y": 280
+        },
+        "holder": {
+          "exists": true,
+          "classes": "woot-widget-holder woot--hide woot-elements--right woot-widget--without-bubble",
+          "display": "block",
+          "visibility": "hidden",
+          "opacity": "0",
+          "width": 400,
+          "height": 640,
+          "x": 946,
+          "y": 280
+        }
+      },
+      "newConsole": [
+        {
+          "type": "warning",
+          "text": "Error with Permissions-Policy header: Unrecognized feature: 'interest-cohort'."
+        }
+      ],
+      "newFailedRequests": [],
+      "newBadResponses": [],
+      "screenshot": "/tmp/kid2540-evidence/portal-messages.png"
+    },
+    {
+      "name": "child-messages",
+      "requestedPath": "/child/messages",
+      "finalUrl": "https://kiddyapp.net/child/messages",
+      "expected": "hidden",
+      "visible": false,
+      "state": {
+        "url": "https://kiddyapp.net/child/messages",
+        "hasChatwootGlobal": true,
+        "hiddenFlag": true,
+        "bubble": {
+          "exists": true,
+          "classes": "woot-widget-bubble woot-elements--right",
+          "display": "block",
+          "visibility": "visible",
+          "opacity": "1",
+          "width": 0,
+          "height": 0,
+          "x": 0,
+          "y": 0
+        },
+        "bubbleCount": 2,
+        "bubbles": [
+          {
+            "exists": true,
+            "classes": "woot-widget-bubble woot-elements--right",
+            "display": "block",
+            "visibility": "visible",
+            "opacity": "1",
+            "width": 0,
+            "height": 0,
+            "x": 0,
+            "y": 0
+          },
+          {
+            "exists": true,
+            "classes": "woot-elements--right woot-widget-bubble woot--close woot--hide",
+            "display": "block",
+            "visibility": "hidden",
+            "opacity": "0",
+            "width": 0,
+            "height": 0,
+            "x": 0,
+            "y": 0
+          }
+        ],
+        "widget": {
+          "exists": true,
+          "classes": "",
+          "display": "inline",
+          "visibility": "hidden",
+          "opacity": "1",
+          "width": 400,
+          "height": 640,
+          "x": 946,
+          "y": 280
+        },
+        "holder": {
+          "exists": true,
+          "classes": "woot-widget-holder woot--hide woot-elements--right woot-widget--without-bubble",
+          "display": "block",
+          "visibility": "hidden",
+          "opacity": "0",
+          "width": 400,
+          "height": 640,
+          "x": 946,
+          "y": 280
+        }
+      },
+      "newConsole": [
+        {
+          "type": "warning",
+          "text": "Error with Permissions-Policy header: Unrecognized feature: 'interest-cohort'."
+        }
+      ],
+      "newFailedRequests": [],
+      "newBadResponses": [],
+      "screenshot": "/tmp/kid2540-evidence/child-messages.png"
+    }
+  ],
+  "allConsoleIssues": [
+    {
+      "type": "warning",
+      "text": "Error with Permissions-Policy header: Unrecognized feature: 'interest-cohort'."
+    },
+    {
+      "type": "warning",
+      "text": "Error with Permissions-Policy header: Unrecognized feature: 'interest-cohort'."
+    },
+    {
+      "type": "warning",
+      "text": "Error with Permissions-Policy header: Unrecognized feature: 'interest-cohort'."
+    },
+    {
+      "type": "warning",
+      "text": "Error with Permissions-Policy header: Unrecognized feature: 'interest-cohort'."
+    }
+  ],
+  "allFailedRequests": [],
+  "allBadResponses": []
+}

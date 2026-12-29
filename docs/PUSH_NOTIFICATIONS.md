@@ -38,10 +38,18 @@ never breaks messaging or the notification center.
 | Daily report | `daily_report` | `/child/<childId>` |
 | Announcement (newsfeed post) | `newsfeed` | `/child/newsfeed` |
 | Chatwoot agent reply | `messages` | `/child/support` |
+| Consent request | `consents` | `/child/consents#consent-<id>` |
+| Activity (event) | `activities` | `/child/events#event-<id>` |
+| Observation | `observations` | `/child/learning#observation-<id>` |
 
 Pushes reuse the KID-474 locale pipeline: the raw, locale-unaware payload is
 rendered per account language at send time (`notificationViewCopy` +
 `feedCopyFor`), so an Arabic parent gets Arabic titles.
+
+The same activity keys are the per-channel settings rows: `/child/settings`
+(Email / In-app / Push for parents) and `/portal/account` (Email / In-app for
+staff/admin). A missing preference row defaults to enabled for In-app and Push
+and off for Email.
 
 ## Environment / secrets (never commit values)
 
@@ -110,6 +118,25 @@ curl -s -X POST "https://<your-domain>/api/chatwoot/webhook?token=<secret>" \
   only; earlier/iOS Safari in-tab still gets in-app notifications + sound.
 - Opt-out: turn the activity's *Push* column off (settings), or *Turn off*
   in the push card (browser unsubscribe + server row delete).
+
+## Device-side state (KID-2618)
+
+Web push needs two records: the browser's PushManager subscription and the
+server `push_subscription` row. They can drift:
+
+- **Host moved between deployments.** The Sunshine staging clone (KID-2595)
+  kept the browser subscription on `sunshine.kiddyapp.net` but did not copy
+  server subscription rows. Since KID-2618 the parent shell re-POSTs an existing
+  subscription that matches the current VAPID key once per session, and the
+  settings card syncs on load. A tester normally just opens the app once.
+- **VAPID key changed.** A browser subscription encrypted for the old key cannot
+  receive pushes signed by the new key. The settings card shows the stale hint
+  and its Enable button unsubscribes the old endpoint and re-subscribes with the
+  current key.
+- **No browser subscription at all** (permission denied, app data cleared, iOS
+  Safari in-tab): open `/child/settings` and tap *Enable push notifications*.
+  Server-side permissions and settings toggles cannot create a device
+  subscription on their own.
 
 ## Local dev notes
 

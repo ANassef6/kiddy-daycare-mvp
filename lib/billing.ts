@@ -1273,6 +1273,10 @@ export async function isInstituteReadOnly(
   instituteId: string,
   now: Date = new Date()
 ): Promise<boolean> {
+  // KID-2552: a Demo center past `demo.trial_days` is expired — the same
+  // read-only state as a failed payment. Data is never deleted.
+  const { isDemoTrialExpired } = await import("./plan-limits");
+  if (await isDemoTrialExpired(instituteId, now)) return true;
   if (await hasOverdueInvoice(instituteId)) return true;
   const today = todayIso(now);
   // KID-2435 v3: cancellation is per branch. If every billed branch is past

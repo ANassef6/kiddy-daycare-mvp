@@ -1,0 +1,1 @@
+12-28 13:41:09.593  3916  3916 F libc    : Fatal signal 5 (SIGTRAP), code 128 (SI_KERNEL), fault addr 0x0 in tid 3916 (kiddy.app.spike), pid 3916 (kiddy.app.spike)

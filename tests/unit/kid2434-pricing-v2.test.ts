@@ -127,12 +127,16 @@ describe("the approved standard bands", () => {
 
 describe("demo plan configuration", () => {
   it("matches the approved time-box and limits", async () => {
+    // KID-2552: seedFixture relaxes the Demo caps for the shared fixture, so
+    // the shipped defaults are pinned on the settings constant itself.
+    expect(PRICING_SETTINGS_DEFAULTS.demoTrialDays).toBe(30);
+    expect(PRICING_SETTINGS_DEFAULTS.demoRoomLimit).toBe(1);
+    expect(PRICING_SETTINGS_DEFAULTS.demoChildLimit).toBe(20);
+    expect(PRICING_SETTINGS_DEFAULTS.demoBrandedApp).toBe(true);
+    // KID-2552: bus tracking is excluded from Demo (pricing plan v3 rule 10).
+    expect(PRICING_SETTINGS_DEFAULTS.demoBusTracking).toBe(false);
     const settings = await getPricingSettings();
     expect(settings.demoTrialDays).toBe(30);
-    expect(settings.demoRoomLimit).toBe(1);
-    expect(settings.demoChildLimit).toBe(20);
-    expect(settings.demoBrandedApp).toBe(true);
-    expect(settings.demoBusTracking).toBe(true);
   });
 
   it("persists operator edits", async () => {
@@ -232,7 +236,9 @@ describe("schema", () => {
     }
     const billingCols = (await queryAll("PRAGMA table_info(daycare_billing)")) as Row[];
     expect(billingCols.map((c) => String(c.name))).toContain("founding_client");
-    expect((await queryAll("SELECT key FROM pricing_config")).length).toBe(15);
+    // KID-2552: +1 — the one-time `kid2552.demo_bus_gate` marker that flips
+    // `demo.bus_tracking` off on databases that predate the policy change.
+    expect((await queryAll("SELECT key FROM pricing_config")).length).toBe(16);
   });
 });
 

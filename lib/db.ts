@@ -7,6 +7,16 @@
 // engine is behind them.
 
 import { acquireClientWithRetry, dbRequestStore } from "./db-request";
+import { invalidateRequestMemo } from "./request-memo";
+// KID-2571 follow-up: the Postgres migrations travel inside the bundle.
+// The OpenNext/Wrangler Cloudflare bundle does not include the raw
+// supabase/migrations files, so a runtime fs read there silently no-ops and
+// new migrations never reach the staging/production databases (the 2026-12-10
+// staging outage). The generated module is committed, and the unit test
+// tests/unit/kid2571-pg-migrations-embedded.test.ts fails if it drifts from
+// supabase/migrations/. Regenerate after adding a migration:
+//   node scripts/generate-pg-migrations.mjs
+import { pgMigrations } from "./pg-migrations.generated";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Row = Record<string, any>;
@@ -258,8 +268,9 @@ export function splitStatements(sql: string): string[] {
   return out;
 }
 
-async function pgExec(sql: string): Promise<void> {
-  const pool = getPool();
+type MigrationPool = Pick<import("pg").Pool, "query">;
+
+async function pgExec(sql: string, pool: MigrationPool = getPool()): Promise<void> {
   for (const statement of splitStatements(sql)) {
     await pool.query(statement);
   }
@@ -320,7 +331,11 @@ export async function queryGet(sql: string, ...args: unknown[]): Promise<Row | u
 }
 
 export async function queryRun(sql: string, ...args: unknown[]): Promise<{ rowCount: number }> {
-  return isPostgresMode() ? pgRun(sql, args) : sqliteRun(sql, args);
+  const result = isPostgresMode() ? await pgRun(sql, args) : await sqliteRun(sql, args);
+  // KID-2617: a write may change a row an earlier read in this request already
+  // memoized. Only a real change (rowCount > 0) evicts the request memo.
+  if (result.rowCount > 0) invalidateRequestMemo();
+  return result;
 }
 
 /** A query surface bound to one open transaction. Only the bulk-upload writer
@@ -370,6 +385,7 @@ export async function withTransaction<T>(
       try {
         const result = await run(tx);
         await client.query("COMMIT");
+        invalidateRequestMemo();
         return result;
       } catch (error) {
         failure = error;
@@ -398,6 +414,7 @@ export async function withTransaction<T>(
   try {
     const result = await run(tx);
     db.exec("COMMIT");
+    invalidateRequestMemo();
     return result;
   } catch (error) {
     try {
@@ -409,7 +426,8 @@ export async function withTransaction<T>(
   }
 }
 
-// Applies the Kiddy schema. Postgres mode reads supabase/migrations; SQLite
+// Applies the Kiddy schema. Postgres mode applies the embedded migration list
+// (lib/pg-migrations.generated.ts — a mirror of supabase/migrations); SQLite
 // mode keeps its inline migration so local dev stays self-contained.
 //
 // Postgres mode keeps a schema_migrations ledger so migrations run exactly once
@@ -427,14 +445,61 @@ export async function ensureSchema(): Promise<void> {
 
 let _pgMigrated: Set<string> | null = null;
 
-async function ensurePgSchema(): Promise<void> {
-  if (_pgMigrated) return; // already applied in this process — warm fast-path
-  const fs = require("fs") as typeof import("fs");
-  const path = require("path") as typeof import("path");
-  const migrationDir = path.join(process.cwd(), "supabase", "migrations");
-  if (!fs.existsSync(migrationDir)) return;
+// KID-2574: a missing ledger (undefined_table, 42P01) is the only read failure
+// that the DDL path can repair. Any other error — a connection failure, a
+// privilege problem, anything unexpected — is real and must not be silently
+// converted into a CREATE attempt.
+function isMissingLedgerError(error: unknown): boolean {
+  const rec = (error ?? {}) as { code?: unknown; message?: unknown };
+  if (String(rec.code ?? "") === "42P01") return true;
+  return /relation .*schema_migrations.* does not exist/i.test(String(rec.message ?? ""));
+}
 
-  const pool = getPool();
+// KID-2574: read the migration ledger without trying to create it. Production
+// serves requests through Hyperdrive as `kiddy_hyperdrive`, a least-privilege
+// role that can read/write the app tables but has no CREATE on `public`.
+// Returns null only when the ledger does not exist yet, which is the case the
+// DDL path below exists to repair.
+async function readAppliedMigrations(pool: MigrationPool): Promise<Set<string> | null> {
+  try {
+    const res = await pool.query("SELECT file FROM schema_migrations");
+    return new Set(res.rows.map((r) => String(r.file)));
+  } catch (error) {
+    if (isMissingLedgerError(error)) return null;
+    throw error;
+  }
+}
+
+/**
+ * KID-2574: apply the embedded migration list through the runtime DB role.
+ *
+ * The previous implementation ran `CREATE TABLE IF NOT EXISTS schema_migrations`
+ * on every call before looking at the ledger. Postgres requires CREATE on the
+ * schema even when the table already exists, so on production (Hyperdrive role
+ * `kiddy_hyperdrive`, which has no DDL) every ensureSchema() call threw
+ * `permission denied for schema public` — and the /portal/staff/roles page,
+ * which calls ensureSchema() directly, rendered the app error page. Staging
+ * hid the bug because it connects as the DDL-capable `postgres` role.
+ *
+ * Read the ledger first: when every embedded migration is already recorded,
+ * there is nothing to create or alter, so the request succeeds with the
+ * least-privilege role. Only a genuinely pending migration takes the DDL path,
+ * where a permission failure is real and must surface.
+ *
+ * Exported for the regression test; callers use ensureSchema().
+ */
+export async function ensurePgSchemaWith(
+  pool: MigrationPool,
+  migrations: { file: string; sql: string }[] = pgMigrations
+): Promise<void> {
+  const files = migrations.map((m) => m.file);
+  const appliedSet = await readAppliedMigrations(pool);
+  if (appliedSet && files.every((file) => appliedSet.has(file))) {
+    return;
+  }
+
+  // The ledger is missing or at least one migration is pending: this path
+  // needs DDL. A permission error here is a real, actionable failure.
   await pool.query(
     `CREATE TABLE IF NOT EXISTS schema_migrations (
       file TEXT PRIMARY KEY,
@@ -442,15 +507,19 @@ async function ensurePgSchema(): Promise<void> {
     )`
   );
   const res = await pool.query("SELECT file FROM schema_migrations");
-  const appliedSet = new Set(res.rows.map((r) => String(r.file)));
+  const applied = new Set(res.rows.map((r) => String(r.file)));
 
-  const files = fs.readdirSync(migrationDir).filter((f: string) => f.endsWith(".sql")).sort();
-  for (const file of files) {
-    if (appliedSet.has(file)) continue;
-    await pgExec(fs.readFileSync(path.join(migrationDir, file), "utf8"));
-    await pool.query("INSERT INTO schema_migrations (file) VALUES ($1)", [file]);
+  for (const migration of migrations) {
+    if (applied.has(migration.file)) continue;
+    await pgExec(migration.sql, pool);
+    await pool.query("INSERT INTO schema_migrations (file) VALUES ($1)", [migration.file]);
   }
-  _pgMigrated = new Set(files);
+}
+
+async function ensurePgSchema(): Promise<void> {
+  if (_pgMigrated) return; // already applied in this process — warm fast-path
+  await ensurePgSchemaWith(getPool());
+  _pgMigrated = new Set(pgMigrations.map((m) => m.file));
 }
 
 export function uid(): string {

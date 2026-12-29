@@ -1,0 +1,82 @@
+{
+  "stamp": "KID2609-FINAL-1798067862045",
+  "checks": {
+    "CONSENT": {
+      "ok": true,
+      "text": "KID2609-FINAL-1798067862045 consent",
+      "url": "https://staging.kiddyapp.net/child/consents#consent-my0r6mt4-dz04fprq"
+    },
+    "ACTIVITY": {
+      "ok": true,
+      "text": "Activity: KID2609-FINAL-1798067862045 activity (2026-12-29)",
+      "url": "https://staging.kiddyapp.net/child/newsfeed#post-my0r6rnz-e5watxjg"
+    },
+    "OBSERVATION": {
+      "ok": true,
+      "text": "KID2609-FINAL-1798067862045 observation: stacked rings by size.",
+      "url": "https://staging.kiddyapp.net/child/learning#observation-my0r6vkp-9f2364cz"
+    },
+    "MESSAGE": {
+      "ok": true,
+      "text": "KID-2573 QA sp still allowed",
+      "url": "https://staging.kiddyapp.net/child/messages?thread=mwo73ji0-9jw143y5"
+    },
+    "NEWSFEED": {
+      "ok": true,
+      "text": "Activity: KID2609-FINAL-1798067862045 activity (2026-12-29)",
+      "url": "https://staging.kiddyapp.net/child/newsfeed#post-my0r6rnz-e5watxjg"
+    },
+    "CLOSING": {
+      "ok": false,
+      "reason": "row not found"
+    },
+    "SETTINGS_EN": {
+      "ok": true,
+      "labels": [
+        {
+          "label": "\"Activity\"",
+          "text": "Messages"
+        },
+        {
+          "label": "\"Email\"",
+          "text": "",
+          "aria": "Notify by Email for Messages"
+        },
+        {
+          "label": "\"In-app\"",
+          "text": "",
+          "aria": "Notify by In-app for Messages"
+        },
+        {
+          "label": "\"Push\"",
+          "text": "",
+          "aria": "Notify by Push for Messages"
+        }
+      ]
+    },
+    "SETTINGS_AR": {
+      "ok": true,
+      "labels": [
+        {
+          "label": "\"النشاط\"",
+          "text": "الرسائل"
+        },
+        {
+          "label": "\"البريد الإلكتروني\"",
+          "text": "",
+          "aria": "إشعار عبر البريد الإلكتروني لـ الرسائل"
+        },
+        {
+          "label": "\"داخل التطبيق\"",
+          "text": "",
+          "aria": "إشعار عبر داخل التطبيق لـ الرسائل"
+        },
+        {
+          "label": "\"إشعار فوري\"",
+          "text": "",
+          "aria": "إشعار عبر إشعار فوري لـ الرسائل"
+        }
+      ]
+    }
+  }
+}

@@ -3,6 +3,7 @@ import { requireSession } from "@/lib/require";
 import { listInstituteBilling, getInstitute } from "@/lib/store";
 import { firstInstituteId } from "@/lib/helpers";
 import { updateBillingStatusAction } from "@/lib/actions";
+import InlineSelectForm from "@/components/InlineSelectForm";
 import { DEFAULT_CURRENCY, normalizeCurrency } from "@/lib/currency";
 import { recordToolUsage } from "@/lib/tool-usage";
 import { i18nForAccount } from "@/lib/i18n-session";
@@ -186,7 +187,7 @@ export default async function PortalFinancePage(
           </div>
 
           <div className="table-scroll mt-3">
-          <table className="data">
+          <table className="data table-wide">
             <thead>
               <tr>
                 <th>{tr(dict, "finance.colRef")}</th><th>{tr(dict, "common.child")}</th><th>{tr(dict, "finance.colPayer")}</th><th>{tr(dict, "accountBilling.colDue")}</th><th>{tr(dict, "finance.colPeriod")}</th>
@@ -197,29 +198,34 @@ export default async function PortalFinancePage(
               {rows.length === 0 && <tr><td colSpan={12} className="muted small">{tr(dict, "finance.empty")}</td></tr>}
               {rows.map((b: any) => (
                 <tr key={b.id}>
-                  <td className="small">{b.reference ?? String(b.id).slice(0, 8)}</td>
-                  <td><Link href={`/portal/children/${b.child_id}`} style={{ color: "inherit", fontWeight: 700 }}>{b.first_name} {b.last_name}</Link></td>
-                  <td className="small">{b.payer ?? "—"}</td>
-                  <td className="small">{b.due_date ?? "—"}</td>
-                  <td className="small">{b.period ?? "—"}</td>
-                  <td><span className={`badge ${STATUS_TONE[statusOf(b)]}`}>{STATUS_LABEL[statusOf(b)]}</span></td>
-                  <td className="small">{b.discount ? money(Number(b.discount) / 100, String(b.currency ?? centerCurrency)) : "—"}</td>
-                  <td className="small">—</td>
-                  <td className="small">{money(amountValue(b), String(b.currency ?? centerCurrency))}</td>
-                  <td className="small"><strong>{money(amountValue(b), String(b.currency ?? centerCurrency))}</strong></td>
-                  <td className="small">—</td>
-                  <td>
-                    <form action={updateBillingStatusAction} className="row" style={{ gap: 6, alignItems: "center" }}>
-                      <input type="hidden" name="billingId" value={String(b.id)} />
-                      <input type="hidden" name="childId" value={String(b.child_id)} />
-                      <select className="select small" name="status" defaultValue={String(b.status ?? "pending")} style={{ maxWidth: 110 }}>
-                        <option value="pending">{tr(dict, "finance.rowPending")}</option>
-                        <option value="paid">{tr(dict, "finance.rowPaid")}</option>
-                        <option value="overdue">{tr(dict, "finance.rowOverdue")}</option>
-                        <option value="cancelled">{tr(dict, "finance.rowCancelled")}</option>
-                      </select>
-                      <button className="btn btn-ghost small" type="submit">{tr(dict, "finance.set")}</button>
-                    </form>
+                  <td className="small" data-label={tr(dict, "finance.colRef")}>{b.reference ?? String(b.id).slice(0, 8)}</td>
+                  <td data-label={tr(dict, "common.child")}><Link href={`/portal/children/${b.child_id}`} style={{ color: "inherit", fontWeight: 700 }}>{b.first_name} {b.last_name}</Link></td>
+                  <td className="small" data-label={tr(dict, "finance.colPayer")}>{b.payer ?? "—"}</td>
+                  <td className="small" data-label={tr(dict, "accountBilling.colDue")}>{b.due_date ?? "—"}</td>
+                  <td className="small" data-label={tr(dict, "finance.colPeriod")}>{b.period ?? "—"}</td>
+                  <td data-label={tr(dict, "common.status")}><span className={`badge ${STATUS_TONE[statusOf(b)]}`}>{STATUS_LABEL[statusOf(b)]}</span></td>
+                  <td className="small" data-label={tr(dict, "finance.colDiscounts")}>{b.discount ? money(Number(b.discount) / 100, String(b.currency ?? centerCurrency)) : "—"}</td>
+                  <td className="small" data-label={tr(dict, "finance.colFundings")}>—</td>
+                  <td className="small" data-label={tr(dict, "finance.colGross")}>{money(amountValue(b), String(b.currency ?? centerCurrency))}</td>
+                  <td className="small" data-label={tr(dict, "finance.colTotal")}><strong>{money(amountValue(b), String(b.currency ?? centerCurrency))}</strong></td>
+                  <td className="small" data-label={tr(dict, "finance.colPayments")}>—</td>
+                  <td data-label={tr(dict, "common.actions")}>
+                    <InlineSelectForm
+                      action={updateBillingStatusAction}
+                      hiddenFields={{ billingId: String(b.id), childId: String(b.child_id) }}
+                      options={[
+                        { value: "pending", label: tr(dict, "finance.rowPending") },
+                        { value: "paid", label: tr(dict, "finance.rowPaid") },
+                        { value: "overdue", label: tr(dict, "finance.rowOverdue") },
+                        { value: "cancelled", label: tr(dict, "finance.rowCancelled") },
+                      ]}
+                      defaultValue={String(b.status ?? "pending")}
+                      submitLabel={tr(dict, "finance.set")}
+                      dict={dict}
+                      className="row"
+                      style={{ gap: 6, alignItems: "center" }}
+                      selectStyle={{ maxWidth: 110 }}
+                    />
                   </td>
                 </tr>
               ))}

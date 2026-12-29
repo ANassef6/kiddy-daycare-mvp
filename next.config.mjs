@@ -55,6 +55,72 @@ function chatwootOrigin() {
   }
 }
 
+// KID-2538: NEXT_PUBLIC_* values are inlined into the client bundle at build
+// time; Worker secrets are NOT visible to the browser. A production build that
+// carries neither Chatwoot value silently ships the widget off, and one that
+// carries only half of the pair ships a permanently disabled widget
+// (components/ChatwootWidget.tsx renders nothing when either is empty). Both
+// are exactly how production and staging lost the launcher (KID-429,
+// KID-2465, KID-2538), so a production build now fails unless the pair is set
+// or the deployment explicitly opts out with KIDDY_CHATWOOT_OFF=1.
+//
+// Staging/production cuts must export both values before `next build`; local
+// and preview builds keep the supported off state by setting the opt-out.
+export const CHATWOOT_OFF_ENV = "KIDDY_CHATWOOT_OFF";
+
+export function assertChatwootBuildEnv(
+  /** @type {Record<string, string | undefined>} */
+  env = process.env,
+) {
+  const baseUrl = (env.NEXT_PUBLIC_CHATWOOT_BASE_URL ?? "").trim();
+  const websiteToken = (env.NEXT_PUBLIC_CHATWOOT_WEBSITE_TOKEN ?? "").trim();
+  const optedOut = (env[CHATWOOT_OFF_ENV] ?? "").trim() === "1";
+  const isProduction = (env.NODE_ENV ?? "").toLowerCase() === "production";
+
+  const fail = (message) => {
+    if (isProduction) throw new Error(message);
+    // Development/test shells may intentionally run widget-off while working
+    // on other surfaces; keep them running, but say it loudly.
+    console.warn(`${message} (not a production build)`);
+  };
+
+  if (optedOut) {
+    if (baseUrl || websiteToken) {
+      fail(
+        `KID-2538: ${CHATWOOT_OFF_ENV}=1 is set but Chatwoot build values are ` +
+          "also set. Remove the values or remove the opt-out; a build must not " +
+          "carry both an explicit off switch and widget configuration.",
+      );
+    }
+    return;
+  }
+
+  if (Boolean(baseUrl) !== Boolean(websiteToken)) {
+    const missing = baseUrl
+      ? "NEXT_PUBLIC_CHATWOOT_WEBSITE_TOKEN"
+      : "NEXT_PUBLIC_CHATWOOT_BASE_URL";
+    fail(
+      `KID-2538: ${missing} is empty while the other Chatwoot build value is ` +
+        "set. NEXT_PUBLIC_* values are inlined at build time, so this build " +
+        "would ship a disabled support widget. Set both or unset both.",
+    );
+    return;
+  }
+
+  if (!baseUrl && !websiteToken) {
+    // Development/test builds default to widget-off silently; only a
+    // production build must say "on" or opt out explicitly.
+    if (!isProduction) return;
+    fail(
+      "KID-2538: the production Chatwoot build is missing both " +
+        "NEXT_PUBLIC_CHATWOOT_BASE_URL and NEXT_PUBLIC_CHATWOOT_WEBSITE_TOKEN, " +
+        "so the deployed widget would silently render nothing. Export both " +
+        `before the build, or set ${CHATWOOT_OFF_ENV}=1 to intentionally ship ` +
+        "the widget off.",
+    );
+  }
+}
+
 function supabaseOrigin() {
   const raw = process.env.NEXT_PUBLIC_SUPABASE_URL;
   if (!raw) return null;
@@ -87,17 +153,36 @@ export function contentSecurityPolicy() {
     ["report-uri", ["/api/csp-report"]],
   ]);
 
+  // KID-2536: Supabase storage is read by the browser for branding images,
+  // child/staff photos, message attachments and newsfeed media. The exact
+  // project origin is only known at build time when NEXT_PUBLIC_SUPABASE_URL
+  // is inlined, but the Workers deployment carries the Supabase URL as a
+  // runtime secret only. The wildcard pair is therefore unconditional so the
+  // build-time policy still covers signed storage URLs; the violation scan
+  // found these blocked on every production and staging surface.
   const supabase = supabaseOrigin();
+  csp.get("img-src").push("https://*.supabase.co", "https://*.supabase.in");
+  csp.get("media-src").push("https://*.supabase.co", "https://*.supabase.in");
+  csp
+    .get("connect-src")
+    .push(
+      "https://*.supabase.co",
+      "wss://*.supabase.co",
+      "https://*.supabase.in",
+      "wss://*.supabase.in",
+    );
   if (supabase) {
-    csp.get("img-src").push(supabase, "https://*.supabase.co", "https://*.supabase.in");
-    csp.get("media-src").push(supabase, "https://*.supabase.co", "https://*.supabase.in");
-    csp
-      .get("connect-src")
-      .push(supabase, `wss://${hostOf(supabase)}`);
-    csp
-      .get("connect-src")
-      .push("https://*.supabase.co", "wss://*.supabase.co");
+    csp.get("img-src").push(supabase);
+    csp.get("media-src").push(supabase);
+    csp.get("connect-src").push(supabase, `wss://${hostOf(supabase)}`);
   }
+
+  // KID-2536: Cloudflare Web Analytics is injected at the zone edge (observed
+  // as script-src-elem violations on every page in the violation scan). The
+  // beacon script is served by static.cloudflareinsights.com and posts its RUM
+  // payload to cloudflareinsights.com.
+  csp.get("script-src").push("https://static.cloudflareinsights.com");
+  csp.get("connect-src").push("https://cloudflareinsights.com");
 
   const chatwoot = chatwootOrigin();
   if (chatwoot) {
@@ -148,6 +233,12 @@ export function securityHeaders(mode) {
   });
   return headers;
 }
+
+// Runs on every config load (next build, dev, tests). Clean envs pass; a
+// production build without the Chatwoot pair aborts before a bundle can be
+// produced unless KIDDY_CHATWOOT_OFF=1 explicitly opts out, while
+// development/test only warns.
+assertChatwootBuildEnv();
 
 const nextConfig = {
   experimental: {

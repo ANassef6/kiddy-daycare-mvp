@@ -3,12 +3,15 @@ import { resolveTenantInstituteId } from "@/lib/tenant";
 import { requireSession } from "@/lib/require";
 import {attendanceOn, runAutoCheckoutSweep, scopedRoomIds, listRooms, busStatusByChild, busPhaseForCount, busBadgeIsStale, parentCheckInOutAllowed, centerToday, AUTO_CHECKOUT_SOURCE, getInstitute } from "@/lib/store";
 import { geofenceFromInstitute } from "@/lib/geofence";
+import { demoBusTrackingAllowed } from "@/lib/plan-limits";
 import { isAdminRole } from "@/lib/role";
 import { AttendanceCheckIn } from "@/components/AttendanceCheckIn";
 import { BusStatusButtons } from "@/components/BusStatusButtons";
+import { RosterStatusCell, RosterBusCell, RosterCheckedInCell, RosterCheckedOutCell } from "@/components/CheckInLiveParts";
 import { recordToolUsage } from "@/lib/tool-usage";
 import { i18nForAccount } from "@/lib/i18n-session";
 import { fmtDateFor, fmtTimeFor, tr } from "@/lib/i18n";
+import { isIsoDate } from "@/lib/report-dates";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +26,10 @@ export default async function PortalAttendancePage(
   const iid = await resolveTenantInstituteId();
   await recordToolUsage({ instituteId: String(iid ?? "") || null, accountId: session.accountId, toolKey: "attendance", source: "portal", metadata: null });
   // KID-2437: the default day is the center's local calendar day.
-  const day = searchParams.day ?? (iid ? await centerToday(iid) : new Date().toISOString().slice(0, 10));
+  const today = iid ? await centerToday(iid) : new Date().toISOString().slice(0, 10);
+  // KID-2550: the visible date picker drives the same `?day=` parameter; a
+  // malformed value falls back to the center-local today.
+  const day = isIsoDate(searchParams.day) ? String(searchParams.day) : today;
   const q = searchParams.q ?? "";
   const roomId = searchParams.room ?? "";
 
@@ -63,6 +69,10 @@ export default async function PortalAttendancePage(
   // premises; admins override the fence (the row is marked as overridden).
   const geofenceOn = iid ? geofenceFromInstitute(await getInstitute(String(iid))) !== null : false;
   const requireCheckInLocation = geofenceOn && !isAdminRole(session.role);
+  // KID-2552: bus tracking is excluded from Demo (pricing plan v3, section 5
+  // rule 10). The controls stay hidden for the plan; the server rejects the
+  // action either way.
+  const busAllowed = iid ? await demoBusTrackingAllowed(String(iid)) : true;
 
   return (
     <div>
@@ -101,8 +111,11 @@ export default async function PortalAttendancePage(
       )}
 
       <form className="card mb-4" method="get">
-        <input type="hidden" name="day" value={day} />
         <div className="row" style={{ alignItems: "flex-end", gap: 12 }}>
+          <div className="col field" style={{ minWidth: 170 }}>
+            <label className="label">{tr(dict, "attendance.dayLabel")}</label>
+            <input className="input" type="date" name="day" defaultValue={day} max={today} />
+          </div>
           <div className="col field" style={{ minWidth: 180 }}>
             <label className="label">{tr(dict, "attendance.searchLabel")}</label>
             <input className="input" name="q" defaultValue={q} placeholder={tr(dict, "attendance.searchPlaceholder")} />
@@ -119,13 +132,20 @@ export default async function PortalAttendancePage(
           <div>
             <button className="btn btn-ghost" type="submit">{tr(dict, "attendance.filter")}</button>
           </div>
-          {(q || effectiveRoomId) && (
+          <a
+            className="btn btn-ghost"
+            href={`/api/export?type=attendance&day=${day}`}
+          >
+            {tr(dict, "attendance.export")}
+          </a>
+          {(q || effectiveRoomId || day !== today) && (
             <Link href="/portal/attendance" className="btn btn-ghost">{tr(dict, "attendance.clear")}</Link>
           )}
         </div>
       </form>
 
-      <table className="data">
+      {/* KID-2565: 7-column table gets the wide-table card treatment. */}
+      <table className="data table-wide">
         <thead>
           <tr>
             <th>{tr(dict, "common.child")}</th>
@@ -148,61 +168,61 @@ export default async function PortalAttendancePage(
             // KID-2448: the phase comes from the day's event count, so the
             // roster can tell the morning and afternoon on-bus states apart.
             const phase = bus && !busStale ? busPhaseForCount(Number(bus.day_count ?? 0)) : null;
-            const busLabel =
-              phase === "morning_on" ? tr(dict, "attendance.busOnMorning")
-              : phase === "morning_off" ? tr(dict, "attendance.busOffMorning")
-              : phase === "afternoon_on" ? tr(dict, "attendance.busOnAfternoon")
-              : phase === "afternoon_off" ? tr(dict, "attendance.busOffAfternoon")
-              : null;
             return (
               <tr key={r.id}>
-                <td><strong>{r.first_name} {r.last_name}</strong></td>
-                <td>{r.room_name ?? "—"}</td>
-                <td>
-                  {r.last_event === "in" ? <span className="badge badge-green">{tr(dict, "attendees.checkedIn")}</span>
-                  : r.last_event === "out" ? <span className="badge badge-gray">{tr(dict, "attendees.checkedOut")}</span>
-                  : <span className="badge">{tr(dict, "attendance.absent")}</span>}
-                  {Number(r.last_event_override) === 1 && (
-                    <span className="badge badge-gray" style={{ marginLeft: 6 }}>
-                      {r.last_event_by
-                        ? tr(dict, "geofence.overridden", { name: String(r.last_event_by) })
-                        : tr(dict, "geofence.overrideBadge")}
-                    </span>
-                  )}
+                <td data-label={tr(dict, "common.child")}><strong>{r.first_name} {r.last_name}</strong></td>
+                <td data-label={tr(dict, "common.room")}>{r.room_name ?? "—"}</td>
+                <td data-label={tr(dict, "common.status")}>
+                  <RosterStatusCell
+                    childId={String(r.id)}
+                    lastEvent={r.last_event ? String(r.last_event) : null}
+                    overrideBy={
+                      Number(r.last_event_override) === 1
+                        ? r.last_event_by
+                          ? String(r.last_event_by)
+                          : ""
+                        : null
+                    }
+                    dict={dict}
+                  />
                 </td>
-                <td>
-                  {busLabel ? (
-                    <span className={`badge ${phase === "morning_on" || phase === "afternoon_on" ? "badge-green" : "badge-gray"}`}>
-                      {busLabel}
-                    </span>
-                  ) : (
-                    <span className="badge">—</span>
-                  )}
+                <td data-label={tr(dict, "attendance.colBus")}>
+                  <RosterBusCell
+                    childId={String(r.id)}
+                    phase={phase}
+                    dict={dict}
+                  />
                 </td>
-                <td className="small">
-                  {fmtTimeFor(locale, r.checked_in_at, timeZone)}
-                  {r.checked_in_source === "bus" && (
-                    <> <span className="badge badge-gray">{tr(dict, "attendance.busSource")}</span></>
-                  )}
+                <td className="small" data-label={tr(dict, "attendees.checkedIn")}>
+                  <RosterCheckedInCell
+                    childId={String(r.id)}
+                    at={r.checked_in_at == null ? null : String(r.checked_in_at)}
+                    sourceBus={r.checked_in_source === "bus"}
+                    locale={locale}
+                    timeZone={timeZone}
+                    dict={dict}
+                  />
                 </td>
-                <td className="small">
-                  {fmtTimeFor(locale, r.checked_out_at, timeZone)}
-                  {r.checked_out_source === "bus" && (
-                    <> <span className="badge badge-gray">{tr(dict, "attendance.busSource")}</span></>
-                  )}
-                  {r.checked_out_source === AUTO_CHECKOUT_SOURCE && r.checked_out_at && (
-                    <span className="badge badge-gray" style={{ marginLeft: 6 }}>
-                      {tr(dict, "attendance.autoCheckoutBadge")}
-                    </span>
-                  )}
+                <td className="small" data-label={tr(dict, "attendees.checkedOut")}>
+                  <RosterCheckedOutCell
+                    childId={String(r.id)}
+                    at={r.checked_out_at == null ? null : String(r.checked_out_at)}
+                    sourceBus={r.checked_out_source === "bus"}
+                    autoOut={r.checked_out_source === AUTO_CHECKOUT_SOURCE && r.checked_out_at != null}
+                    locale={locale}
+                    timeZone={timeZone}
+                    dict={dict}
+                  />
                 </td>
-                <td>
+                <td data-label={tr(dict, "common.actions")}>
                   <div className="row" style={{ gap: 8 }}>
                     {showParentAction && (
                       <AttendanceCheckIn
                         childId={r.id as string}
                         lastEvent={r.last_event}
                         requireLocation={requireCheckInLocation}
+                        busPhase={phase}
+                        busCheckInHint={tr(dict, "attendance.busCheckInAutoHint")}
                         dict={dict}
                         labels={{
                           checkIn: tr(dict, "attendees.checkIn"),
@@ -211,6 +231,7 @@ export default async function PortalAttendancePage(
                         }}
                       />
                     )}
+                    {busAllowed ? (
                     <BusStatusButtons
                       childId={r.id as string}
                       busEvent={
@@ -223,6 +244,7 @@ export default async function PortalAttendancePage(
                             }
                           : undefined
                       }
+                      lastEvent={(r.last_event as "in" | "out" | null) ?? null}
                       labels={{
                         onMorning: tr(dict, "attendance.busOnMorning"),
                         offMorning: tr(dict, "attendance.busOffMorning"),
@@ -233,10 +255,16 @@ export default async function PortalAttendancePage(
                           off_without_on: tr(dict, "attendance.busErrorOffWithoutOn"),
                           on_before_off: tr(dict, "attendance.busErrorOnBeforeOff"),
                           cycle_complete: tr(dict, "attendance.busErrorCycleComplete"),
+                          plan_limit: tr(dict, "attendance.busPlanLimit"),
                           unknown: tr(dict, "attendance.busErrorCycleComplete"),
                         },
                       }}
                     />
+                    ) : (
+                      <span className="badge badge-gray" title={tr(dict, "attendance.busPlanLimit")}>
+                        {tr(dict, "attendance.busPlanLimitBadge")}
+                      </span>
+                    )}
                   </div>
                 </td>
               </tr>

@@ -5,7 +5,7 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { readSessionFromCookieValue } from "@/lib/auth";
-import { i18nForAccount } from "@/lib/i18n-session";
+import { localeForAccount } from "@/lib/i18n-session";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +20,7 @@ export async function GET() {
       { status: 401, headers: { "Cache-Control": "private, no-store" } }
     );
   }
-  const { locale } = await i18nForAccount(session.accountId);
+  const locale = await localeForAccount(session.accountId);
   return NextResponse.json(
     { locale },
     { headers: { "Cache-Control": "private, no-store" } }

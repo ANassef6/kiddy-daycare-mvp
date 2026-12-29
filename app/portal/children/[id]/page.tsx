@@ -1,5 +1,8 @@
 import Link from "next/link";
+import AcknowledgeIncidentButton from "@/components/AcknowledgeIncidentButton";
 import { storageSrcFor, signedUrlsForRefs } from "@/lib/storage";
+import { parseObservationAttachments } from "@/lib/observation-attachments";
+import ObservationAttachments from "@/components/ObservationAttachments";
 import { notFound } from "next/navigation";
 import { requireSession } from "@/lib/require";
 import {
@@ -16,17 +19,15 @@ import {
   listConsents,
   isChildInScope,
   getInstitute,
+  attendanceHistoryForChild,
 } from "@/lib/store";
 import { DEFAULT_CURRENCY, normalizeCurrency } from "@/lib/currency";
 import {
-  saveDailyReportAction,
   updateChildDetailsAction,
   addContactAction,
   createIncidentAction,
-  saveChildStatusAction,
   uploadPhotoAction,
   removeChildPhotoAction,
-  acknowledgeIncidentAction,
 } from "@/lib/actions";
 import Avatar from "@/components/Avatar";
 import ExpandableText from "@/components/ExpandableText";
@@ -40,32 +41,34 @@ import { getBranding } from "@/lib/theme";
 import { firstInstituteId, cap } from "@/lib/helpers";
 import ChildProfileTabs from "@/components/ChildProfileTabs";
 import DailyReportDateNav from "@/components/DailyReportDateNav";
+import DailyReportForm from "@/components/DailyReportForm";
+import AttendanceHistoryList from "@/components/AttendanceHistoryList";
 import Attribution from "@/components/Attribution";
 import { curriculumTree, ensureCurriculumSeeded } from "@/lib/curriculum";
 import ObservationModalTrigger from "@/components/ObservationModalTrigger";
 import MediaUploadForm from "@/components/MediaUploadForm";
-import StatusChipButton from "@/components/StatusChipButton";
+import ChildStatusLog from "@/components/ChildStatusLog";
 import { mediaUploadLabels } from "@/lib/media-i18n";
 import { MAX_PHOTO_UPLOAD_BYTES } from "@/lib/media-limits";
 import { queryGet, type Row } from "@/lib/db";
 import { CONTACT_RELATIONSHIP_LABELS } from "@/lib/contact-relationship";
 import { i18nForAccount } from "@/lib/i18n-session";
 import { configuredReportDate, todayIso } from "@/lib/report-dates";
-import { fmtDateFor, fmtDateTimeFor, fmtTimeFor, tr, type Locale } from "@/lib/i18n";
+import { fmtDateFor, fmtDateTimeFor, tr, type Locale } from "@/lib/i18n";
+import { zonedDateKey } from "@/lib/timezone";
+import { isAdminRole } from "@/lib/role";
+import { canDeleteAttendanceRecord } from "@/lib/attendance-permissions";
 
 export const dynamic = "force-dynamic";
 
 const MOODS = ["happy", "okay", "fussy", "tired"] as const;
-const DIAPERS = ["wet", "soiled", "dry"] as const;
-const SLEEP_VALUES = ["fellAsleep", "wokeUp"] as const;
-const SICK_VALUES = ["yes", "no"] as const;
 
 export default async function PortalChildPage(
   props: {
     params: Promise<{ id: string }>;
     // KID-180: the Add-contact action lands back here with the family tab +
     // the invite outcome, so the view the staff was working in survives submit.
-    searchParams: Promise<{ tab?: string; date?: string; error?: string; invite?: string; email?: string; activationUrl?: string; inviteDetail?: string; parent?: string }>;
+    searchParams: Promise<{ tab?: string; date?: string; error?: string; invite?: string; email?: string; activationUrl?: string; inviteDetail?: string; parent?: string; deleted?: string; histDeleted?: string }>;
   }
 ) {
   const searchParams = await props.searchParams;
@@ -89,24 +92,25 @@ export default async function PortalChildPage(
     notFound();
   }
 
-  // KID-472 item 4: the daily report is date-navigable. `?date=` (validated —
-  // anything malformed falls back to today) selects which day's record the
-  // staff member edits; the status log card below keeps its existing today
-  // semantics ("logged instantly"), so it stays pinned to today.
+  // KID-472 item 4 / KID-2553: `?date=` (validated — anything malformed falls
+  // back to today) is the single day selector for the whole tab. The daily
+  // report, status log and check-in/out history all read this day, so the page
+  // has no competing date controls.
   const today = todayIso();
   const reportDate = configuredReportDate(searchParams.date, today);
-  const [report, contacts, incidents, status, todayStatuses, observations, billing, media, consents, rooms] =
+  const [report, contacts, incidents, status, dayStatuses, observations, billing, media, consents, rooms, attendanceHistory] =
     await Promise.all([
       reportFor(child.id, reportDate),
       listContacts(child.id),
       incidentsForChild(child.id),
       todayStatus(child.id),
-      statusesForChild(child.id, today),
+      statusesForChild(child.id, reportDate, 30, timeZone),
       observationsForChild(child.id),
       listChildBilling(child.id),
       iid ? listMedia(iid, child.id) : Promise.resolve([]),
       iid ? listConsents(iid) : Promise.resolve([]),
       iid ? listRooms(iid) : Promise.resolve([]),
+      attendanceHistoryForChild(child.id, { from: reportDate, to: reportDate }),
     ]);
   const meal = safeJson(report?.meal);
   const branding = await getBranding();
@@ -167,6 +171,13 @@ export default async function PortalChildPage(
 
   const me = await queryGet("SELECT full_name, email FROM account WHERE id = ?", session.accountId);
   const byName = String(me?.full_name ?? me?.email ?? session.accountId);
+  // KID-2618: sign observation attachment REFs for the learning tab.
+  const observationAttachments = new Map(
+    (observations as any[]).map((o) => [String(o.id), parseObservationAttachments(o.attachments)])
+  );
+  const observationAttachmentSrcs = await signedUrlsForRefs(
+    Array.from(observationAttachments.values()).flat().map((a) => a.ref)
+  );
 
   const tabs = [
     {
@@ -175,7 +186,19 @@ export default async function PortalChildPage(
         reportDate === today
           ? t("profile.todaysDailyReport")
           : t("profile.dailyReportForDate", { date: fmtDateFor(locale, reportDate, timeZone) }),
-      node: dailyReportTab(child, report, today, todayStatuses, dict, reportDate, locale, timeZone),
+      node: dailyReportTab(
+        child,
+        report,
+        today,
+        dayStatuses,
+        dict,
+        reportDate,
+        locale,
+        timeZone,
+        session.role,
+        session.accountId,
+        attendanceHistory
+      ),
     },
     {
       id: "about",
@@ -210,7 +233,17 @@ export default async function PortalChildPage(
     {
       id: "learning",
       label: t("profile.learningHistory"),
-      node: learningTab(child, areas, observations, byName, dict, locale, timeZone),
+      node: learningTab(
+        child,
+        areas,
+        observations,
+        byName,
+        dict,
+        locale,
+        timeZone,
+        observationAttachments,
+        observationAttachmentSrcs
+      ),
     },
     {
       id: "incident",
@@ -238,6 +271,7 @@ export default async function PortalChildPage(
   const relationshipError = searchParams.error === "relationship";
   // KID-2454: the status-log guard rejected a duplicate sleep state or an
   // accidental double-tap; say why instead of dropping the submit silently.
+  // KID-2549: a checked-out child is refused too, and a refused delete says so.
   const statusError =
     searchParams.error === "sleep_state"
       ? "profile.statusSleepStateError"
@@ -247,7 +281,19 @@ export default async function PortalChildPage(
           ? "profile.statusNoSleepError"
           : searchParams.error === "not_checked_in"
             ? "profile.statusNotCheckedInError"
-            : null;
+            : searchParams.error === "checked_out"
+              ? "profile.statusCheckedOutError"
+              : searchParams.error === "delete_forbidden"
+                ? "profile.statusDeleteForbiddenError"
+                : searchParams.error === "attendance_delete_forbidden"
+                  ? "attendance.deleteForbiddenError"
+                  : searchParams.error === "attendance_delete_dependent"
+                    ? "attendance.deleteDependentError"
+                    : null;
+  const statusDeleted = searchParams.deleted === "1";
+  // KID-2553: an attendance delete reports its own outcome so the banner does
+  // not call a check-in/out row a status entry.
+  const attendanceDeleted = searchParams.histDeleted === "1";
   // KID-2450: server-side photo cap refusal (old clients / direct posts).
   const photoError = searchParams.error === "photoType" || searchParams.error === "photoSize";
   // KID-2482: update refused because no classroom was selected.
@@ -314,6 +360,16 @@ export default async function PortalChildPage(
           <p className="small" style={{ margin: 0 }}>
             {t(statusError)}
           </p>
+        </div>
+      )}
+      {statusDeleted && (
+        <div role="status" className="card mt-3" style={{ borderLeft: "4px solid #047857" }}>
+          <p className="small" style={{ margin: 0 }}>{t("profile.statusDeleted")}</p>
+        </div>
+      )}
+      {attendanceDeleted && (
+        <div role="status" className="card mt-3" style={{ borderLeft: "4px solid #047857" }}>
+          <p className="small" style={{ margin: 0 }}>{t("attendance.historyDeleted")}</p>
         </div>
       )}
       {photoError && (
@@ -425,9 +481,75 @@ export default async function PortalChildPage(
   );
 }
 
-function dailyReportTab(child: any, report: any, today: string, todayStatuses: any[], dict: any, reportDate: string, locale: any, timeZone: string) {
+function dailyReportTab(
+  child: any,
+  report: any,
+  today: string,
+  dayStatuses: any[],
+  dict: any,
+  reportDate: string,
+  locale: any,
+  timeZone: string,
+  viewerRole: string,
+  viewerAccountId: string,
+  attendanceHistory: any[]
+) {
   const meal = safeJson(report?.meal);
   const t = (key: string, vars?: Record<string, string | number>) => tr(dict, key, vars);
+  // KID-2549: owner/admin may remove any entry; a teacher may remove only their
+  // own entries from the current center-local day. The server action repeats
+  // this check, so the affordance is only a hint.
+  const centerToday = zonedDateKey(new Date(), timeZone);
+  const canDeleteEntry = (s: any) =>
+    isAdminRole(viewerRole) ||
+    (viewerRole === "staff" &&
+      String(s.recorded_by_account_id ?? "") === viewerAccountId &&
+      zonedDateKey(new Date(String(s.recorded_at)), timeZone) === centerToday);
+  // KID-2553: attendance rows use the same ladder plus a manual-source
+  // restriction, shared with the server action through one helper.
+  // KID-2549 follow-up (founder review): an "in" with a newer "out" on the
+  // same day cannot be removed, because that would leave an orphan check-out.
+  // The history is newest first, so a newer "out" is any "out" earlier in the
+  // array. The server action repeats this so a raw POST is refused too.
+  const canDeleteAttendance = (e: any, index: number) =>
+    canDeleteAttendanceRecord({
+      role: viewerRole,
+      accountId: viewerAccountId,
+      record: e,
+      centerToday,
+      timeZone,
+    }) &&
+    !(
+      String(e.type) === "in" &&
+      attendanceHistory.slice(0, index).some((later: any) => String(later.type) === "out")
+    );
+  const attendanceHistoryView = attendanceHistory.map((e: any, index: number) => {
+    const source = String(e.source ?? "");
+    return {
+      id: String(e.id),
+      type: String(e.type) === "in" ? ("in" as const) : ("out" as const),
+      timeLabel: fmtDateTimeFor(locale, e.recorded_at, timeZone),
+      sourceLabel:
+        source === "bus"
+          ? t("attendance.historySourceBus")
+          : source === "auto_end_of_day"
+            ? t("attendance.historySourceAuto")
+            : t("attendance.historySourceManual"),
+      sourceBus: source === "bus",
+      edited: Number(e.is_edit) === 1,
+      byName: String(e.recorded_by_name ?? "—"),
+      canDelete: canDeleteAttendance(e, index),
+    };
+  });
+  const statusEntries = dayStatuses.map((s: any) => ({
+    id: String(s.id),
+    kind: String(s.kind),
+    value: String(s.value),
+    note: s.note == null ? null : String(s.note),
+    recorded_by_name: s.recorded_by_name == null ? null : String(s.recorded_by_name),
+    recorded_at: String(s.recorded_at),
+    canDelete: canDeleteEntry(s),
+  }));
   return (
     <div>
       <DailyReportDateNav
@@ -464,134 +586,63 @@ function dailyReportTab(child: any, report: any, today: string, todayStatuses: a
           updatedBy={report?.updated_by_name ?? null}
           updatedAt={report?.updated_at ?? null}
         />
-        <form action={saveDailyReportAction} id="daily-report-form">
-          <input type="hidden" name="childId" value={child.id as string} />
-          <input type="hidden" name="reportDate" value={reportDate} />
-          <div className="field">
-            <label className="label">{t("profile.summary")}</label>
-            <textarea className="textarea" name="summary" defaultValue={String(report?.summary ?? "")} />
-          </div>
-          <div className="row">
-            <div className="col field"><label className="label">{t("profile.mood")}</label>
-              <select className="select" name="mood" defaultValue={String(report?.mood ?? "")}>
-                <option value="">—</option>
-                {MOODS.map((m) => <option key={m}>{mo(t, m)}</option>)}
-              </select>
-            </div>
-            <div className="col field"><label className="label">{t("profile.sleep")}</label><input className="input" name="sleep" defaultValue={String(report?.sleep ?? "")} placeholder="12:30-14:00" /></div>
-            <div className="col field"><label className="label">{t("profile.diaper")}</label><input className="input" name="diaper" defaultValue={String(report?.diaper ?? "")} /></div>
-          </div>
-          <div className="row">
-            <div className="col field"><label className="label">{t("child.breakfast")}</label><input className="input" name="breakfast" defaultValue={String(meal?.breakfast ?? "")} /></div>
-            <div className="col field"><label className="label">{t("child.lunch")}</label><input className="input" name="lunch" defaultValue={String(meal?.lunch ?? "")} /></div>
-            <div className="col field"><label className="label">{t("child.snack")}</label><input className="input" name="snack" defaultValue={String(meal?.snack ?? "")} /></div>
-          </div>
-          <div className="field"><label className="label">{t("profile.observation")}</label><textarea className="textarea" name="observation" defaultValue={String(report?.observation ?? "")} /></div>
-          <div className="field"><label className="label">{t("profile.note")}</label><input className="input" name="note" defaultValue={String(report?.note ?? "")} /></div>
-          <label className="row" style={{ alignItems: "center", gap: 8 }}>
-            <input type="checkbox" name="sick" defaultChecked={!!report?.sick} /> <span>{t("profile.markAsSick")}</span>
-          </label>
-          <div className="mt-3"><button className="btn btn-primary" type="submit">{t("profile.saveReport")}</button></div>
-        </form>
+        <DailyReportForm
+          childId={String(child.id)}
+          reportDate={reportDate}
+          dict={dict}
+          moods={MOODS.map((m) => ({ value: m, label: mo(t, m) }))}
+          initial={{
+            summary: String(report?.summary ?? ""),
+            mood: String(report?.mood ?? ""),
+            sleep: String(report?.sleep ?? ""),
+            diaper: String(report?.diaper ?? ""),
+            breakfast: String(meal?.breakfast ?? ""),
+            lunch: String(meal?.lunch ?? ""),
+            snack: String(meal?.snack ?? ""),
+            observation: String(report?.observation ?? ""),
+            note: String(report?.note ?? ""),
+            sick: !!report?.sick,
+          }}
+          labels={{
+            summary: t("profile.summary"),
+            mood: t("profile.mood"),
+            sleep: t("profile.sleep"),
+            diaper: t("profile.diaper"),
+            breakfast: t("child.breakfast"),
+            lunch: t("child.lunch"),
+            snack: t("child.snack"),
+            observation: t("profile.observation"),
+            note: t("profile.note"),
+            markAsSick: t("profile.markAsSick"),
+            saveReport: t("profile.saveReport"),
+          }}
+        />
       </div>
 
       <div className="card mb-4">
-        <h3 className="subtitle">{t("profile.statusLog")}</h3>
-        <p className="small muted">{t("profile.loggedInstantly")}</p>
-        <div className="row mt-2">
-          <div className="col">
-            <div className="label">{t("profile.mood")}</div>
-            <div className="row" style={{ gap: 6 }}>
-              {MOODS.map((value) => (
-                <form key={value} action={saveChildStatusAction}>
-                  <input type="hidden" name="childId" value={child.id as string} />
-                  <input type="hidden" name="kind" value="mood" />
-                  <input type="hidden" name="statusDate" value={reportDate} />
-                  <input type="hidden" name="value" value={value} />
-                  <StatusChipButton className="status-chip status-chip-mood">{mo(t, value)}</StatusChipButton>
-                </form>
-              ))}
-            </div>
-          </div>
-          <div className="col">
-            <div className="label">{t("profile.diaper")}</div>
-            <div className="row" style={{ gap: 6 }}>
-              {DIAPERS.map((value) => (
-                <form key={value} action={saveChildStatusAction}>
-                  <input type="hidden" name="childId" value={child.id as string} />
-                  <input type="hidden" name="kind" value="diaper" />
-                  <input type="hidden" name="statusDate" value={reportDate} />
-                  <input type="hidden" name="value" value={value} />
-                  <StatusChipButton className="status-chip status-chip-diaper">{di(t, value)}</StatusChipButton>
-                </form>
-              ))}
-            </div>
-          </div>
-          <div className="col">
-            <div className="label">{t("profile.sleep")}</div>
-            <div className="row" style={{ gap: 6 }}>
-              {SLEEP_VALUES.map((value) => (
-                <form key={value} action={saveChildStatusAction}>
-                  <input type="hidden" name="childId" value={child.id as string} />
-                  <input type="hidden" name="kind" value="sleep" />
-                  <input type="hidden" name="statusDate" value={reportDate} />
-                  <input type="hidden" name="value" value={t(`profile.${value}`)} />
-                  <StatusChipButton className="status-chip status-chip-sleep">{t(`profile.${value}`)}</StatusChipButton>
-                </form>
-              ))}
-            </div>
-          </div>
-          <div className="col">
-            <div className="label">{t("profile.sick")}</div>
-            <div className="row" style={{ gap: 6 }}>
-              {SICK_VALUES.map((value) => (
-                <form key={value} action={saveChildStatusAction}>
-                  <input type="hidden" name="childId" value={child.id as string} />
-                  <input type="hidden" name="kind" value="sick" />
-                  <input type="hidden" name="statusDate" value={reportDate} />
-                  <input type="hidden" name="value" value={value} />
-                  <StatusChipButton className="status-chip status-chip-sick">{value === "yes" ? t("child.feelingSick") : t("child.allGood")}</StatusChipButton>
-                </form>
-              ))}
-            </div>
-          </div>
-        </div>
+        <ChildStatusLog
+          childId={String(child.id)}
+          statusDate={reportDate}
+          initialEntries={statusEntries}
+          dict={dict}
+          locale={locale}
+          timeZone={timeZone}
+        />
+      </div>
 
-        <form action={saveChildStatusAction} className="row mt-3" style={{ alignItems: "flex-end" }}>
-          <input type="hidden" name="childId" value={child.id as string} />
-          <input type="hidden" name="statusDate" value={reportDate} />
-          <div className="col field">
-            <label className="label">{t("profile.customEntry")}</label>
-            <div className="row">
-              <select className="select" name="kind" defaultValue="mood" style={{ maxWidth: 130 }}>
-                <option value="mood">{t("profile.mood")}</option>
-                <option value="diaper">{t("profile.diaper")}</option>
-                <option value="sleep">{t("profile.sleep")}</option>
-                <option value="sick">{t("profile.sick")}</option>
-              </select>
-              <input className="input" name="value" required placeholder="e.g. 'Rash on arm' or '12:45-13:30'" />
-            </div>
-          </div>
-          <div className="col field"><label className="label">{t("profile.note")}</label><input className="input" name="note" placeholder={t("profile.optional")} /></div>
-          <div><button className="btn btn-ghost" type="submit">{t("profile.logStatus")}</button></div>
-        </form>
+      <div className="card mb-4">
+        <h3 className="subtitle">
+          {t("attendance.historyForDate", { date: fmtDateFor(locale, reportDate, timeZone) })}
+        </h3>
+        <p className="small muted">{t("attendance.historyHint")}</p>
 
-        {todayStatuses.length === 0 ? (
-          <p className="muted small mt-3">{t("profile.noStatusYet")}</p>
-        ) : (
-          <div className="mt-3" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            {todayStatuses.map((s: any) => (
-              <div className="list-item small" key={s.id}>
-                <span className={`status-chip status-chip-${String(s.kind)}`}>{kindName(String(s.kind), t)}</span>
-                <div>
-                  <strong>{displayValue(String(s.kind), String(s.value), t)}</strong>
-                  {s.note ? <span className="muted"> — {s.note}</span> : null}
-                </div>
-                <span className="muted">{time(s.recorded_at, locale, timeZone)}{s.recorded_by_name ? ` · ${s.recorded_by_name}` : ""}</span>
-              </div>
-            ))}
-          </div>
-        )}
+        <AttendanceHistoryList
+          childId={String(child.id)}
+          reportDate={reportDate}
+          rows={attendanceHistoryView}
+          dict={dict}
+          emptyLabel={t("attendance.historyEmpty")}
+        />
       </div>
     </div>
   );
@@ -804,7 +855,17 @@ function invoicesTab(child: any, billing: any[], dict: any, centerCurrency: stri
   );
 }
 
-function learningTab(child: any, areas: any[], observations: any[], byName: string, dict: any, locale: Locale, timeZone: string) {
+function learningTab(
+  child: any,
+  areas: any[],
+  observations: any[],
+  byName: string,
+  dict: any,
+  locale: Locale,
+  timeZone: string,
+  observationAttachments: Map<string, import("@/lib/observation-attachments").ObservationAttachment[]>,
+  observationAttachmentSrcs: Map<string, string | null>
+) {
   const t = (key: string, vars?: Record<string, string | number>) => tr(dict, key, vars);
   return (
     <div className="grid">
@@ -822,6 +883,10 @@ function learningTab(child: any, areas: any[], observations: any[], byName: stri
               <span className="muted"> · {fmtDateFor(locale, o.recorded_at ?? o.created_at, timeZone)}</span>
               {o.milestone_name && <div className="mt-1"><span className="badge badge-green">{o.milestone_name}</span></div>}
               {o.body ? <ExpandableText className="muted mt-1" text={o.body} seeMore={t("common.seeMore")} seeLess={t("common.seeLess")} /> : null}
+              <ObservationAttachments
+                attachments={observationAttachments.get(String(o.id)) ?? []}
+                srcs={observationAttachmentSrcs}
+              />
             </div>
           </div>
         ))}
@@ -855,14 +920,15 @@ function incidentsTab(child: any, incidents: any[], dict: any, locale: Locale, t
           <div className="list-item small" key={i.id}>
             <div><strong>{cap(i.type)}</strong> — {fmtDateFor(locale, i.created_at, timeZone)}<br /><span className="muted">{i.description}</span></div>
             <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 6 }}>
-              <span className={i.acknowledged ? "badge badge-green" : "badge badge-red"}>{i.acknowledged ? t("profile.acked") : t("profile.open")}</span>
-              {!i.acknowledged && (
-                <form action={acknowledgeIncidentAction}>
-                  <input type="hidden" name="id" value={String(i.id)} />
-                  <input type="hidden" name="portal" value="1" />
-                  <button className="btn btn-ghost small" type="submit">{t("profile.acknowledge")}</button>
-                </form>
-              )}
+              <AcknowledgeIncidentButton
+                incidentId={String(i.id)}
+                acknowledged={!!i.acknowledged}
+                portal
+                dict={dict}
+                ackedLabel={t("profile.acked")}
+                openLabel={t("profile.open")}
+                buttonLabel={t("profile.acknowledge")}
+              />
             </div>
           </div>
         ))}
@@ -915,32 +981,7 @@ function pendingInviteIdForContact(
   return invite ? String(invite.id) : null;
 }
 function capital(s: unknown) { const v = String(s ?? ""); return v.charAt(0).toUpperCase() + v.slice(1); }
-function time(v?: unknown, loc: "en" | "ar" = "en", timeZone: string = "Africa/Cairo"): string {
-  if (!v) return "—";
-  return fmtTimeFor(loc, v, timeZone) || "—";
-}
-function displayValue(kind: string, value: string, t: any): string {
-  if (kind === "sick" && value === "yes") return t("child.feelingSick");
-  if (kind === "sick" && value === "no") return t("child.allGood");
-  if (kind === "mood") return mo(t, value as any);
-  if (kind === "diaper") return di(t, value as any);
-  if (kind === "sleep") return value === "Fell asleep" || value === "Woke up" ? value : cap(value);
-  return cap(value);
-}
 function mo(t: any, value: string): string {
   if (value === "happy" || value === "okay" || value === "fussy" || value === "tired") return t(`profile.${value}`);
   return cap(value);
-}
-function di(t: any, value: string): string {
-  if (value === "wet") return t("profile.wet");
-  if (value === "soiled") return t("profile.soiled");
-  if (value === "dry") return t("profile.dryCheck");
-  return cap(value);
-}
-function kindName(kind: string, t: any): string {
-  if (kind === "mood") return t("child.mood");
-  if (kind === "sleep") return t("child.sleep");
-  if (kind === "diaper") return t("child.diaper");
-  if (kind === "sick") return t("child.sickToday");
-  return cap(kind);
 }

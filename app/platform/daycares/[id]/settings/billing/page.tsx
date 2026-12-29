@@ -22,7 +22,8 @@ import {
   pilotCreditEligible,
   pricingBandForChildCount,
 } from "@/lib/pricing";
-import { updateBranchBillingAction, uploadDaycareContractAction } from "@/lib/actions";
+import { updateBranchBillingAction, uploadDaycareContractAction, updateDemoExemptAction } from "@/lib/actions";
+import { resolveDemoState } from "@/lib/plan-limits";
 import { getDaycareContract, getDaycareContractUploaderName } from "@/lib/contract";
 import { storageSrcFor } from "@/lib/storage";
 import { fmtDateTimeFor, tr } from "@/lib/i18n";
@@ -95,7 +96,11 @@ export default async function DaycareBillingPage(
     );
   }
   const [bands, pricingSettings] = await Promise.all([getPricingBands(), getPricingSettings()]);
+  // KID-2554: the current Demo state backs the exemption card below (whether
+  // this daycare is Demo, exempt, and whether its trial already expired).
+  const demoState = await resolveDemoState(instituteId);
   const saved = searchParams.saved === "1";
+  const savedExempt = searchParams.saved === "exempt";
   const error = searchParams.error ? (ERRORS[searchParams.error] ?? ERRORS.unknown) : "";
 
   // KID-745: the contract banner codes ride the same ?error= channel as the
@@ -226,6 +231,9 @@ export default async function DaycareBillingPage(
       <PricingReference bands={bands} dict={dict} />
 
       {saved && <div className="card mb-4 banner-success">{tr(dict, "platform.billingSaved")}</div>}
+      {savedExempt && (
+        <div className="card mb-4 banner-success">{tr(dict, "platform.demoExemptSaved")}</div>
+      )}
       {errorText ? <div className="card mb-4 banner-error">{errorText}</div> : null}
 
       {/* KID-2435 v3: one billing card per branch. The branch is the
@@ -371,6 +379,35 @@ export default async function DaycareBillingPage(
       {contractSaved && (
         <div className="card mb-4 banner-success">{tr(dict, "platform.contractUploaded")}</div>
       )}
+
+      {/* KID-2554: the operator-managed Demo-enforcement exemption. The
+          daycare keeps resolving as Demo for billing and reporting; the card
+          lifts (or restores) the KID-2552 limits for this daycare only.
+          Tick + save is the confirmation — the card states exactly what the
+          exemption does, and every change is audited (entity_type
+          "demo_exempt") and reversible from the same control. */}
+      <form className="card mb-4" action={updateDemoExemptAction}>
+        <input type="hidden" name="instituteId" value={instituteId} />
+        <h2 className="subtitle">{tr(dict, "platform.demoExemptTitle")}</h2>
+        <p className="small">
+          {demoState.demoExempt
+            ? tr(dict, "platform.demoExemptLifted")
+            : tr(dict, "platform.demoExemptEnforced")}
+        </p>
+        <label className="label">
+          <input
+            type="checkbox"
+            name="demoExempt"
+            value="1"
+            defaultChecked={demoState.demoExempt}
+          />{" "}
+          {tr(dict, "platform.demoExemptLabel")}
+        </label>
+        <p className="small muted">{tr(dict, "platform.demoExemptHint")}</p>
+        <button className="btn btn-primary" type="submit">
+          {tr(dict, "platform.demoExemptSave")}
+        </button>
+      </form>
 
       {/* KID-745: the signed-contract card — the placeholder inside the
           settings (gear-icon) surface for the daycare's signed contract.

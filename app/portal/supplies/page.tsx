@@ -5,6 +5,7 @@ import { createSupplyAction, updateSupplyStatusAction } from "@/lib/actions";
 import { i18nForAccount } from "@/lib/i18n-session";
 import { tr } from "@/lib/i18n";
 import Attribution from "@/components/Attribution";
+import InlineSelectForm from "@/components/InlineSelectForm";
 import RecipientsPicker from "@/components/RecipientsPicker";
 import { recipientPickerData } from "@/lib/recipients";
 import { recordToolUsage } from "@/lib/tool-usage";
@@ -85,14 +86,20 @@ export default async function PortalSuppliesPage() {
           </div>
         {s.notes && <p className="small muted mt-1">{s.notes}</p>}
         <Attribution locale={locale} timeZone={timeZone} createdBy={s.created_by_name ?? null} createdAt={s.created_at ?? null} />
-        <form action={updateSupplyStatusAction} className="row mt-2" style={{ gap: 6 }}>
-            <input type="hidden" name="id" value={s.id} />
-            <select className="select" name="status" defaultValue={s.status} style={{ maxWidth: 160 }}>
-              <option value="needed">{t("supplies.needed")}</option>
-              <option value="fulfilled">{t("supplies.fulfilled")}</option>
-            </select>
-            <button className="btn btn-ghost small" type="submit">{t("supplies.update")}</button>
-          </form>
+          <InlineSelectForm
+            action={updateSupplyStatusAction}
+            hiddenFields={{ id: String(s.id) }}
+            options={[
+              { value: "needed", label: t("supplies.needed") },
+              { value: "fulfilled", label: t("supplies.fulfilled") },
+            ]}
+            defaultValue={String(s.status ?? "needed")}
+            submitLabel={t("supplies.update")}
+            dict={dict}
+            className="row mt-2"
+            style={{ gap: 6 }}
+            selectStyle={{ maxWidth: 160 }}
+          />
         </div>
       ))}
     </div>

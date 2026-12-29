@@ -1,0 +1,49 @@
+{
+  "stamp": "2026-12-23T11:14:55.755Z",
+  "head": "a9538f8",
+  "deploy": "294644b5-0734-4a8a-ae8f-61fbb24fec34",
+  "url": "https://staging.kiddyapp.net/platform",
+  "finalUrl": "https://sunshine.kiddyapp.net/portal/dashboard",
+  "bannerText": "Viewing Sunshine Daycare as platform operatorExit",
+  "results": [
+    {
+      "id": "P1-staging-login",
+      "ok": true,
+      "detail": "https://staging.kiddyapp.net/login"
+    },
+    {
+      "id": "P2-lands-on-platform",
+      "ok": true,
+      "detail": "https://staging.kiddyapp.net/platform"
+    },
+    {
+      "id": "P3-row-primary-secondary",
+      "ok": true,
+      "detail": "enter(btn-primary)=1 publicSite=1 href=https://sunshine.kiddyapp.net target=_blank oldOpenDaycare=0 primaryBeforeSecondary=true"
+    },
+    {
+      "id": "P4-enter-lands-tenant-dashboard",
+      "ok": true,
+      "detail": "https://sunshine.kiddyapp.net/portal/dashboard"
+    },
+    {
+      "id": "P5-operator-banner",
+      "ok": true,
+      "detail": "banner=\"Viewing Sunshine Daycare as platform operatorExit\" exit=1"
+    },
+    {
+      "id": "P6-back-on-platform",
+      "ok": true,
+      "detail": "https://staging.kiddyapp.net/platform"
+    },
+    {
+      "id": "P7-public-site-secondary-opens",
+      "ok": true,
+      "detail": "url=https://sunshine.kiddyapp.net/ title=\"Kiddy — childcare management software for Egyptian daycares\" sunshineBrand=1"
+    }
+  ],
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 ()",
+    "Failed to load resource: the server responded with a status of 404 ()"
+  ]
+}

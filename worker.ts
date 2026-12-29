@@ -6,6 +6,7 @@
 // the wrong deployment: it requires NEXT_PUBLIC_SITE_URL and CRON_SECRET.
 import { default as handler } from "./.open-next/worker.js";
 import { withRequestPool } from "./lib/db-request";
+import { runWithRequestMemo } from "./lib/request-memo";
 
 type Env = {
   NEXT_PUBLIC_SITE_URL?: string;
@@ -46,8 +47,13 @@ async function runAttendanceSweep(env: Env): Promise<void> {
 }
 
 export default {
+  // KID-2617: every invocation gets a per-request memo map so the repeated
+  // branding/locale/tenant/session lookups across root layout, metadata,
+  // authenticated layout and page hit Postgres once instead of once per call.
   fetch: (request: Request, env: Env, ctx: ExecutionContext) =>
-    withRequestPool(env, () => handler.fetch(request, env, ctx)),
+    withRequestPool(env, () =>
+      runWithRequestMemo(() => handler.fetch(request, env, ctx))
+    ),
   async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
     ctx.waitUntil(runAttendanceSweep(env));
   },

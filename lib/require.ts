@@ -1,5 +1,6 @@
 import { sessionFromHeaders } from "@/lib/auth";
 import { headers } from "next/headers";
+import { requestMemoActive } from "@/lib/request-memo";
 import { notFound, redirect } from "next/navigation";
 import { isAccountAccessWithdrawn, runWithdrawalSweep } from "@/lib/store";
 import { isPlatformOperatorRole } from "@/lib/platform";
@@ -7,6 +8,8 @@ import {
   FAMILY_DENIED_PATHS,
   isPathAllowedForPickup,
 } from "@/lib/contact-relationship";
+import { NO_ACCESS_PATH, customRoleAllowsPathname, type PageKey } from "@/lib/permissions";
+import { customPageGranted, effectivePermissionsForAccount } from "@/lib/roles-store";
 
 // Next 15: headers() is async, so the session guard is async too — every
 // caller awaits it.
@@ -39,6 +42,38 @@ export async function requireFamilyPage(pathname: string) {
   return session;
 }
 
+// KID-2617: the sweep is two UPDATE statements and used to run on every
+// authenticated request (each portal/child navigation). On Workers Free that
+// is pure CPU/write overhead for a date-boundary job. Run it at most once per
+// minute per isolate in a Worker request; the per-account check below still
+// runs on every request, so withdrawn access remains blocked immediately.
+const WITHDRAWAL_SWEEP_INTERVAL_MS = 60_000;
+let withdrawalSweepAt = 0;
+let withdrawalSweepInFlight: Promise<{ children: number; staff: number }> | null = null;
+
+async function runWithdrawalSweepIfDue(): Promise<void> {
+  if (!requestMemoActive()) {
+    await runWithdrawalSweep();
+    return;
+  }
+  if (withdrawalSweepInFlight) {
+    await withdrawalSweepInFlight;
+    return;
+  }
+  if (Date.now() - withdrawalSweepAt < WITHDRAWAL_SWEEP_INTERVAL_MS) return;
+  const task = runWithdrawalSweep();
+  withdrawalSweepInFlight = task;
+  try {
+    await task;
+    withdrawalSweepAt = Date.now();
+  } catch (error) {
+    withdrawalSweepAt = 0;
+    throw error;
+  } finally {
+    if (withdrawalSweepInFlight === task) withdrawalSweepInFlight = null;
+  }
+}
+
 // KID-86 item 9: runs the last-date withdrawal sweep and blocks accounts whose
 // access has been withdrawn. Called from the authenticated layout(s) so every
 // protected page is guarded without making individual pages async.
@@ -46,7 +81,7 @@ export async function requireSessionWithWithdrawalCheck() {
   const session = await requireSession();
   // Sweep first so any newly-reached last_date is applied before the check.
   try {
-    await runWithdrawalSweep();
+    await runWithdrawalSweepIfDue();
   } catch (err) {
     console.error("Withdrawal sweep failed:", err);
   }
@@ -67,4 +102,60 @@ export async function requireSessionWithWithdrawalCheck() {
     }
   }
   return session;
+}
+
+// KID-2576: the central page-level permission check for /portal surfaces.
+//
+// Strict access — the founder decision on KID-215:
+// - The OWNER is always all-access and is never asked for a role.
+// - A built-in admin keeps the pre-KID-2576 bypass (the migration maps every
+//   existing admin to the center's Administrator role; a newly-created admin
+//   keeps working before that row exists). This is the ONLY built-in bypass,
+//   together with the owner.
+// - Any other account (staff tier, anything else) MUST have an assigned
+//   custom role. With no role it gets the no-access screen, not the built-in
+//   staff defaults.
+// - With a custom role it may open exactly the granted catalog pages —
+//   sidebar and direct URL stay in sync — plus the always-open utility pages
+//   (messages, notifications, account, support, incidents, reports,
+//   inquiries).
+//
+// Every portal page calls this once with its own pathname, and the portal
+// layout calls it for every request, so the denial is server-side even for
+// routes that never call it themselves.
+export async function requirePortalPage(pathname: string) {
+  const session = await requireSession();
+  // The internal platform-operator session is not a daycare role; it keeps its
+  // pre-existing operator-view pass-through.
+  if (session.role === "owner" || session.role === "admin" || isPlatformOperatorRole(session.role)) return session;
+  const effective = await effectivePermissionsForAccount(session.accountId);
+  if (effective.custom) {
+    // The no-access screen is only for accounts without a role; a granted
+    // account never needs it.
+    if (pathname === NO_ACCESS_PATH) redirect("/portal/dashboard");
+    if (!customRoleAllowsPathname(effective.custom, pathname)) {
+      // The denial landing page is the dashboard (every role keeps it — the
+      // store forces the key onto every role row). If a legacy or forged row
+      // lost it anyway, fall back to the login screen instead of looping.
+      if (pathname === "/portal/dashboard") redirect("/login?error=role-denied");
+      redirect("/portal/dashboard");
+    }
+    return session;
+  }
+  // No assigned role and not an owner/admin: deny every page, including the
+  // dashboard, with the dedicated screen.
+  if (pathname !== NO_ACCESS_PATH) redirect(NO_ACCESS_PATH);
+  return session;
+}
+
+// KID-2571: the action-level twin of requirePortalPage. A built-in admin (or
+// owner) passes; a custom-role account passes only when its role granted the
+// given page; built-in staff and everyone else is refused. Used by the
+// admin-surface writes the matrix covers (rooms, staff, schedules, working
+// hours) so a granted page is actually usable, not just visible.
+export async function requirePageCapability(pageKey: PageKey): Promise<void> {
+  const session = await requireSession();
+  if (session.role === "owner" || session.role === "admin") return;
+  const granted = await customPageGranted(session.accountId, pageKey);
+  if (!granted) redirect("/portal/dashboard");
 }

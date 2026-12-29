@@ -1,0 +1,269 @@
+{
+  "base": "https://staging.kiddyapp.net",
+  "startedAt": "2026-12-17T16:05:56.213Z",
+  "steps": [
+    {
+      "step": "attendance.restore-checkin",
+      "statusText": "Checked in",
+      "before": {
+        "sentinel": "kid2590fix-ckiyr8tbysu",
+        "timeOrigin": 1797523559595.3,
+        "scrollY": 0,
+        "url": "/portal/attendance"
+      },
+      "after": {
+        "sentinel": "kid2590fix-ckiyr8tbysu",
+        "timeOrigin": 1797523559595.3,
+        "loads": 0,
+        "scrollY": 0,
+        "url": "/portal/attendance"
+      },
+      "sameSentinel": true,
+      "sameTimeOrigin": true,
+      "noReload": true,
+      "scrollDelta": 0,
+      "urlUnchanged": true
+    },
+    {
+      "step": "attendance.ensure-checkin",
+      "statusText": "Checked in",
+      "before": {
+        "sentinel": "kid2590fix-tnwndyclyes",
+        "timeOrigin": 1797523559595.3,
+        "scrollY": 0,
+        "url": "/portal/attendance"
+      },
+      "after": {
+        "sentinel": "kid2590fix-tnwndyclyes",
+        "timeOrigin": 1797523559595.3,
+        "loads": 0,
+        "scrollY": 0,
+        "url": "/portal/attendance"
+      },
+      "sameSentinel": true,
+      "sameTimeOrigin": true,
+      "noReload": true,
+      "scrollDelta": 0,
+      "urlUnchanged": true
+    },
+    {
+      "step": "attendance.bus-on",
+      "busText": "On bus (home)",
+      "before": {
+        "sentinel": "kid2590fix-wnpih1remi",
+        "timeOrigin": 1797523559595.3,
+        "scrollY": 0,
+        "url": "/portal/attendance"
+      },
+      "after": {
+        "sentinel": "kid2590fix-wnpih1remi",
+        "timeOrigin": 1797523559595.3,
+        "loads": 0,
+        "scrollY": 0,
+        "url": "/portal/attendance"
+      },
+      "sameSentinel": true,
+      "sameTimeOrigin": true,
+      "noReload": true,
+      "scrollDelta": 0,
+      "urlUnchanged": true
+    },
+    {
+      "step": "attendance.bus-off",
+      "busText": "Dropped off at home",
+      "statusText": "Checked out",
+      "before": {
+        "sentinel": "kid2590fix-3ehysr1umys",
+        "timeOrigin": 1797523559595.3,
+        "scrollY": 0,
+        "url": "/portal/attendance"
+      },
+      "after": {
+        "sentinel": "kid2590fix-3ehysr1umys",
+        "timeOrigin": 1797523559595.3,
+        "loads": 0,
+        "scrollY": 196,
+        "url": "/portal/attendance"
+      },
+      "sameSentinel": true,
+      "sameTimeOrigin": true,
+      "noReload": true,
+      "scrollDelta": 196,
+      "urlUnchanged": true
+    },
+    {
+      "step": "attendance.restore-checkin-2",
+      "statusText": "Checked in",
+      "before": {
+        "sentinel": "kid2590fix-ptqvue0b2z9",
+        "timeOrigin": 1797523559595.3,
+        "scrollY": 196,
+        "url": "/portal/attendance"
+      },
+      "after": {
+        "sentinel": "kid2590fix-ptqvue0b2z9",
+        "timeOrigin": 1797523559595.3,
+        "loads": 0,
+        "scrollY": 65,
+        "url": "/portal/attendance"
+      },
+      "sameSentinel": true,
+      "sameTimeOrigin": true,
+      "noReload": true,
+      "scrollDelta": -131,
+      "urlUnchanged": true
+    },
+    {
+      "step": "parent-newsfeed.comments-collapse",
+      "commentsVisible": false,
+      "toggleLabel": "Show comments",
+      "before": {
+        "sentinel": "kid2590fix-4dhb99xp72g",
+        "timeOrigin": 1797523572414.5,
+        "scrollY": 0,
+        "url": "/child/newsfeed"
+      },
+      "after": {
+        "sentinel": "kid2590fix-4dhb99xp72g",
+        "timeOrigin": 1797523572414.5,
+        "loads": 0,
+        "scrollY": 0,
+        "url": "/child/newsfeed"
+      },
+      "sameSentinel": true,
+      "sameTimeOrigin": true,
+      "noReload": true,
+      "scrollDelta": 0,
+      "urlUnchanged": true
+    },
+    {
+      "step": "parent-newsfeed.comments-expand",
+      "commentsVisible": true,
+      "toggleLabel": "Hide comments",
+      "before": {
+        "sentinel": "kid2590fix-g6yuwhk99",
+        "timeOrigin": 1797523572414.5,
+        "scrollY": 0,
+        "url": "/child/newsfeed"
+      },
+      "after": {
+        "sentinel": "kid2590fix-g6yuwhk99",
+        "timeOrigin": 1797523572414.5,
+        "loads": 2,
+        "scrollY": 0,
+        "url": "/child/newsfeed"
+      },
+      "sameSentinel": true,
+      "sameTimeOrigin": true,
+      "noReload": false,
+      "scrollDelta": 0,
+      "urlUnchanged": true
+    },
+    {
+      "step": "parent-newsfeed.comment-inline",
+      "commentText": "KID-2590 fix staging comment 1797523573897",
+      "composerCleared": true,
+      "before": {
+        "sentinel": "kid2590fix-0pq7p5us2qsq",
+        "timeOrigin": 1797523572414.5,
+        "scrollY": 0,
+        "url": "/child/newsfeed"
+      },
+      "after": {
+        "sentinel": "kid2590fix-0pq7p5us2qsq",
+        "timeOrigin": 1797523572414.5,
+        "loads": 0,
+        "scrollY": 0,
+        "url": "/child/newsfeed"
+      },
+      "sameSentinel": true,
+      "sameTimeOrigin": true,
+      "noReload": true,
+      "scrollDelta": 0,
+      "urlUnchanged": true
+    },
+    {
+      "step": "child-profile.comments-collapse",
+      "commentsVisible": false,
+      "before": {
+        "sentinel": "kid2590fix-bz7g9ayfnq",
+        "timeOrigin": 1797523574936.7,
+        "scrollY": 811,
+        "url": "/child/mwmgz47k-k1b15bbk"
+      },
+      "after": {
+        "sentinel": "kid2590fix-bz7g9ayfnq",
+        "timeOrigin": 1797523574936.7,
+        "loads": 0,
+        "scrollY": 811,
+        "url": "/child/mwmgz47k-k1b15bbk"
+      },
+      "sameSentinel": true,
+      "sameTimeOrigin": true,
+      "noReload": true,
+      "scrollDelta": 0,
+      "urlUnchanged": true
+    },
+    {
+      "step": "child-profile.comments-expand",
+      "commentsVisible": true,
+      "before": {
+        "sentinel": "kid2590fix-35vjc3stnyv",
+        "timeOrigin": 1797523574936.7,
+        "scrollY": 811,
+        "url": "/child/mwmgz47k-k1b15bbk"
+      },
+      "after": {
+        "sentinel": "kid2590fix-35vjc3stnyv",
+        "timeOrigin": 1797523574936.7,
+        "loads": 0,
+        "scrollY": 811,
+        "url": "/child/mwmgz47k-k1b15bbk"
+      },
+      "sameSentinel": true,
+      "sameTimeOrigin": true,
+      "noReload": true,
+      "scrollDelta": 0,
+      "urlUnchanged": true
+    }
+  ],
+  "errors": {
+    "console": [
+      "Failed to load resource: the server responded with a status of 404 ()"
+    ],
+    "page": [],
+    "http": []
+  },
+  "busRowAfter": "Layla Founder Sunflowers Checked out Dropped off at home 18:06 18:06 Bus Check in On bus (home) Dropped off at home Bus cycle complete",
+  "childProfile": {
+    "url": "https://staging.kiddyapp.net/child/mwmgz47k-k1b15bbk",
+    "hasExistingComment": true,
+    "hasComposer": true,
+    "hasCollapseToggle": true
+  },
+  "finishedAt": "2026-12-17T16:06:16.474Z",
+  "recheck": {
+    "step": "parent-newsfeed.comments-expand-isolated",
+    "note": "Re-run in a fresh parent session to confirm the stray window load event was third-party noise: sentinel, timeOrigin and URL stayed identical with 0 load events through collapse and expand.",
+    "before": {
+      "sentinel": "sentinel-0.09990435044873469",
+      "timeOrigin": 1797523631370.2,
+      "loads": 0,
+      "url": "/child/newsfeed"
+    },
+    "afterCollapse": {
+      "sentinel": "sentinel-0.09990435044873469",
+      "timeOrigin": 1797523631370.2,
+      "loads": 0,
+      "url": "/child/newsfeed"
+    },
+    "afterExpand": {
+      "sentinel": "sentinel-0.09990435044873469",
+      "timeOrigin": 1797523631370.2,
+      "loads": 0,
+      "url": "/child/newsfeed"
+    },
+    "noReload": true,
+    "knownConsole404": "https://staging.kiddyapp.net/favicon.ico (pre-existing missing favicon; not related to this change)"
+  }
+}

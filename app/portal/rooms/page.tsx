@@ -3,7 +3,10 @@ import { resolveTenantInstituteId } from "@/lib/tenant";
 import { requireSession } from "@/lib/require";
 import { staffIdForAccount } from "@/lib/auth";
 import { isAdminRole } from "@/lib/role";
+import { customPageGranted } from "@/lib/roles-store";
 import { listRooms, listChildren, staffRooms } from "@/lib/store";
+import { resolveDemoState } from "@/lib/plan-limits";
+import { PLATFORM_CONTACT_EMAIL } from "@/lib/site";
 import { addRoomAction } from "@/lib/actions";
 import { i18nForAccount } from "@/lib/i18n-session";
 import { tr } from "@/lib/i18n";
@@ -15,18 +18,30 @@ export const dynamic = "force-dynamic";
 // KID-221: Rooms (sidebar Tools) used to ship entirely in English — heading,
 // create form, capacity/children counts and the click hint. Localized; the
 // "1 child" case now gets a proper singular form per locale.
-export default async function PortalRoomsPage() {
+export default async function PortalRoomsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
+  const { error } = await searchParams;
   const session = await requireSession();
   const { dict } = await i18nForAccount(session.accountId);
   const t = (key: string, vars?: Record<string, string | number>) => tr(dict, key, vars);
   const iid = await resolveTenantInstituteId();
   await recordToolUsage({ instituteId: String(iid ?? "") || null, accountId: session.accountId, toolKey: "rooms", source: "portal", metadata: null });
+  // KID-2552: the Demo room cap is enforced in the data layer; the banner
+  // explains the limit and the upgrade path when the create was refused.
+  const roomLimitError = error === "demo_room_limit";
+  const roomLimit = roomLimitError && iid ? (await resolveDemoState(String(iid))).roomLimit : 0;
   const allRooms = iid ? await listRooms(iid) : [];
   const children = iid ? await listChildren(iid) : [];
 
   // KID-105 #16: staff only see classrooms they are assigned to.
+  // KID-2571: a custom role that granted the Rooms page manages rooms like a
+  // built-in admin — full list, no assigned-rooms narrowing.
+  const manageRooms = isAdminRole(session.role) || (await customPageGranted(session.accountId, "rooms"));
   let rooms = allRooms;
-  if (!isAdminRole(session.role)) {
+  if (!manageRooms) {
     const myStaffId = await staffIdForAccount(session.accountId);
     if (myStaffId) {
       const assigned = await staffRooms(myStaffId);
@@ -44,7 +59,14 @@ export default async function PortalRoomsPage() {
   return (
     <div>
       <h1 className="title">{t("rooms.title")}</h1>
-      {isAdminRole(session.role) && (
+      {roomLimitError && (
+        <div role="alert" className="card mb-4" style={{ borderLeft: "4px solid #b91c1c" }}>
+          <p className="small" style={{ margin: 0 }}>
+            {t("rooms.demoRoomLimit", { n: roomLimit, email: PLATFORM_CONTACT_EMAIL })}
+          </p>
+        </div>
+      )}
+      {manageRooms && (
         <form className="card mb-4" action={addRoomAction}>
           <div className="row">
             <div className="col field"><label className="label">{t("rooms.roomName")}</label><input className="input" name="name" required placeholder={t("rooms.roomNamePlaceholder")} /></div>

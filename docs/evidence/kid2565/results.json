@@ -1,0 +1,435 @@
+[
+  {
+    "name": "attendance",
+    "width": 460,
+    "docW": 460,
+    "winW": 460,
+    "pageOverflow": false,
+    "overflowers": [],
+    "verdict": "OK",
+    "file": "/paperclip/instances/default/projects/0b010c62-f8dd-4ffe-8878-2d3806434323/6818d57f-20ed-4b77-93d5-60640e214757/kiddy-daycare-mvp/kid2565-responsive-wt/docs/evidence/kid2565/shots/attendance-460.png"
+  },
+  {
+    "name": "attendance",
+    "width": 720,
+    "docW": 720,
+    "winW": 720,
+    "pageOverflow": false,
+    "overflowers": [],
+    "verdict": "OK",
+    "file": "/paperclip/instances/default/projects/0b010c62-f8dd-4ffe-8878-2d3806434323/6818d57f-20ed-4b77-93d5-60640e214757/kiddy-daycare-mvp/kid2565-responsive-wt/docs/evidence/kid2565/shots/attendance-720.png"
+  },
+  {
+    "name": "attendance",
+    "width": 1023,
+    "docW": 1023,
+    "winW": 1023,
+    "pageOverflow": false,
+    "overflowers": [],
+    "verdict": "OK",
+    "file": "/paperclip/instances/default/projects/0b010c62-f8dd-4ffe-8878-2d3806434323/6818d57f-20ed-4b77-93d5-60640e214757/kiddy-daycare-mvp/kid2565-responsive-wt/docs/evidence/kid2565/shots/attendance-1023.png"
+  },
+  {
+    "name": "finance",
+    "width": 460,
+    "docW": 460,
+    "winW": 460,
+    "pageOverflow": false,
+    "overflowers": [],
+    "verdict": "OK",
+    "file": "/paperclip/instances/default/projects/0b010c62-f8dd-4ffe-8878-2d3806434323/6818d57f-20ed-4b77-93d5-60640e214757/kiddy-daycare-mvp/kid2565-responsive-wt/docs/evidence/kid2565/shots/finance-460.png"
+  },
+  {
+    "name": "finance",
+    "width": 720,
+    "docW": 720,
+    "winW": 720,
+    "pageOverflow": false,
+    "overflowers": [],
+    "verdict": "OK",
+    "file": "/paperclip/instances/default/projects/0b010c62-f8dd-4ffe-8878-2d3806434323/6818d57f-20ed-4b77-93d5-60640e214757/kiddy-daycare-mvp/kid2565-responsive-wt/docs/evidence/kid2565/shots/finance-720.png"
+  },
+  {
+    "name": "finance",
+    "width": 1023,
+    "docW": 1023,
+    "winW": 1023,
+    "pageOverflow": false,
+    "overflowers": [],
+    "verdict": "OK",
+    "file": "/paperclip/instances/default/projects/0b010c62-f8dd-4ffe-8878-2d3806434323/6818d57f-20ed-4b77-93d5-60640e214757/kiddy-daycare-mvp/kid2565-responsive-wt/docs/evidence/kid2565/shots/finance-1023.png"
+  },
+  {
+    "name": "account-billing",
+    "width": 460,
+    "docW": 460,
+    "winW": 460,
+    "pageOverflow": false,
+    "overflowers": [],
+    "verdict": "OK",
+    "file": "/paperclip/instances/default/projects/0b010c62-f8dd-4ffe-8878-2d3806434323/6818d57f-20ed-4b77-93d5-60640e214757/kiddy-daycare-mvp/kid2565-responsive-wt/docs/evidence/kid2565/shots/account-billing-460.png"
+  },
+  {
+    "name": "account-billing",
+    "width": 720,
+    "docW": 720,
+    "winW": 720,
+    "pageOverflow": false,
+    "overflowers": [],
+    "verdict": "OK",
+    "file": "/paperclip/instances/default/projects/0b010c62-f8dd-4ffe-8878-2d3806434323/6818d57f-20ed-4b77-93d5-60640e214757/kiddy-daycare-mvp/kid2565-responsive-wt/docs/evidence/kid2565/shots/account-billing-720.png"
+  },
+  {
+    "name": "account-billing",
+    "width": 1023,
+    "docW": 1023,
+    "winW": 1023,
+    "pageOverflow": false,
+    "overflowers": [],
+    "verdict": "OK",
+    "file": "/paperclip/instances/default/projects/0b010c62-f8dd-4ffe-8878-2d3806434323/6818d57f-20ed-4b77-93d5-60640e214757/kiddy-daycare-mvp/kid2565-responsive-wt/docs/evidence/kid2565/shots/account-billing-1023.png"
+  },
+  {
+    "name": "forms",
+    "width": 460,
+    "docW": 460,
+    "winW": 460,
+    "pageOverflow": false,
+    "overflowers": [],
+    "verdict": "OK",
+    "file": "/paperclip/instances/default/projects/0b010c62-f8dd-4ffe-8878-2d3806434323/6818d57f-20ed-4b77-93d5-60640e214757/kiddy-daycare-mvp/kid2565-responsive-wt/docs/evidence/kid2565/shots/forms-460.png"
+  },
+  {
+    "name": "forms",
+    "width": 720,
+    "docW": 720,
+    "winW": 720,
+    "pageOverflow": false,
+    "overflowers": [],
+    "verdict": "OK",
+    "file": "/paperclip/instances/default/projects/0b010c62-f8dd-4ffe-8878-2d3806434323/6818d57f-20ed-4b77-93d5-60640e214757/kiddy-daycare-mvp/kid2565-responsive-wt/docs/evidence/kid2565/shots/forms-720.png"
+  },
+  {
+    "name": "forms",
+    "width": 1023,
+    "docW": 1023,
+    "winW": 1023,
+    "pageOverflow": false,
+    "overflowers": [],
+    "verdict": "OK",
+    "file": "/paperclip/instances/default/projects/0b010c62-f8dd-4ffe-8878-2d3806434323/6818d57f-20ed-4b77-93d5-60640e214757/kiddy-daycare-mvp/kid2565-responsive-wt/docs/evidence/kid2565/shots/forms-1023.png"
+  },
+  {
+    "name": "report-center",
+    "width": 460,
+    "docW": 460,
+    "winW": 460,
+    "pageOverflow": false,
+    "overflowers": [],
+    "verdict": "OK",
+    "file": "/paperclip/instances/default/projects/0b010c62-f8dd-4ffe-8878-2d3806434323/6818d57f-20ed-4b77-93d5-60640e214757/kiddy-daycare-mvp/kid2565-responsive-wt/docs/evidence/kid2565/shots/report-center-460.png"
+  },
+  {
+    "name": "report-center",
+    "width": 720,
+    "docW": 720,
+    "winW": 720,
+    "pageOverflow": false,
+    "overflowers": [],
+    "verdict": "OK",
+    "file": "/paperclip/instances/default/projects/0b010c62-f8dd-4ffe-8878-2d3806434323/6818d57f-20ed-4b77-93d5-60640e214757/kiddy-daycare-mvp/kid2565-responsive-wt/docs/evidence/kid2565/shots/report-center-720.png"
+  },
+  {
+    "name": "report-center",
+    "width": 1023,
+    "docW": 1023,
+    "winW": 1023,
+    "pageOverflow": false,
+    "overflowers": [],
+    "verdict": "OK",
+    "file": "/paperclip/instances/default/projects/0b010c62-f8dd-4ffe-8878-2d3806434323/6818d57f-20ed-4b77-93d5-60640e214757/kiddy-daycare-mvp/kid2565-responsive-wt/docs/evidence/kid2565/shots/report-center-1023.png"
+  },
+  {
+    "name": "staff",
+    "width": 460,
+    "docW": 460,
+    "winW": 460,
+    "pageOverflow": false,
+    "overflowers": [],
+    "verdict": "OK",
+    "file": "/paperclip/instances/default/projects/0b010c62-f8dd-4ffe-8878-2d3806434323/6818d57f-20ed-4b77-93d5-60640e214757/kiddy-daycare-mvp/kid2565-responsive-wt/docs/evidence/kid2565/shots/staff-460.png"
+  },
+  {
+    "name": "staff",
+    "width": 720,
+    "docW": 720,
+    "winW": 720,
+    "pageOverflow": false,
+    "overflowers": [],
+    "verdict": "OK",
+    "file": "/paperclip/instances/default/projects/0b010c62-f8dd-4ffe-8878-2d3806434323/6818d57f-20ed-4b77-93d5-60640e214757/kiddy-daycare-mvp/kid2565-responsive-wt/docs/evidence/kid2565/shots/staff-720.png"
+  },
+  {
+    "name": "staff",
+    "width": 1023,
+    "docW": 1023,
+    "winW": 1023,
+    "pageOverflow": false,
+    "overflowers": [],
+    "verdict": "OK",
+    "file": "/paperclip/instances/default/projects/0b010c62-f8dd-4ffe-8878-2d3806434323/6818d57f-20ed-4b77-93d5-60640e214757/kiddy-daycare-mvp/kid2565-responsive-wt/docs/evidence/kid2565/shots/staff-1023.png"
+  },
+  {
+    "name": "staff-hours",
+    "width": 460,
+    "docW": 460,
+    "winW": 460,
+    "pageOverflow": false,
+    "overflowers": [],
+    "verdict": "OK",
+    "file": "/paperclip/instances/default/projects/0b010c62-f8dd-4ffe-8878-2d3806434323/6818d57f-20ed-4b77-93d5-60640e214757/kiddy-daycare-mvp/kid2565-responsive-wt/docs/evidence/kid2565/shots/staff-hours-460.png"
+  },
+  {
+    "name": "staff-hours",
+    "width": 720,
+    "docW": 720,
+    "winW": 720,
+    "pageOverflow": false,
+    "overflowers": [],
+    "verdict": "OK",
+    "file": "/paperclip/instances/default/projects/0b010c62-f8dd-4ffe-8878-2d3806434323/6818d57f-20ed-4b77-93d5-60640e214757/kiddy-daycare-mvp/kid2565-responsive-wt/docs/evidence/kid2565/shots/staff-hours-720.png"
+  },
+  {
+    "name": "staff-hours",
+    "width": 1023,
+    "docW": 1023,
+    "winW": 1023,
+    "pageOverflow": false,
+    "overflowers": [],
+    "verdict": "OK",
+    "file": "/paperclip/instances/default/projects/0b010c62-f8dd-4ffe-8878-2d3806434323/6818d57f-20ed-4b77-93d5-60640e214757/kiddy-daycare-mvp/kid2565-responsive-wt/docs/evidence/kid2565/shots/staff-hours-1023.png"
+  },
+  {
+    "name": "tags",
+    "width": 460,
+    "docW": 460,
+    "winW": 460,
+    "pageOverflow": false,
+    "overflowers": [],
+    "verdict": "OK",
+    "file": "/paperclip/instances/default/projects/0b010c62-f8dd-4ffe-8878-2d3806434323/6818d57f-20ed-4b77-93d5-60640e214757/kiddy-daycare-mvp/kid2565-responsive-wt/docs/evidence/kid2565/shots/tags-460.png"
+  },
+  {
+    "name": "tags",
+    "width": 720,
+    "docW": 720,
+    "winW": 720,
+    "pageOverflow": false,
+    "overflowers": [],
+    "verdict": "OK",
+    "file": "/paperclip/instances/default/projects/0b010c62-f8dd-4ffe-8878-2d3806434323/6818d57f-20ed-4b77-93d5-60640e214757/kiddy-daycare-mvp/kid2565-responsive-wt/docs/evidence/kid2565/shots/tags-720.png"
+  },
+  {
+    "name": "tags",
+    "width": 1023,
+    "docW": 1023,
+    "winW": 1023,
+    "pageOverflow": false,
+    "overflowers": [],
+    "verdict": "OK",
+    "file": "/paperclip/instances/default/projects/0b010c62-f8dd-4ffe-8878-2d3806434323/6818d57f-20ed-4b77-93d5-60640e214757/kiddy-daycare-mvp/kid2565-responsive-wt/docs/evidence/kid2565/shots/tags-1023.png"
+  },
+  {
+    "name": "enhancements",
+    "width": 460,
+    "docW": 460,
+    "winW": 460,
+    "pageOverflow": false,
+    "overflowers": [],
+    "verdict": "OK",
+    "file": "/paperclip/instances/default/projects/0b010c62-f8dd-4ffe-8878-2d3806434323/6818d57f-20ed-4b77-93d5-60640e214757/kiddy-daycare-mvp/kid2565-responsive-wt/docs/evidence/kid2565/shots/enhancements-460.png"
+  },
+  {
+    "name": "enhancements",
+    "width": 720,
+    "docW": 720,
+    "winW": 720,
+    "pageOverflow": false,
+    "overflowers": [],
+    "verdict": "OK",
+    "file": "/paperclip/instances/default/projects/0b010c62-f8dd-4ffe-8878-2d3806434323/6818d57f-20ed-4b77-93d5-60640e214757/kiddy-daycare-mvp/kid2565-responsive-wt/docs/evidence/kid2565/shots/enhancements-720.png"
+  },
+  {
+    "name": "enhancements",
+    "width": 1023,
+    "docW": 1023,
+    "winW": 1023,
+    "pageOverflow": false,
+    "overflowers": [],
+    "verdict": "OK",
+    "file": "/paperclip/instances/default/projects/0b010c62-f8dd-4ffe-8878-2d3806434323/6818d57f-20ed-4b77-93d5-60640e214757/kiddy-daycare-mvp/kid2565-responsive-wt/docs/evidence/kid2565/shots/enhancements-1023.png"
+  },
+  {
+    "name": "audit",
+    "width": 460,
+    "docW": 460,
+    "winW": 460,
+    "pageOverflow": false,
+    "overflowers": [],
+    "verdict": "OK",
+    "file": "/paperclip/instances/default/projects/0b010c62-f8dd-4ffe-8878-2d3806434323/6818d57f-20ed-4b77-93d5-60640e214757/kiddy-daycare-mvp/kid2565-responsive-wt/docs/evidence/kid2565/shots/audit-460.png"
+  },
+  {
+    "name": "audit",
+    "width": 720,
+    "docW": 720,
+    "winW": 720,
+    "pageOverflow": false,
+    "overflowers": [],
+    "verdict": "OK",
+    "file": "/paperclip/instances/default/projects/0b010c62-f8dd-4ffe-8878-2d3806434323/6818d57f-20ed-4b77-93d5-60640e214757/kiddy-daycare-mvp/kid2565-responsive-wt/docs/evidence/kid2565/shots/audit-720.png"
+  },
+  {
+    "name": "audit",
+    "width": 1023,
+    "docW": 1023,
+    "winW": 1023,
+    "pageOverflow": false,
+    "overflowers": [],
+    "verdict": "OK",
+    "file": "/paperclip/instances/default/projects/0b010c62-f8dd-4ffe-8878-2d3806434323/6818d57f-20ed-4b77-93d5-60640e214757/kiddy-daycare-mvp/kid2565-responsive-wt/docs/evidence/kid2565/shots/audit-1023.png"
+  },
+  {
+    "name": "child-profile",
+    "width": 460,
+    "docW": 460,
+    "winW": 460,
+    "pageOverflow": false,
+    "overflowers": [
+      "CLIP:DIV.row daily-date-nav-chips",
+      "SCROLLBOX:DIV.row daily-date-nav-chips"
+    ],
+    "verdict": "FAIL",
+    "file": "/paperclip/instances/default/projects/0b010c62-f8dd-4ffe-8878-2d3806434323/6818d57f-20ed-4b77-93d5-60640e214757/kiddy-daycare-mvp/kid2565-responsive-wt/docs/evidence/kid2565/shots/child-profile-460.png"
+  },
+  {
+    "name": "child-profile",
+    "width": 720,
+    "docW": 720,
+    "winW": 720,
+    "pageOverflow": false,
+    "overflowers": [],
+    "verdict": "OK",
+    "file": "/paperclip/instances/default/projects/0b010c62-f8dd-4ffe-8878-2d3806434323/6818d57f-20ed-4b77-93d5-60640e214757/kiddy-daycare-mvp/kid2565-responsive-wt/docs/evidence/kid2565/shots/child-profile-720.png"
+  },
+  {
+    "name": "child-profile",
+    "width": 1023,
+    "docW": 1023,
+    "winW": 1023,
+    "pageOverflow": false,
+    "overflowers": [],
+    "verdict": "OK",
+    "file": "/paperclip/instances/default/projects/0b010c62-f8dd-4ffe-8878-2d3806434323/6818d57f-20ed-4b77-93d5-60640e214757/kiddy-daycare-mvp/kid2565-responsive-wt/docs/evidence/kid2565/shots/child-profile-1023.png"
+  },
+  {
+    "name": "child-billing",
+    "width": 460,
+    "docW": 460,
+    "winW": 460,
+    "pageOverflow": false,
+    "overflowers": [],
+    "verdict": "OK",
+    "file": "/paperclip/instances/default/projects/0b010c62-f8dd-4ffe-8878-2d3806434323/6818d57f-20ed-4b77-93d5-60640e214757/kiddy-daycare-mvp/kid2565-responsive-wt/docs/evidence/kid2565/shots/child-billing-460.png"
+  },
+  {
+    "name": "child-billing",
+    "width": 720,
+    "docW": 720,
+    "winW": 720,
+    "pageOverflow": false,
+    "overflowers": [],
+    "verdict": "OK",
+    "file": "/paperclip/instances/default/projects/0b010c62-f8dd-4ffe-8878-2d3806434323/6818d57f-20ed-4b77-93d5-60640e214757/kiddy-daycare-mvp/kid2565-responsive-wt/docs/evidence/kid2565/shots/child-billing-720.png"
+  },
+  {
+    "name": "child-billing",
+    "width": 1023,
+    "docW": 1023,
+    "winW": 1023,
+    "pageOverflow": false,
+    "overflowers": [],
+    "verdict": "OK",
+    "file": "/paperclip/instances/default/projects/0b010c62-f8dd-4ffe-8878-2d3806434323/6818d57f-20ed-4b77-93d5-60640e214757/kiddy-daycare-mvp/kid2565-responsive-wt/docs/evidence/kid2565/shots/child-billing-1023.png"
+  },
+  {
+    "name": "consent-detail",
+    "width": 460,
+    "docW": 460,
+    "winW": 460,
+    "pageOverflow": false,
+    "overflowers": [],
+    "verdict": "OK",
+    "file": "/paperclip/instances/default/projects/0b010c62-f8dd-4ffe-8878-2d3806434323/6818d57f-20ed-4b77-93d5-60640e214757/kiddy-daycare-mvp/kid2565-responsive-wt/docs/evidence/kid2565/shots/consent-detail-460.png"
+  },
+  {
+    "name": "consent-detail",
+    "width": 720,
+    "docW": 720,
+    "winW": 720,
+    "pageOverflow": false,
+    "overflowers": [],
+    "verdict": "OK",
+    "file": "/paperclip/instances/default/projects/0b010c62-f8dd-4ffe-8878-2d3806434323/6818d57f-20ed-4b77-93d5-60640e214757/kiddy-daycare-mvp/kid2565-responsive-wt/docs/evidence/kid2565/shots/consent-detail-720.png"
+  },
+  {
+    "name": "consent-detail",
+    "width": 1023,
+    "docW": 1023,
+    "winW": 1023,
+    "pageOverflow": false,
+    "overflowers": [],
+    "verdict": "OK",
+    "file": "/paperclip/instances/default/projects/0b010c62-f8dd-4ffe-8878-2d3806434323/6818d57f-20ed-4b77-93d5-60640e214757/kiddy-daycare-mvp/kid2565-responsive-wt/docs/evidence/kid2565/shots/consent-detail-1023.png"
+  },
+  {
+    "name": "platform",
+    "width": 460,
+    "docW": 460,
+    "winW": 460,
+    "pageOverflow": false,
+    "overflowers": [],
+    "verdict": "OK",
+    "file": "/paperclip/instances/default/projects/0b010c62-f8dd-4ffe-8878-2d3806434323/6818d57f-20ed-4b77-93d5-60640e214757/kiddy-daycare-mvp/kid2565-responsive-wt/docs/evidence/kid2565/shots/platform-460.png"
+  },
+  {
+    "name": "platform",
+    "width": 1023,
+    "docW": 1023,
+    "winW": 1023,
+    "pageOverflow": false,
+    "overflowers": [],
+    "verdict": "OK",
+    "file": "/paperclip/instances/default/projects/0b010c62-f8dd-4ffe-8878-2d3806434323/6818d57f-20ed-4b77-93d5-60640e214757/kiddy-daycare-mvp/kid2565-responsive-wt/docs/evidence/kid2565/shots/platform-1023.png"
+  },
+  {
+    "name": "platform-pricing",
+    "width": 460,
+    "docW": 460,
+    "winW": 460,
+    "pageOverflow": false,
+    "overflowers": [],
+    "verdict": "OK",
+    "file": "/paperclip/instances/default/projects/0b010c62-f8dd-4ffe-8878-2d3806434323/6818d57f-20ed-4b77-93d5-60640e214757/kiddy-daycare-mvp/kid2565-responsive-wt/docs/evidence/kid2565/shots/platform-pricing-460.png"
+  },
+  {
+    "name": "platform-pricing",
+    "width": 1023,
+    "docW": 1023,
+    "winW": 1023,
+    "pageOverflow": false,
+    "overflowers": [],
+    "verdict": "OK",
+    "file": "/paperclip/instances/default/projects/0b010c62-f8dd-4ffe-8878-2d3806434323/6818d57f-20ed-4b77-93d5-60640e214757/kiddy-daycare-mvp/kid2565-responsive-wt/docs/evidence/kid2565/shots/platform-pricing-1023.png"
+  }
+]

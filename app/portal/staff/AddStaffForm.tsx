@@ -10,7 +10,7 @@ export type AddStaffFormLabels = {
   hint: string;
   fullNameLabel: string;
   roleLabel: string;
-  carer: string;
+  staff: string;
   admin: string;
   emailLabel: string;
   emailPlaceholder: string;
@@ -26,7 +26,7 @@ const DEFAULT_LABELS: AddStaffFormLabels = {
   hint: "Adding an email creates a login for this staff member. Give them the email and password below so they can sign in (they can reset it later).",
   fullNameLabel: "Full name",
   roleLabel: "Role",
-  carer: "Carer",
+  staff: "Staff",
   admin: "Admin",
   emailLabel: "Login email",
   emailPlaceholder: "staff@yourdaycare.eg",
@@ -57,7 +57,7 @@ export default function AddStaffForm({ rooms, labels = DEFAULT_LABELS }: { rooms
       <div className="row mt-2">
         <div className="col field"><label className="label">{labels.fullNameLabel}</label><input className="input" name="fullName" required /></div>
         <div className="col field"><label className="label">{labels.roleLabel}</label>
-          <select className="select" name="role"><option value="carer">{labels.carer}</option><option value="admin">{labels.admin}</option></select>
+          <select className="select" name="role" defaultValue="staff"><option value="staff">{labels.staff}</option><option value="admin">{labels.admin}</option></select>
         </div>
       </div>
       <div className="row">

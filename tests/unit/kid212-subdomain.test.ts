@@ -123,6 +123,8 @@ describe("KID-199.3r host classification (pure, apex is env-driven)", () => {
     expect(splitSubdomainHost(`www.${APEX}`).kind).toBe("apex");
     expect(splitSubdomainHost(`platform.${APEX}`).kind).toBe("apex");
     expect(splitSubdomainHost(`api.${APEX}`).kind).toBe("apex");
+    // KID-2595: staging keeps its generic surface when the apex is configured.
+    expect(splitSubdomainHost(`staging.${APEX}`).kind).toBe("apex");
   });
 
   it("never treats foreign domains, deep nesting, localhost or IPs as tenants", () => {

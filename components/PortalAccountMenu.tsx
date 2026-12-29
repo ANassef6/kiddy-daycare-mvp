@@ -19,9 +19,11 @@ export type PortalAccountMenuProps = {
   dict: Dict;
 };
 
+// KID-2568: the top-right "Center settings" entry is gone — center settings
+// moved to the sidebar Settings group (General / Opening / Closings). The
+// user menu keeps the account/profile settings and Help.
 export const accountMenuItems = (role: string): { key: string; href: string; adminOnly?: boolean }[] => [
   { key: "topbar.accountSettings", href: "/portal/account" },
-  { key: "topbar.centerSettings", href: "/portal/settings", adminOnly: true },
   { key: "topbar.helpSupport", href: "/portal/support" },
 ];
 

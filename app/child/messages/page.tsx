@@ -8,9 +8,11 @@ import {
   markThreadRead,
   markRead,
   conversation,
+  getInstitute,
 } from "@/lib/store";
 import { parentMessageRecipients, pickRecipient, sumVisibleUnread } from "@/lib/parent-messaging";
 import { parentMayUseThread } from "@/lib/parent-thread-policy";
+import { messagingFlagsFromInstitute } from "@/lib/messaging-policy";
 import { getAccount } from "@/lib/auth";
 import { firstInstituteId } from "@/lib/helpers";
 import { sendParentMessageAction, setThreadArchivedAction } from "@/lib/actions";
@@ -107,6 +109,11 @@ export default async function ParentMessagesPage(
   if (institute.ok && !instituteId) {
     return <p className="muted">{t("learning.noInstitute")}</p>;
   }
+  // KID-2569: the owner can turn staff <-> parent messaging off. When off, the
+  // page hides every composer and the action refuses the send server-side.
+  const resolveInstitute = instituteId ? await readPart("getInstitute", () => getInstitute(instituteId)) : { ok: true as const, value: undefined };
+  const messagingFlags = messagingFlagsFromInstitute(resolveInstitute.ok ? resolveInstitute.value : undefined);
+  if (!resolveInstitute.ok) failed.add("institute");
   await softWrite("recordToolUsage", () =>
     recordToolUsage({ instituteId: String(instituteId ?? "") || null, accountId: session.accountId, toolKey: "messages", source: "child", metadata: null })
   );
@@ -131,11 +138,13 @@ export default async function ParentMessagesPage(
       ? t("messages.sendFailedRecipient")
       : searchParams.error === "thread-reply"
         ? t("messages.sendFailedThread")
-        : searchParams.error === "attachment"
-          ? t("messages.errorAttachment")
-          : searchParams.error
-            ? t("messages.sendFailedGeneric")
-            : "";
+        : searchParams.error === "disabled"
+          ? t("messages.sendDisabled")
+          : searchParams.error === "attachment"
+            ? t("messages.errorAttachment")
+            : searchParams.error
+              ? t("messages.sendFailedGeneric")
+              : "";
 
   const mePart = await readPart("getAccount", () => getAccount(session.accountId));
   const me = mePart.ok ? mePart.value : null;
@@ -146,7 +155,10 @@ export default async function ParentMessagesPage(
   // thread the scoped list drops (a participant who is not classroom-assigned
   // staff) lit a badge that no click could open or clear.
   const threadsPart = await readPart("threadsForAccountScoped", () =>
-    threadsForAccountScoped(session.accountId, { archived: showArchived })
+    threadsForAccountScoped(session.accountId, {
+      archived: showArchived,
+      staffParentMessagingEnabled: messagingFlags.staffParent,
+    })
   );
   const threads = threadsPart.ok ? threadsPart.value : [];
   const totalUnread = threadsPart.ok ? sumVisibleUnread(threads) : 0;
@@ -210,6 +222,7 @@ export default async function ParentMessagesPage(
         participantIds: threadOtherIds,
         creatorRole: thread.creator_role,
         allowedStaffIds,
+        staffParentMessagingEnabled: messagingFlags.staffParent,
       })
     : false;
   const threadReplyTarget = threadOtherIds[0] ?? (center ? String(center.id) : undefined);
@@ -458,6 +471,10 @@ export default async function ParentMessagesPage(
                 directUpload: { purpose: "message", fileField: "attachment" },
               }}
             />
+          ) : !messagingFlags.staffParent ? (
+            <p className="muted small mt-3" data-testid="messages-disabled">
+              {t("messages.sendDisabled")}
+            </p>
           ) : canOfferRecipients ? (
             <p className="muted small mt-3" data-testid="messages-thread-blocked">
               {t("messages.threadReplyBlocked")}
@@ -519,7 +536,7 @@ export default async function ParentMessagesPage(
               </p>
             )}
           </div>
-          {canOfferRecipients && center ? (
+          {canOfferRecipients && center && messagingFlags.staffParent ? (
             <MessageComposerForm
               action={sendParentMessageAction}
               sendLabel={t("common.send")}
@@ -540,6 +557,10 @@ export default async function ParentMessagesPage(
                 directUpload: { purpose: "message", fileField: "attachment" },
               }}
             />
+          ) : !messagingFlags.staffParent ? (
+            <p className="muted" data-testid="messages-disabled">
+              {t("messages.sendDisabled")}
+            </p>
           ) : canOfferRecipients ? (
             <p className="muted" data-testid="messages-no-staff">
               {t("messages.noClassroomStaff")}

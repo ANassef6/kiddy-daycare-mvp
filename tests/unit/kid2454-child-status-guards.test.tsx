@@ -214,9 +214,19 @@ describe("KID-2454 check-in precondition (scope addition)", () => {
     expect(rows.length).toBe(0);
   });
 
-  it("allows status entries after check-in, including post-checkout", async () => {
+  // KID-2549 reverses the KID-2454 "late notes stay valid" rule: once the
+  // child is checked out the log closes until a fresh check-in.
+  it("rejects a status entry after checkout and accepts it again after check-in", async () => {
     await targetOf(() => saveChildStatusAction(post({ kind: "diaper", value: "wet" })));
     await store.registerCheckInOut({ childId, accountId: ownerId, type: "out" });
+    const blocked = await targetOf(() =>
+      saveChildStatusAction(post({ kind: "diaper", value: "soiled" }))
+    );
+    expect(queryOf(blocked).tab).toBe("daily");
+    expect(queryOf(blocked).error).toBe("checked_out");
+    expect(await statusCount()).toBe(1);
+
+    await store.registerCheckInOut({ childId, accountId: ownerId, type: "in" });
     await targetOf(() => saveChildStatusAction(post({ kind: "diaper", value: "soiled" })));
     expect(await statusCount()).toBe(2);
   });
@@ -230,6 +240,7 @@ describe("KID-2454 error surfacing", () => {
       expect(tr(dict, "profile.statusNoSleepError")).not.toMatch(/MISSING|^profile\./);
       expect(tr(dict, "profile.statusDuplicateError")).not.toMatch(/MISSING|^profile\./);
       expect(tr(dict, "profile.statusNotCheckedInError")).not.toMatch(/MISSING|^profile\./);
+      expect(tr(dict, "profile.statusCheckedOutError")).not.toMatch(/MISSING|^profile\./);
     }
   });
 
@@ -263,6 +274,13 @@ describe("KID-2454 error surfacing", () => {
       })
     ).replace(/&quot;/g, '"');
     expect(absent).toContain(tr(dictionaries.en, "profile.statusNotCheckedInError"));
+    const checkedOut = renderToStaticMarkup(
+      await ChildPage({
+        params: Promise.resolve({ id: childId }),
+        searchParams: Promise.resolve({ tab: "daily", error: "checked_out" }),
+      })
+    ).replace(/&quot;/g, '"');
+    expect(checkedOut).toContain(tr(dictionaries.en, "profile.statusCheckedOutError"));
   });
 
   it("renders the Arabic banner when the account language is Arabic", async () => {

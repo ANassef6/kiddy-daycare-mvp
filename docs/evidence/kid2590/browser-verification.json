@@ -1,0 +1,180 @@
+{
+  "base": "https://staging.kiddyapp.net",
+  "startedAt": "2026-12-17T13:02:37.242Z",
+  "steps": [
+    {
+      "step": "parent-newsfeed.like",
+      "actionStatus": 200,
+      "noReload": true,
+      "scrollPreserved": true,
+      "before": {
+        "sentinel": "kid2590-a8zc0rd56de",
+        "timeOrigin": 1797512580836.4,
+        "scrollY": 885,
+        "url": "/child/newsfeed",
+        "pressed": "false",
+        "text": "♡",
+        "likes": "0 likes"
+      },
+      "after": {
+        "sentinel": "kid2590-a8zc0rd56de",
+        "timeOrigin": 1797512580836.4,
+        "loadEvents": 0,
+        "scrollY": 885,
+        "url": "/child/newsfeed",
+        "sameSentinel": true,
+        "sameTimeOrigin": true,
+        "noReload": true,
+        "scrollDelta": 0,
+        "pressed": "true",
+        "text": "♥",
+        "likes": "1 likes"
+      }
+    },
+    {
+      "step": "parent-newsfeed.unlike",
+      "actionStatus": 200,
+      "noReload": true,
+      "scrollPreserved": true,
+      "restoredPressed": "false",
+      "restoredLikes": "0 likes",
+      "url": "/child/newsfeed"
+    },
+    {
+      "step": "parent-newsfeed.comment",
+      "actionStatus": 200,
+      "noReload": true,
+      "scrollPreserved": true,
+      "commentVisible": true,
+      "composerCleared": true,
+      "commentsBefore": 2,
+      "commentsAfter": 3,
+      "url": "/child/newsfeed",
+      "hasStaleErrorParam": false
+    },
+    {
+      "step": "child-status.save",
+      "actionStatus": 200,
+      "noReload": true,
+      "scrollPreserved": true,
+      "before": {
+        "sentinel": "kid2590-7q8203k41f7",
+        "timeOrigin": 1797512709994,
+        "scrollY": 703,
+        "url": "/portal/children/mwmgz47k-k1b15bbk?tab=daily",
+        "entries": 0
+      },
+      "after": {
+        "sentinel": "kid2590-7q8203k41f7",
+        "timeOrigin": 1797512709994,
+        "loadEvents": 0,
+        "scrollY": 703,
+        "url": "/portal/children/mwmgz47k-k1b15bbk?tab=daily",
+        "sameSentinel": true,
+        "sameTimeOrigin": true,
+        "noReload": true,
+        "scrollDelta": 0,
+        "entries": 1
+      },
+      "entryVisible": true,
+      "emptyStateGone": true,
+      "url": "/portal/children/mwmgz47k-k1b15bbk?tab=daily",
+      "hasStaleErrorParam": false
+    },
+    {
+      "step": "child-status.refusal",
+      "actionStatus": 200,
+      "noReload": true,
+      "scrollPreserved": true,
+      "inlineAlert": "That entry was not logged: it repeats the last entry within 60 seconds.",
+      "entries": 1,
+      "url": "/portal/children/mwmgz47k-k1b15bbk?tab=daily",
+      "hasStaleErrorParam": false
+    },
+    {
+      "step": "child-status.delete",
+      "actionStatus": 200,
+      "noReload": true,
+      "scrollPreserved": true,
+      "inlineNotice": "Status entry deleted.",
+      "entries": 0,
+      "emptyStateBack": true,
+      "url": "/portal/children/mwmgz47k-k1b15bbk?tab=daily",
+      "hasStaleParam": false
+    },
+    {
+      "step": "staff-newsfeed.like",
+      "actionStatus": 200,
+      "cardTitle": "FT | Founder Test Owner · 25 Nov 2026, 20:33 | ♥ |  | KID-2487 staging photo verification |  | for Layla Founderfor Omar Founder | 1 likes",
+      "noReload": true,
+      "scrollPreserved": true,
+      "before": {
+        "sentinel": "kid2590-9s0a2j0c22q",
+        "timeOrigin": 1797512765158.6,
+        "scrollY": 7931,
+        "url": "/portal/newsfeed",
+        "pressed": "true",
+        "text": "♥",
+        "likes": "1 likes"
+      },
+      "after": {
+        "sentinel": "kid2590-9s0a2j0c22q",
+        "timeOrigin": 1797512765158.6,
+        "loadEvents": 0,
+        "scrollY": 7931,
+        "url": "/portal/newsfeed",
+        "sameSentinel": true,
+        "sameTimeOrigin": true,
+        "noReload": true,
+        "scrollDelta": 0,
+        "pressed": "false",
+        "text": "♡",
+        "likes": "0 likes"
+      }
+    },
+    {
+      "step": "staff-newsfeed.unlike",
+      "actionStatus": 200,
+      "noReload": true,
+      "scrollPreserved": true,
+      "restoredPressed": "true",
+      "restoredLikes": "1 likes",
+      "url": "/portal/newsfeed"
+    },
+    {
+      "step": "staff-newsfeed.comment",
+      "actionStatus": 200,
+      "noReload": true,
+      "scrollPreserved": true,
+      "before": {
+        "sentinel": "kid2590-uez33m1inb",
+        "timeOrigin": 1797512765158.6,
+        "scrollY": 7931,
+        "url": "/portal/newsfeed",
+        "comments": 0
+      },
+      "after": {
+        "sentinel": "kid2590-uez33m1inb",
+        "timeOrigin": 1797512765158.6,
+        "loadEvents": 0,
+        "scrollY": 7931,
+        "url": "/portal/newsfeed",
+        "sameSentinel": true,
+        "sameTimeOrigin": true,
+        "noReload": true,
+        "scrollDelta": 0,
+        "comments": 1
+      },
+      "commentVisible": true,
+      "composerCleared": true,
+      "url": "/portal/newsfeed",
+      "hasStaleErrorParam": false
+    }
+  ],
+  "errors": {
+    "console": [],
+    "page": [],
+    "http": []
+  },
+  "finishedAt": "2026-12-17T13:06:12.281Z"
+}

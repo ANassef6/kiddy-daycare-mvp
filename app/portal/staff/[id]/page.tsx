@@ -5,6 +5,7 @@ import { notFound, redirect } from "next/navigation";
 import { requireSession } from "@/lib/require";
 import { staffIdForAccount } from "@/lib/auth";
 import { isAdminRole } from "@/lib/role";
+import { assignedRoleForStaff, assignedRoleIdForStaff, customPageGranted, listRoles } from "@/lib/roles-store";
 import { listStaff, staffRooms, listStaffSchedules, staffStatusLog, staffActivity, listRooms, getInstitute } from "@/lib/store";
 import { geofenceFromInstitute } from "@/lib/geofence";
 import { queryAll } from "@/lib/db";
@@ -24,6 +25,7 @@ export const dynamic = "force-dynamic";
 const ROLE_LABEL_KEY: Record<string, string> = {
   owner: "roles.owner",
   admin: "roles.admin",
+  staff: "roles.staff",
   teacher: "staff.roleTeacher",
   carer: "roles.carer",
   caregiver: "staff.roleCaregiver",
@@ -52,7 +54,11 @@ export default async function StaffProfilePage({ params, searchParams }: { param
   const photoError = search.error === "photoType" || search.error === "photoSize";
 
   // KID-105 #13: staff can only view their own profile.
-  if (!isAdminRole(session.role)) {
+  // KID-2571: a custom role that granted the Staff page views the team like a
+  // built-in admin.
+  const manageStaff =
+    isAdminRole(session.role) || (await customPageGranted(session.accountId, "staff"));
+  if (!manageStaff) {
     const myStaffId = await staffIdForAccount(session.accountId);
     if (myStaffId && myStaffId !== staffIdParam) {
       redirect(`/portal/staff/${myStaffId}`);
@@ -64,12 +70,16 @@ export default async function StaffProfilePage({ params, searchParams }: { param
 
   const staff = iid ? (await listStaff(iid)).find((s: any) => String(s.id) === staffIdParam) : undefined;
   if (!staff) notFound();
-  const [rooms, schedules, logins, statusLog, activity] = await Promise.all([
+  const [rooms, schedules, logins, statusLog, activity, customRoles, assignedRoleId, assignedRole] = await Promise.all([
     staffRooms(staff.id),
     listStaffSchedules(staff.id),
     queryAll("SELECT email, email_confirmed FROM account WHERE staff_id = ?", staff.id),
     staffStatusLog(staff.id),
     staffActivity(staff.id),
+    // KID-2571: the role-assignment picker is a built-in admin surface.
+    isAdminRole(session.role) && iid ? listRoles(String(iid)) : Promise.resolve([]),
+    isAdminRole(session.role) ? assignedRoleIdForStaff(String(staff.id)) : Promise.resolve(null),
+    assignedRoleForStaff(String(staff.id)),
   ]);
   const email = staff.email ?? (logins[0] as any)?.email as string | undefined;
   // KID-171 (D2): `logins` is the account→staff link. No entry means this staff
@@ -85,7 +95,7 @@ export default async function StaffProfilePage({ params, searchParams }: { param
   // An admin's own check-in/out stays fenced.
   const myStaffId = await staffIdForAccount(session.accountId);
   const geofenceOn = iid ? geofenceFromInstitute(await getInstitute(iid)) !== null : false;
-  const adminOverride = isAdminRole(session.role) && (!myStaffId || myStaffId !== staffIdParam);
+  const adminOverride = manageStaff && (!myStaffId || myStaffId !== staffIdParam);
   const requireStaffLocation = geofenceOn && !adminOverride;
 
   const tabs = [
@@ -96,7 +106,7 @@ export default async function StaffProfilePage({ params, searchParams }: { param
         linked: search.linked,
         existing: search.existing,
         error: search.error,
-      }, dict, locale, timeZone, requireStaffLocation),
+      }, dict, locale, timeZone, requireStaffLocation, isAdminRole(session.role), customRoles, assignedRoleId, assignedRole?.name ?? null),
     },
     { id: "calendar", label: tr(dict, "nav.calendar"), node: calendarTab(schedules, dict, locale, timeZone, isAdminRole(session.role)) },
   ];
@@ -203,11 +213,15 @@ function profileTab(
   dict: Dict,
   locale: Locale,
   timeZone: string,
-  requireLocation: boolean
+  requireLocation: boolean,
+  canAssignRole: boolean,
+  customRoles: Awaited<ReturnType<typeof listRoles>>,
+  assignedRoleId: string | null,
+  assignedRoleName: string | null
 ) {
   const infoRows: [string, any][] = [
     [tr(dict, "profile.fullName"), staff.full_name],
-    [tr(dict, "staff.roleLabel"), staff.role ? roleLabel(dict, staff.role) : "—"],
+    [tr(dict, "staff.roleLabel"), assignedRoleName ?? "—"],
     [tr(dict, "common.email"), email ?? "—"],
     [tr(dict, "common.phone"), staff.phone ?? "—"],
     [tr(dict, "staff.colClassrooms"), rooms.map((r) => r.name).join(", ") || "—"],
@@ -259,13 +273,22 @@ function profileTab(
               <input type="hidden" name="staffId" value={String(staff.id)} />
               <div className="row">
                 <div className="col field"><label className="label">{tr(dict, "profile.fullName")}</label><input className="input" name="fullName" defaultValue={staff.full_name} /></div>
-                <div className="col field"><label className="label">{tr(dict, "staff.roleLabel")}</label>
-                  <select className="select" name="role" defaultValue={staff.role ?? "carer"}>
-                    <option value="carer">{tr(dict, "roles.carer")}</option>
-                    <option value="admin">{tr(dict, "roles.admin")}</option>
-                    <option value="owner">{tr(dict, "roles.owner")}</option>
-                  </select>
-                </div>
+                {/* KID-2576: the Details Role field is the SINGLE assignment
+                    control. It lists only the center's custom roles; owner is
+                    never selectable and an empty value clears the assignment.
+                    Assigning access is privilege management, so only a
+                    built-in admin sees the control. */}
+                {canAssignRole ? (
+                  <div className="col field"><label className="label" htmlFor="staff-role">{tr(dict, "staff.roleLabel")}</label>
+                    <select id="staff-role" className="select" name="roleId" defaultValue={assignedRoleId ?? ""}>
+                      <option value="">{tr(dict, "rolesMgmt.assignNone")}</option>
+                      {customRoles.filter((role) => role.is_system === 0).map((role) => (
+                        <option key={role.id} value={role.id}>{role.name}</option>
+                      ))}
+                    </select>
+                    <p className="small muted" style={{ margin: "4px 0 0" }}>{tr(dict, "rolesMgmt.assignHint")}</p>
+                  </div>
+                ) : null}
               </div>
               <div className="row">
                 <div className="col field"><label className="label">{tr(dict, "common.email")}</label><input className="input" name="email" type="email" defaultValue={email ?? ""} /></div>

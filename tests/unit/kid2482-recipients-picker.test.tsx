@@ -224,18 +224,16 @@ describe("KID-2482 one admin audience option", () => {
     }
   });
 
-  it("resolves Everyone through every classroom at submit time", async () => {
+  it("resolves Everyone to a center-wide activity at submit time without posting it to the newsfeed", async () => {
     // A classroom and child created after the picker would have rendered are
-    // still in the audience because the action enumerates rooms at submit.
+    // still resolved at submit because the action enumerates rooms then.
     const newRoom = await store.createRoom(iid, "KID2482 New Room", 10);
-    const newChild = await store.createChild({
+    await store.createChild({
       instituteId: iid,
       firstName: "Fresh",
       lastName: "RoomChild",
       roomId: String(newRoom.id),
     });
-    const all = await store.listChildren(iid);
-    const expected = all.map((c) => String(c.id)).sort();
 
     const form = new FormData();
     form.set("title", "KID2482 Everyone post");
@@ -245,11 +243,12 @@ describe("KID-2482 one admin audience option", () => {
     const { createEventAction } = await import("@/lib/actions");
     await redirectTargetFor(() => createEventAction(form));
 
+    const events = await queryAll("SELECT classroom_id FROM event WHERE title = ?", "KID2482 Everyone post");
+    expect(events).toHaveLength(1);
+    expect(events[0].classroom_id).toBeNull();
+    // KID-2619: activities do not create newsfeed posts.
     const post = await queryGet("SELECT id FROM newsfeed_post WHERE body LIKE 'Activity: KID2482 Everyone post%'");
-    expect(post).toBeTruthy();
-    const tags = await queryAll("SELECT child_id FROM newsfeed_tag WHERE post_id = ?", String(post!.id));
-    expect(tags.map((t) => String(t.child_id)).sort()).toEqual(expected);
-    expect(tags.map((t) => String(t.child_id))).toContain(String(newChild.id));
+    expect(post).toBeUndefined();
   });
 });
 
@@ -289,9 +288,8 @@ describe("KID-2482 owner has the admin audience", () => {
     expect(html).not.toContain("My classrooms");
   });
 
-  it("resolves the owner's Everyone channel through every classroom", async () => {
+  it("resolves the owner's Everyone channel to a center-wide activity", async () => {
     await signInAsOwner();
-    const expected = (await store.listChildren(iid)).map((c) => String(c.id)).sort();
 
     const form = new FormData();
     form.set("title", "KID2482 Owner everyone");
@@ -301,10 +299,11 @@ describe("KID-2482 owner has the admin audience", () => {
     const { createEventAction } = await import("@/lib/actions");
     await redirectTargetFor(() => createEventAction(form));
 
+    const events = await queryAll("SELECT classroom_id FROM event WHERE title = ?", "KID2482 Owner everyone");
+    expect(events).toHaveLength(1);
+    expect(events[0].classroom_id).toBeNull();
     const post = await queryGet("SELECT id FROM newsfeed_post WHERE body LIKE 'Activity: KID2482 Owner everyone%'");
-    expect(post).toBeTruthy();
-    const tags = await queryAll("SELECT child_id FROM newsfeed_tag WHERE post_id = ?", String(post!.id));
-    expect(tags.map((t) => String(t.child_id)).sort()).toEqual(expected);
+    expect(post).toBeUndefined();
   });
 
   it("lets the owner target one specific classroom", async () => {
@@ -319,16 +318,10 @@ describe("KID-2482 owner has the admin audience", () => {
     const { createEventAction } = await import("@/lib/actions");
     await redirectTargetFor(() => createEventAction(form));
 
+    const events = await queryAll("SELECT classroom_id FROM event WHERE title = ?", "KID2482 Owner one room");
+    expect(events).toHaveLength(1);
+    expect(String(events[0].classroom_id)).toBe(roomB);
     const post = await queryGet("SELECT id FROM newsfeed_post WHERE body LIKE 'Activity: KID2482 Owner one room%'");
-    expect(post).toBeTruthy();
-    const tagged = (await queryAll("SELECT child_id FROM newsfeed_tag WHERE post_id = ?", String(post!.id))).map(
-      (t) => String(t.child_id)
-    );
-    const roomBChildren = (await store.listChildren(iid))
-      .filter((c) => String(c.room_id) === roomB)
-      .map((c) => String(c.id))
-      .sort();
-    expect(roomBChildren.length).toBeGreaterThan(0);
-    expect(tagged.sort()).toEqual(roomBChildren);
+    expect(post).toBeUndefined();
   });
 });

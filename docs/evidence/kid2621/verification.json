@@ -1,0 +1,156 @@
+{
+  "checkedAt": "2026-12-24T15:58:04.748Z",
+  "checks": [
+    {
+      "id": "ar-state",
+      "ok": true,
+      "detail": {
+        "htmlLang": "ar",
+        "htmlDir": "rtl",
+        "settingsLocale": "ar",
+        "widgetLocale": "ar",
+        "hasLoaded": true
+      }
+    },
+    {
+      "id": "ar-chrome",
+      "ok": true,
+      "detail": {
+        "dir": "rtl",
+        "header": [
+          "How can I help you?",
+          "",
+          "نحن بعيدون في الوقت الحالي",
+          "عادة نقوم بالرد خلال بضع دقائق",
+          "ابدأ المحادثة",
+          "المقالات الشائعة",
+          "إنشاء فاتورة لطفل",
+          "دعوة ولي أمر إلى البوابة"
+        ]
+      }
+    },
+    {
+      "id": "ar-article-titles",
+      "ok": true,
+      "detail": {
+        "matched": [
+          "تأكيد عنوان بريدك الإلكتروني",
+          "تسجيل الدخول إلى Kiddy",
+          "إضافة عضو فريق وضبط الصلاحيات",
+          "تسجيل الحضور وتسجيل دخول الأطفال",
+          "دعوة ولي أمر إلى البوابة",
+          "إنشاء فاتورة لطفل"
+        ],
+        "count": 6
+      }
+    },
+    {
+      "id": "ar-no-english-chrome",
+      "ok": true,
+      "detail": {
+        "enLeakAr": []
+      }
+    },
+    {
+      "id": "runtime-switch-no-page-reload",
+      "ok": true,
+      "detail": {
+        "marker": "still-same-document",
+        "origin": 1798127895490.4
+      }
+    },
+    {
+      "id": "runtime-switch-en-chrome",
+      "ok": true,
+      "detail": {
+        "dir": "ltr"
+      }
+    },
+    {
+      "id": "runtime-switch-en-articles",
+      "ok": true,
+      "detail": {
+        "matched": [
+          "Understand the Kiddy website (overview)",
+          "Record a learning observation",
+          "Share a file with parents",
+          "Post an update to the news feed",
+          "Read dashboard at a glance",
+          "Change your account settings and app language"
+        ],
+        "count": 6
+      }
+    },
+    {
+      "id": "runtime-switch-back-ar",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "id": "en-state",
+      "ok": true,
+      "detail": {
+        "htmlLang": "en",
+        "htmlDir": "ltr",
+        "settingsLocale": "en",
+        "widgetLocale": "en"
+      }
+    },
+    {
+      "id": "en-chrome",
+      "ok": true,
+      "detail": {
+        "dir": "ltr",
+        "header": [
+          "How can I help you?",
+          "",
+          "We are away at the moment",
+          "Typically replies in a few minutes",
+          "Start Conversation",
+          "Popular Articles",
+          "Change your account settings and app language",
+          "Understand the Kiddy website (overview)"
+        ]
+      }
+    },
+    {
+      "id": "en-article-titles",
+      "ok": true,
+      "detail": {
+        "matched": [
+          "Understand the Kiddy website (overview)",
+          "Record a learning observation",
+          "Share a file with parents",
+          "Post an update to the news feed",
+          "Read dashboard at a glance",
+          "Change your account settings and app language"
+        ],
+        "count": 6
+      }
+    },
+    {
+      "id": "en-no-arabic-chrome",
+      "ok": true,
+      "detail": {
+        "arLeakEn": []
+      }
+    }
+  ],
+  "consoleErrors": [
+    "Failed to load resource: net::ERR_CONNECTION_REFUSED",
+    "Failed to load resource: the server responded with a status of 404 ()",
+    "Failed to load resource: net::ERR_CONNECTION_REFUSED",
+    "Failed to load resource: net::ERR_CONNECTION_REFUSED",
+    "Failed to load resource: net::ERR_CONNECTION_REFUSED",
+    "Failed to load resource: net::ERR_CONNECTION_REFUSED",
+    "Failed to load resource: net::ERR_CONNECTION_REFUSED",
+    "Failed to load resource: net::ERR_CONNECTION_REFUSED",
+    "Failed to load resource: net::ERR_CONNECTION_REFUSED",
+    "Failed to load resource: net::ERR_CONNECTION_REFUSED",
+    "Failed to load resource: net::ERR_CONNECTION_REFUSED",
+    "Failed to load resource: net::ERR_CONNECTION_REFUSED",
+    "Failed to load resource: net::ERR_CONNECTION_REFUSED",
+    "Failed to load resource: net::ERR_CONNECTION_REFUSED",
+    "Failed to load resource: net::ERR_CONNECTION_REFUSED"
+  ]
+}
