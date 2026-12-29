@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Sunshine Spike</string>
-    <string name="title_activity_main">Sunshine Spike</string>
-    <string name="package_name">sunshine.kiddy.app.spike</string>
-    <string name="custom_url_scheme">sunshine.kiddy.app.spike</string>
+    <string name="app_name">Sunshine Daycare</string>
+    <string name="title_activity_main">Sunshine Daycare</string>
+    <string name="package_name">sunshine.kiddy.app</string>
+    <string name="custom_url_scheme">sunshine.kiddy.app</string>
 </resources>

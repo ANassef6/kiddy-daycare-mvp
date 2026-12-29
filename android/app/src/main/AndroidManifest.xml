@@ -22,10 +22,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- KID-2638: Android App Links for the Sunshine origin. Verified
+            <!-- KID-2639: Android App Links for the Sunshine origin. Verified
                  against sunshine.kiddyapp.net/.well-known/assetlinks.json, which
-                 is served from the lib/twa.ts registry (sunshine.kiddy.app.spike
-                 carries the spike debug certificate there). -->
+                 is served from the lib/twa.ts registry (sunshine.kiddy.app
+                 publishes both the release/upload and Play App Signing certs). -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

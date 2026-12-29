@@ -1,11 +1,11 @@
 /// <reference types="@capacitor/splash-screen" />
 import type { CapacitorConfig } from "@capacitor/cli";
 
-// KID-2638 (P0 spike): the Capacitor shell loads the live server-rendered site.
-// It starts at /login (the daycare sign-in screen; / is the public marketing
-// site — founder device smoke 2026-12-28 loaded the marketing page). Defaults
-// to the Sunshine staging origin; P1 production builds override this through
-// CAPACITOR_SERVER_URL at build time.
+// KID-2639 (P1): the Capacitor shell replaces the Play TWA in place under the
+// same applicationId (sunshine.kiddy.app). It loads the live server-rendered
+// site and starts at /login (the daycare sign-in screen; / is the public
+// marketing site). Staging and production share the Sunshine origin
+// (sunshine.kiddyapp.net); CAPACITOR_SERVER_URL overrides it at build time.
 const serverOrigin = (
   process.env.CAPACITOR_SERVER_URL || "https://sunshine.kiddyapp.net"
 ).replace(/\/+$/, "");
@@ -13,8 +13,8 @@ const serverUrl = new URL("/login", `${serverOrigin}/`).toString();
 const serverHostname = new URL(serverOrigin).hostname;
 
 const config: CapacitorConfig = {
-  appId: "sunshine.kiddy.app.spike",
-  appName: "Sunshine Spike",
+  appId: "sunshine.kiddy.app",
+  appName: "Sunshine Daycare",
   webDir: "capacitor-shell",
   server: {
     url: serverUrl,
@@ -24,7 +24,12 @@ const config: CapacitorConfig = {
   },
   android: {
     backgroundColor: "#FFFFFF",
-    webContentsDebuggingEnabled: true,
+    // KID-2639: production builds must not expose WebView debugging.
+    webContentsDebuggingEnabled: false,
+    // The web app targets Chrome 111+ (package.json browserslist); an older
+    // Android System WebView is sent to errorPath (offline.html) instead of
+    // rendering a broken page.
+    minWebViewVersion: 111,
     initialFocus: true,
   },
   plugins: {
