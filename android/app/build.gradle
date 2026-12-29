@@ -8,13 +8,16 @@ def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
 android {
-    namespace = "sunshine.kiddy.app.spike"
+    namespace = "sunshine.kiddy.app"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "sunshine.kiddy.app.spike"
+        applicationId "sunshine.kiddy.app"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // KID-2639: versionCode 8 is above the last Play-uploaded TWA bundle
+        // (versionCode 6) and the KID-2595 local v7 build. Upload-key
+        // credentials come from the environment and are never stored in the repository.
+        versionCode 8
+        versionName "8.0.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -22,8 +25,26 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    def uploadStoreFile = System.getenv("KIDDY_UPLOAD_STORE_FILE")
+    def uploadStorePassword = System.getenv("KIDDY_UPLOAD_STORE_PASSWORD")
+    def uploadKeyAlias = System.getenv("KIDDY_UPLOAD_KEY_ALIAS")
+    def uploadKeyPassword = System.getenv("KIDDY_UPLOAD_KEY_PASSWORD")
+
+    signingConfigs {
+        release {
+            if (uploadStoreFile) {
+                storeFile file(uploadStoreFile)
+                storePassword uploadStorePassword
+                keyAlias uploadKeyAlias
+                keyPassword uploadKeyPassword
+            }
+        }
+    }
     buildTypes {
         release {
+            if (uploadStoreFile) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
