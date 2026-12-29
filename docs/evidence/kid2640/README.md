@@ -3,14 +3,31 @@
 Date: 2026-12-29. Author: Cody. Parent: KID-2633 (Capacitor native apps v1).
 P1: KID-2639 (done). Plan: approved Capacitor plan (revision 3d7f468a).
 
-## Status: code complete + locally verified — blocked on founder Firebase console step for live device proof
+## Status: code merged + deployed to staging — blocked on founder Firebase console step for live device proof
 
 The native push backend, device registry, dual-stack send path, Capacitor
 first-launch re-registration, and the founder-added manual child check-in /
-check-out parent notifications are implemented and verified locally. Live
-delivery to the Android app and the Play v9 build wait on the founder-owned
-Firebase setup (`google-services.json` + `FCM_SERVICE_ACCOUNT_JSON`) described
-in `docs/PUSH_NOTIFICATIONS.md#firebase--fcm-setup-founders-console-step-once-per-firebase-project`.
+check-out parent notifications are implemented, verified locally, and deployed
+to the staging Worker (PR #266 → `318d056`). Live delivery to the Android app
+and the Play v9 build wait on the founder-owned Firebase setup
+(`google-services.json` + `FCM_SERVICE_ACCOUNT_JSON`) described in
+`docs/PUSH_NOTIFICATIONS.md#firebase--fcm-setup-founders-console-step-once-per-firebase-project`
+and the `firebase-setup` document on KID-2640.
+
+## Staging deploy (PR #266, merge `318d056`)
+
+- CI `Test + build + wrangler dry-run` and `dependency-audit`: **pass**.
+- `Deploy staging Worker` workflow run `52596439526`: **success** (build +
+  `wrangler deploy --env staging` + Chatwoot bundle check).
+- Probes on both staging hosts (`https://staging.kiddyapp.net`,
+  `https://sunshine.kiddyapp.net`):
+  - `GET /login` → **200**
+  - `POST /api/push/device` (no session) → **401**
+    `{"error":{"code":"unauthorized","message":"Sign in to register a device for push."}}`
+  - `POST /api/push/test` (no session) → **401**
+    `{"error":{"code":"unauthorized","message":"Sign in to send a test push."}}`
+- Staging Worker secrets checked with `wrangler secret list --env staging`:
+  `FCM_SERVICE_ACCOUNT_JSON` is not set yet (founder step pending).
 
 ## What shipped
 
