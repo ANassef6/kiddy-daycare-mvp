@@ -293,6 +293,10 @@ export const en = {
     // KID-472 item 4: parent-side past-day navigation of the daily report.
     reportForDate: "Daily report · {date}",
     noReportForDate: "No report for this date yet.",
+    // KID-2651: the daily report section also shows the selected day's
+    // check-in/out ledger (a check-in never writes a daily_report row).
+    attendanceTitle: "Check-in / check-out",
+    attendanceNone: "No check-in recorded for this date.",
     reportPrevDay: "Previous day",
     reportNextDay: "Next day",
     reportTodayChip: "Today",
@@ -3274,6 +3278,9 @@ export const ar = {
     // KID-472 item 4: parent-side past-day navigation of the daily report (AR).
     reportForDate: "التقرير اليومي · {date}",
     noReportForDate: "لا يوجد تقرير لهذا التاريخ بعد.",
+    // KID-2651 (AR): the selected day's check-in/out inside the daily report.
+    attendanceTitle: "الحضور والانصراف",
+    attendanceNone: "لا يوجد تسجيل حضور لهذا التاريخ.",
     reportPrevDay: "اليوم السابق",
     reportNextDay: "اليوم التالي",
     reportTodayChip: "اليوم",
