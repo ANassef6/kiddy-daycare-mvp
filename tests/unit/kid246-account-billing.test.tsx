@@ -120,10 +120,11 @@ describe("the Account billing tab under Tools (owner-only)", () => {
       // The admin keeps every other Tools surface byte-for-byte; the owner
       // tabs are purely additive. KID-258 A1 (KID-264): "Enhancements
       // requests" rides the SAME exact-owner gate as Account billing, so the
-      // additive diff now excludes both owner-only tabs.
+      // additive diff now excludes both owner-only tabs. KID-2642: the owner
+      // profit view rides the same gate — never an admin surface.
       expect(toolsGroup(dict, "admin")!.items.map((i) => i.href)).toEqual(
         ownerGroup.items.map((i) => i.href).filter(
-          (h) => h !== "/portal/account-billing" && h !== "/portal/enhancements"
+          (h) => h !== "/portal/account-billing" && h !== "/portal/enhancements" && h !== "/portal/profit"
         )
       );
     }

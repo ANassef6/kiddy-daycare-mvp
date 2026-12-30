@@ -108,6 +108,9 @@ export const PAGE_CATALOG: CatalogGroup[] = [
       // visible in the role builder — only the exact owner role can reach them.
       { key: "account-billing", href: "/portal/account-billing", labelKey: "nav.accountBilling", ownerOnly: true },
       { key: "enhancements", href: "/portal/enhancements", labelKey: "nav.enhancements", ownerOnly: true },
+      // KID-2642: the owner profit view — the expense ledger and monthly net
+      // result. Owner-only by plan (never role-configurable, never grantable).
+      { key: "profit", href: "/portal/profit", labelKey: "nav.ownerProfit", ownerOnly: true },
     ],
   },
   {
@@ -128,7 +131,10 @@ export const PAGE_CATALOG: CatalogGroup[] = [
   },
 ];
 
-export const OWNER_EXCLUSIVE_PAGES: ReadonlySet<PageKey> = new Set(["account-billing", "enhancements"]);
+// KID-2642: "profit" joins the owner-exclusive set — never grantable, never
+// in the built-in admin default, and a forged role POST cannot smuggle it in
+// (sanitizePermissionKeys refuses unknown/owner-exclusive keys).
+export const OWNER_EXCLUSIVE_PAGES: ReadonlySet<PageKey> = new Set(["account-billing", "enhancements", "profit"]);
 
 // KID-2580: the F-5 authorization table. A settings save action may pass the
 // page key of the page that owns it, so a custom role granted that page can
