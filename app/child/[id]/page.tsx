@@ -6,6 +6,7 @@ import {
   isChildVisibleToAccount,
   todayStatus,
   reportFor,
+  attendanceHistoryForChild,
   listContacts,
   newsfeedForChild,
   incidentsForChild,
@@ -214,7 +215,7 @@ export default async function ChildDetailPage(
   const showBus = !!bus && !busStale;
   const busPhase = showBus ? busPhaseForCount(Number(bus!.day_count ?? 0)) : null;
   const onBus = showBus ? String(bus!.type) === "on" : false;
-  const [report, contacts, feed, incidents, statuses, invoices, media, viewerRow] = await Promise.all([
+  const [report, contacts, feed, incidents, statuses, invoices, media, viewerRow, attendanceHistory] = await Promise.all([
     reportFor(child.id, reportDate),
     listContacts(child.id),
     newsfeedForChild(child.id, session.accountId),
@@ -229,6 +230,10 @@ export default async function ChildDetailPage(
     // this child. The child access gate above already authorized the viewer.
     requestIid ? listMedia(requestIid, child.id) : Promise.resolve([]),
     queryGet("SELECT full_name FROM account WHERE id = ?", session.accountId),
+    // KID-2651: the selected day's check-in/out ledger, same source the staff
+    // daily-tab history card reads. The KID-372 gate above already
+    // authorized this child for the viewer.
+    attendanceHistoryForChild(String(child.id), { from: reportDate, to: reportDate }),
   ]);
   const currentUser = {
     id: String(session.accountId),
@@ -475,6 +480,40 @@ export default async function ChildDetailPage(
           pickDate: t("child.reportPickDate"),
         }}
       />
+      {/* KID-2651: the selected day's check-in/out in the daily report section
+          — a check-in never creates or populates the staff-written
+          daily_report row, so the ledger is read directly here (same source
+          the staff history card uses). Parent-appropriate content only:
+          in/out labels and center-local times; no staff metadata (no geofence
+          override flags, no recorder names). */}
+      <div className="card mb-2">
+        <p className="subtitle" style={{ margin: 0 }}>{t("child.attendanceTitle")}</p>
+        {attendanceHistory.length === 0 ? (
+          <p className="muted small mt-2">{t("child.attendanceNone")}</p>
+        ) : (
+          <div className="mt-3" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            {attendanceHistory.map((e: any) => {
+              const isIn = String(e.type) === "in";
+              const autoOut = !isIn && String(e.source) === "auto_end_of_day";
+              const timeLabel = fmtTimeFor(locale, e.recorded_at, timeZone) || "—";
+              return (
+                <div className="list-item small" key={String(e.id)}>
+                  <span className={`badge ${isIn ? "badge-green" : "badge-gray"}`}>
+                    {t(isIn ? "attendance.historyIn" : "attendance.historyOut")}
+                  </span>
+                  <div>
+                    <strong>
+                      {isIn
+                        ? t("attendees.checkedInAt", { time: timeLabel })
+                        : t(autoOut ? "attendees.autoCheckedOutAt" : "attendees.checkedOutAt", { time: timeLabel })}
+                    </strong>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
       {report ? (
         <div className="card">
           {report.mood && (
