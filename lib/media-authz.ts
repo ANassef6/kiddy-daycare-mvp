@@ -12,14 +12,15 @@
 //     key's entity segment with the entity the action is about to write.
 //
 // Roles follow the actions that own each upload surface: child photos are a
-// child edit (staff scope, never a parent), staff photos are self-or-admin,
-// room photos are admin-only, payment proofs need the parent's own family
-// link, and the daycare subscription proof needs the owner. Purposes whose
-// keys are tenant-only (drive/newsfeed/message/event) carry no entity and are
+// child edit in the staff scope or a full parent on their own child while the
+// child-data toggle is ON (KID-2650), staff photos are self-or-admin, room
+// photos are admin-only, payment proofs need the parent's own family link,
+// and the daycare subscription proof needs the owner. Purposes whose keys are
+// tenant-only (drive/newsfeed/message/event) carry no entity and are
 // authorized by the signed-in tenant session alone.
 
 import { queryGet } from "./db";
-import { isChildInScope } from "./store";
+import { isChildInScope, familyRoleForChild, parentChildDataAllowed } from "./store";
 import { isAdminRole, isOwnerRole } from "./role";
 import type { UploadPurpose } from "./media-upload";
 
@@ -102,9 +103,28 @@ export async function authorizeUploadEntity(args: {
   switch (purpose) {
     case "photo": {
       if (entityType === "child") {
-        // KID-2481: a child photo is a child edit, never a parent action.
-        if (!canEditChildMedia(actor.role)) return { ok: false, code: "forbidden" };
-        if (!(await isChildInScope(instituteId, actor.accountId, entityId))) {
+        if (canEditChildMedia(actor.role)) {
+          // KID-2481: staff-side child photo edits follow the classroom scope.
+          if (!(await isChildInScope(instituteId, actor.accountId, entityId))) {
+            return { ok: false, code: "forbidden" };
+          }
+          return { ok: true, entityType, entityId };
+        }
+        // KID-2650: the parent surface's "Edit child data" photo form rides
+        // the presigned path too, so a full parent presigns and finalizes
+        // their own child's photo. The gate mirrors the multipart fallback
+        // (assertParentOwnsChild(childId, me, "childData")): the family link
+        // must be `parent`, the child must belong to the request tenant, and
+        // the center's child-data toggle must be ON. Family/pickup links and
+        // every other non-staff role keep the refusal.
+        const child = await queryGet("SELECT institute_id FROM child WHERE id = ? LIMIT 1", entityId);
+        if (!child || String(child.institute_id ?? "") !== instituteId) {
+          return { ok: false, code: "forbidden" };
+        }
+        if ((await familyRoleForChild(actor.accountId, entityId)) !== "parent") {
+          return { ok: false, code: "forbidden" };
+        }
+        if (!(await parentChildDataAllowed(instituteId))) {
           return { ok: false, code: "forbidden" };
         }
         return { ok: true, entityType, entityId };

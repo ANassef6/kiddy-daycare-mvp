@@ -296,10 +296,12 @@ describe("KID-2535 F-04: presign entity authorization", () => {
     expect(json.error.code).toBe("forbidden");
   });
 
-  it("refuses a child-photo ticket for a parent and an out-of-room staff member", async () => {
+  it("grants a parent a child-photo ticket only on their own child, and refuses an out-of-room staff member", async () => {
     const { POST } = await import("@/app/api/media/presign/route");
     signIn(parentId, "parent", "parent@example.test");
-    const parentRes = await POST(
+    // KID-2650: a full parent presigns their own child's photo (the parent
+    // surface's photo form rides the shared presigned path now).
+    const ownRes = await POST(
       new NextRequest("https://staging.kiddyapp.net/api/media/presign", {
         method: "POST",
         headers: { "content-type": "application/json", cookie: `kiddy_sess=${sessionCookie.value}` },
@@ -312,7 +314,23 @@ describe("KID-2535 F-04: presign entity authorization", () => {
         }),
       })
     );
-    expect(parentRes.status).toBe(403);
+    expect(ownRes.status).toBe(200);
+
+    // An unlinked child in the same tenant stays refused.
+    const unlinkedRes = await POST(
+      new NextRequest("https://staging.kiddyapp.net/api/media/presign", {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie: `kiddy_sess=${sessionCookie.value}` },
+        body: JSON.stringify({
+          purpose: "photo",
+          entityType: "child",
+          entityId: otherChildId,
+          contentType: "image/jpeg",
+          size: 10_000,
+        }),
+      })
+    );
+    expect(unlinkedRes.status).toBe(403);
 
     const staffId = await makeStaffAccount([preschoolId]);
     signIn(staffId, "staff", "scoped@example.test");

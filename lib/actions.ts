@@ -5581,10 +5581,10 @@ export async function updateOwnChildDataAction(formData: FormData) {
   redirect(`/child/${childId}?saved=childData`);
 }
 
-/** KID-2570: parent photo upload. Deliberately not routed through the staff
- *  presign pipeline (lib/media-authz.ts pins child photos to child editors);
- *  the multipart path is the same private-object helper the staff fallback
- *  uses. */
+/** KID-2570: parent photo upload. KID-2650: the prepared file rides the
+ *  presigned path when R2 is configured (the REF was HEAD-verified against the
+ *  same caps and re-authorized here through lib/media-finalize.ts); the
+ *  multipart path is the same private-object helper the staff fallback uses. */
 export async function uploadOwnChildPhotoAction(formData: FormData) {
   await ensureSchema();
   const me = await authAccount();
@@ -5593,27 +5593,46 @@ export async function uploadOwnChildPhotoAction(formData: FormData) {
   }
   const childId = String(formData.get("childId") ?? "");
   const { instituteId } = await assertParentOwnsChild(childId, me, "childData");
-  const file = formData.get("file");
-  if (!(file instanceof File) || file.size === 0) redirect(`/child/${childId}?error=photoType`);
-  const photo = validatePhotoFile(file);
-  if (!photo.ok) {
-    redirect(`/child/${childId}?error=${photo.code === "size" ? "photoSize" : "photoType"}`);
-  }
-  let storedRef: string | null = null;
-  if (storageAdminConfigured()) {
-    const uploaded = await uploadPrivateObject(
-      `child/${childId}/photo-${Date.now()}.${photo.ext}`,
-      file,
-      file.type
-    );
-    if (uploaded.error || !uploaded.ref) {
-      console.error("KID-2570 parent child photo upload failed:", uploaded.error?.message ?? "no provider");
-      redirect(`/child/${childId}?error=photoUpload`);
+  // KID-2650: prefer the presigned direct upload; the multipart file remains
+  // the fallback. The direct path submits only `fileRef`, so the file check
+  // must come after.
+  const presigned = await finalizeUploadedRef(formData, {
+    purpose: "photo",
+    instituteId,
+    field: "fileRef",
+    actor: { accountId: me.accountId, role: me.role },
+    entityType: "child",
+    entityId: childId,
+  });
+  const rawFile = formData.get("file");
+  const file = rawFile instanceof File && rawFile.size > 0 ? rawFile : null;
+  let photoExt = "";
+  if (!presigned.ok) {
+    if (!file) redirect(`/child/${childId}?error=photoType`);
+    const photo = validatePhotoFile(file!);
+    if (!photo.ok) {
+      redirect(`/child/${childId}?error=${photo.code === "size" ? "photoSize" : "photoType"}`);
     }
-    storedRef = uploaded.ref;
-  } else {
-    storedRef = `data:${file.type || "image/png"};base64,${Buffer.from(await file.arrayBuffer()).toString("base64")}`;
+    photoExt = photo.ext;
   }
+  let storedRef: string | null = presigned.ok ? presigned.ref : null;
+  if (!storedRef && file) {
+    if (storageAdminConfigured()) {
+      const uploaded = await uploadPrivateObject(
+        `child/${childId}/photo-${Date.now()}.${photoExt}`,
+        file,
+        file.type
+      );
+      if (uploaded.error || !uploaded.ref) {
+        console.error("KID-2570 parent child photo upload failed:", uploaded.error?.message ?? "no provider");
+        redirect(`/child/${childId}?error=photoUpload`);
+      }
+      storedRef = uploaded.ref;
+    } else {
+      storedRef = `data:${file.type || "image/png"};base64,${Buffer.from(await file.arrayBuffer()).toString("base64")}`;
+    }
+  }
+  if (!storedRef) redirect(`/child/${childId}?error=photoUpload`);
   await updateChildPhoto(childId, storedRef);
   await recordAuditEvent({
     instituteId,
