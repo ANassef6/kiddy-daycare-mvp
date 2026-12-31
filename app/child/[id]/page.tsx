@@ -35,6 +35,10 @@ import ExpandableText from "@/components/ExpandableText";
 import ContactBadges from "@/components/ContactBadges";
 import DailyReportDateNav from "@/components/DailyReportDateNav";
 import Attribution from "@/components/Attribution";
+import MediaUploadForm from "@/components/MediaUploadForm";
+import { mediaUploadLabels } from "@/lib/media-i18n";
+import { MAX_PHOTO_UPLOAD_BYTES } from "@/lib/media-limits";
+import { MAX_PAYMENT_PROOF_BYTES } from "@/lib/payment-proof";
 import { getBranding } from "@/lib/theme";
 import { firstInstituteId } from "@/lib/helpers";
 import { DEFAULT_CURRENCY } from "@/lib/currency";
@@ -432,11 +436,23 @@ export default async function ChildDetailPage(
             </div>
             <button className="btn btn-primary" type="submit">{t("profile.saveChanges")}</button>
           </form>
-          <form action={uploadOwnChildPhotoAction} className="mt-3" style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+          {/* KID-2650: the same MediaUploadForm wrapper every other photo
+              path uses — phone photos are resized/re-encoded on the device
+              and stream to private storage, so a 6 MB+ camera shot no longer
+              dies inside the 6 MB server-action body limit with no visible
+              error. The server action keeps its multipart fallback. */}
+          <MediaUploadForm
+            action={uploadOwnChildPhotoAction}
+            maxImageBytes={MAX_PHOTO_UPLOAD_BYTES}
+            labels={mediaUploadLabels(dict)}
+            className="mt-3"
+            style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}
+            directUpload={{ purpose: "photo", entityType: "child", entityId: String(child.id) }}
+          >
             <input type="hidden" name="childId" value={String(child.id)} />
             <input className="input" type="file" name="file" accept="image/*" required style={{ maxWidth: 260 }} />
             <button className="btn btn-ghost small" type="submit">{child.photo_url ? t("profile.changePhoto") : t("profile.addPhoto")}</button>
-          </form>
+          </MediaUploadForm>
           {child.photo_url && (
             <form action={removeOwnChildPhotoAction} className="mt-2">
               <input type="hidden" name="childId" value={String(child.id)} />
@@ -606,7 +622,17 @@ export default async function ChildDetailPage(
                       ) : null}
                     </div>
                   )}
-                  <form action={uploadPaymentProofAction}>
+                  {/* KID-2650: the payment-proof form joins the shared media
+                      pipeline — image proofs compress on the device, PDFs and
+                      everything else keep the 5 MB proof cap, and a failure
+                      shows as a form error instead of a silent no-op. */}
+                  <MediaUploadForm
+                    action={uploadPaymentProofAction}
+                    maxImageBytes={MAX_PAYMENT_PROOF_BYTES}
+                    maxFileBytes={MAX_PAYMENT_PROOF_BYTES}
+                    labels={mediaUploadLabels(dict)}
+                    directUpload={{ purpose: "proof", entityType: "billing", entityId: String(b.id) }}
+                  >
                     <input type="hidden" name="childId" value={String(child.id)} />
                     <input type="hidden" name="billingId" value={String(b.id)} />
                     <label className="label small">{t("child.payProofUpload")}</label>
@@ -629,7 +655,7 @@ export default async function ChildDetailPage(
                         {b.payment_proof_url ? t("child.payProofReplace") : t("child.payProofUpload")}
                       </button>
                     </div>
-                  </form>
+                  </MediaUploadForm>
                 </div>
               )}
             </div>
