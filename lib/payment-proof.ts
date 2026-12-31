@@ -3,16 +3,22 @@
 // runs it BEFORE any storage or database write, so an unsupported file can
 // never create a partial record.
 //
-// A proof is a PNG, JPG or PDF capped at 5 MB. Anything else (wrong MIME,
-// empty file, oversize) is rejected with a code the caller turns into a
+// A proof is a PNG, JPG, WEBP or PDF capped at 5 MB. Anything else (wrong
+// MIME, empty file, oversize) is rejected with a code the caller turns into a
 // localized error banner; the recommendation it encodes mirrors the accept
 // list on the <input type="file">.
+//
+// KID-2650: WEBP is accepted because the shared MediaUploadForm re-encodes
+// image proofs to WebP on the device before the presigned upload — the same
+// gate validates both the presign intent (PURPOSE_CONFIG.proof.mimes) and the
+// multipart fallback, so the format must stay in sync with the client codec.
 
 export const MAX_PAYMENT_PROOF_BYTES = 5 * 1024 * 1024;
 
 export const PAYMENT_PROOF_TYPES: Record<string, string> = {
   "image/png": "png",
   "image/jpeg": "jpg",
+  "image/webp": "webp",
   "application/pdf": "pdf",
 };
 

@@ -602,7 +602,7 @@ export default async function ChildDetailPage(
                         className="input"
                         name="file"
                         type="file"
-                        accept=".png,.jpg,.jpeg,.pdf,image/png,image/jpeg,application/pdf"
+                        accept=".png,.jpg,.jpeg,.webp,.pdf,image/png,image/jpeg,image/webp,application/pdf"
                         required
                         style={{ maxWidth: 260 }}
                       />

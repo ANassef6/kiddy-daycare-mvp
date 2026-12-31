@@ -5,8 +5,8 @@
 //   1. supabase/migrations/0034_kid489_payment_proof.sql adds the three
 //      nullable columns (payment_proof_url, payment_proof_uploaded_at,
 //      payment_reference), idempotent, mirrored in lib/sqlite-schema.ts.
-//   2. lib/payment-proof.ts validatePaymentProof accepts PNG/JPG/PDF up to
-//      the size cap and rejects wrong types / oversize / empty with a code.
+//   2. lib/payment-proof.ts validatePaymentProof accepts PNG/JPG/WEBP/PDF up
+//      to the size cap and rejects wrong types / oversize / empty with a code.
 //   3. uploadPaymentProofAction (auth → family link → tenant → validate →
 //      storage → row write) succeeds for the family parent, stores the URL +
 //      uploaded_at + optional reference WITHOUT touching the invoice status,
@@ -278,10 +278,15 @@ describe("KID-492: schema (Postgres migration mirrored in SQLite)", () => {
 });
 
 describe("KID-492: validatePaymentProof boundary", () => {
-  it("accepts PNG, JPG and PDF at or under the size cap", () => {
+  it("accepts PNG, JPG, WEBP and PDF at or under the size cap", () => {
     expect(validatePaymentProof({ type: "image/png", size: 12000 })).toEqual({ ok: true, ext: "png" });
     expect(validatePaymentProof({ type: "image/jpeg", size: 12000 })).toEqual({ ok: true, ext: "jpg" });
     expect(validatePaymentProof({ type: "image/jpeg", size: MAX_PAYMENT_PROOF_BYTES })).toEqual({ ok: true, ext: "jpg" });
+    // KID-2650: MediaUploadForm re-encodes image proofs to WebP on the device,
+    // so the presign intent (PURPOSE_CONFIG.proof.mimes) and this fallback
+    // gate must accept it — otherwise every image proof dies with
+    // ?error=proofType.
+    expect(validatePaymentProof({ type: "image/webp", size: 1432 })).toEqual({ ok: true, ext: "webp" });
     expect(validatePaymentProof({ type: "application/pdf", size: 40000 })).toEqual({ ok: true, ext: "pdf" });
   });
 
