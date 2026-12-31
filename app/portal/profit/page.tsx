@@ -25,6 +25,7 @@ import { getInstitute } from "@/lib/store";
 import { DEFAULT_CURRENCY, normalizeCurrency } from "@/lib/currency";
 import { signedUrlsForRefs } from "@/lib/storage";
 import { recordToolUsage } from "@/lib/tool-usage";
+import ExportLink from "@/components/ExportLink";
 import {
   currentMonthKey,
   ensureDefaultExpenseCategories,
@@ -340,10 +341,10 @@ export default async function OwnerProfitPage(props: {
           </div>
 
           <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-            <a className="btn btn-ghost small" href={`/api/export?type=profit&month=${month}&format=pdf`}>{tr(dict, "profit.exportProfitPdf")}</a>
-            <a className="btn btn-ghost small" href={`/api/export?type=profit&month=${month}`}>{tr(dict, "profit.exportProfitCsv")}</a>
-            <a className="btn btn-ghost small" href={`/api/export?type=expenses&month=${month}`}>{tr(dict, "profit.exportExpensesCsv")}</a>
-            <a className="btn btn-ghost small" href={`/api/export?type=expenses&month=${month}&format=xlsx`}>{tr(dict, "profit.exportExpensesXlsx")}</a>
+            <ExportLink className="btn btn-ghost small" href={`/api/export?type=profit&month=${month}&format=pdf`}>{tr(dict, "profit.exportProfitPdf")}</ExportLink>
+            <ExportLink className="btn btn-ghost small" href={`/api/export?type=profit&month=${month}`}>{tr(dict, "profit.exportProfitCsv")}</ExportLink>
+            <ExportLink className="btn btn-ghost small" href={`/api/export?type=expenses&month=${month}`}>{tr(dict, "profit.exportExpensesCsv")}</ExportLink>
+            <ExportLink className="btn btn-ghost small" href={`/api/export?type=expenses&month=${month}&format=xlsx`}>{tr(dict, "profit.exportExpensesXlsx")}</ExportLink>
           </div>
         </div>
       )}

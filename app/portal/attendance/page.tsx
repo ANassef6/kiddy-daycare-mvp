@@ -12,6 +12,7 @@ import { recordToolUsage } from "@/lib/tool-usage";
 import { i18nForAccount } from "@/lib/i18n-session";
 import { fmtDateFor, fmtTimeFor, tr } from "@/lib/i18n";
 import { isIsoDate } from "@/lib/report-dates";
+import ExportLink from "@/components/ExportLink";
 
 export const dynamic = "force-dynamic";
 
@@ -132,12 +133,12 @@ export default async function PortalAttendancePage(
           <div>
             <button className="btn btn-ghost" type="submit">{tr(dict, "attendance.filter")}</button>
           </div>
-          <a
+          <ExportLink
             className="btn btn-ghost"
             href={`/api/export?type=attendance&day=${day}`}
           >
             {tr(dict, "attendance.export")}
-          </a>
+          </ExportLink>
           {(q || effectiveRoomId || day !== today) && (
             <Link href="/portal/attendance" className="btn btn-ghost">{tr(dict, "attendance.clear")}</Link>
           )}

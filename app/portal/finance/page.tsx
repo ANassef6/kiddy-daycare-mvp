@@ -10,6 +10,7 @@ import { i18nForAccount } from "@/lib/i18n-session";
 import { tr } from "@/lib/i18n";
 import { isOwnerRole } from "@/lib/role";
 import { submitExpenseAction } from "@/lib/actions";
+import ExportLink from "@/components/ExportLink";
 import {
   currentMonthKey,
   ensureDefaultExpenseCategories,
@@ -222,7 +223,7 @@ const STATUS_TONE: Record<string, string> = {
               </form>
             </div>
             <div className="row" style={{ gap: 8 }}>
-              <Link className="btn btn-ghost small" href={`/api/export?type=billing&status=${statusFilter}`}>{tr(dict, "finance.export")}</Link>
+              <ExportLink className="btn btn-ghost small" href={`/api/export?type=billing&status=${statusFilter}`}>{tr(dict, "finance.export")}</ExportLink>
               <Link className="btn btn-primary small" href="/portal/children">{tr(dict, "finance.bulkInvoice")}</Link>
             </div>
           </div>
@@ -408,10 +409,10 @@ const STATUS_TONE: Record<string, string> = {
               <div style={{ fontWeight: 700 }}>{tr(dict, "nav.reportCenter")}</div>
               <div className="muted small mt-1">{tr(dict, "finance.reportCenterHint")}</div>
             </a>
-            <a className="card" href="/api/export?type=billing" style={{ textDecoration: "none", color: "inherit" }}>
+            <ExportLink className="card" href="/api/export?type=billing" style={{ textDecoration: "none", color: "inherit" }}>
               <div style={{ fontWeight: 700 }}>{tr(dict, "finance.billingCsv")}</div>
               <div className="muted small mt-1">{tr(dict, "finance.billingCsvHint")}</div>
-            </a>
+            </ExportLink>
           </div>
         </div>
       )}

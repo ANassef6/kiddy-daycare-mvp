@@ -4,6 +4,7 @@ import { listTags, listChildren } from "@/lib/store";
 import { firstInstituteId } from "@/lib/helpers";
 import { createSmartListAction } from "@/lib/actions";
 import SmartListColumns from "@/components/SmartListColumns";
+import ExportLink from "@/components/ExportLink";
 import { i18nForAccount } from "@/lib/i18n-session";
 import { tr, fmtDateFor } from "@/lib/i18n";
 
@@ -120,7 +121,7 @@ export default async function PortalTagsPage(
       <div className="card mb-4">
         <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
           <h3 className="subtitle">{tr(dict, "smartList.builderHeading", { name: builderName })}</h3>
-          <a className="btn btn-primary small" href={`/api/export?type=children&${qs}`}>{tr(dict, "smartList.downloadCsvBtn")}</a>
+          <ExportLink className="btn btn-primary small" href={`/api/export?type=children&${qs}`}>{tr(dict, "smartList.downloadCsvBtn")}</ExportLink>
         </div>
         <p className="small muted">{tr(dict, "smartList.builderHint")}</p>
 
