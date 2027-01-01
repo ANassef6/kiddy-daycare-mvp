@@ -1,0 +1,54 @@
+{
+  "issue": "KID-2658",
+  "recordedAt": "2027-01-01T15:35:00Z",
+  "release": {
+    "pr": "https://github.com/ANassef6/kiddy-daycare-mvp/pull/275",
+    "stagingHead": "3fb9d7f394beb8a81990e27e16e10b3bfedb0ca0",
+    "mergeCommit": "af3a1b0",
+    "mergeMethod": "merge commit into master",
+    "founderSignOff": "confirmation 8b14c1b7-6794-4f3a-b4ef-02f95f4dc7c0 accepted 2027-01-01T15:16:48Z",
+    "buildCommand": "npx opennextjs-cloudflare build",
+    "deployCommand": "npx wrangler deploy --env=\"\" --message KID-2658-production-cut-master-af3a1b0",
+    "deployedVersion": "cbb96de4-0cc1-4f87-b19b-598954e57c04",
+    "rollbackTarget": "09086e63-a31e-44cf-9df4-232c27ac4a0d"
+  },
+  "probes": [
+    { "url": "https://kiddyapp.net/", "expect": 200, "actual": 200, "pass": true },
+    { "url": "https://kiddyapp.net/login", "expect": 200, "actual": 200, "pass": true },
+    { "url": "https://www.kiddyapp.net/login", "expect": 200, "actual": 200, "pass": true },
+    { "url": "https://kiddyapp.net/platform", "expect": "307 -> https://kiddyapp.net/login", "actual": "307 -> https://kiddyapp.net/login", "pass": true },
+    { "url": "https://kiddyapp.net/portal/dashboard", "expect": "307 -> https://kiddyapp.net/login", "actual": "307 -> https://kiddyapp.net/login", "pass": true },
+    { "url": "https://kiddyapp.net/portal/learning/activities", "expect": "307 -> https://kiddyapp.net/login", "actual": "307 -> https://kiddyapp.net/login", "pass": true },
+    { "url": "https://kiddyapp.net/portal/attendance", "expect": "307 -> https://kiddyapp.net/login", "actual": "307 -> https://kiddyapp.net/login", "pass": true },
+    { "url": "https://sunshine.kiddyapp.net/", "expect": 200, "actual": 200, "pass": true },
+    { "url": "https://sunshine.kiddyapp.net/login", "expect": 200, "actual": 200, "pass": true },
+    { "url": "https://sunshine.kiddyapp.net/.well-known/assetlinks.json", "expect": 200, "actual": 200, "pass": true },
+    { "url": "https://sunshine.kiddyapp.net/portal/dashboard", "expect": "307 -> https://sunshine.kiddyapp.net/login", "actual": "307 -> https://sunshine.kiddyapp.net/login", "pass": true }
+  ],
+  "headers": {
+    "server": "cloudflare",
+    "x-opennext": "1",
+    "strictTransportSecurity": "max-age=2592000",
+    "csp": "content-security-policy-report-only present; enforce header absent; chatwoot.kiddyapp.net allowed; R2 presign origin 85c675833ff17bc65e8b5b5ae43455cd.r2.cloudflarestorage.com allowed in img-src/media-src/connect-src"
+  },
+  "chatwootBundleSmoke": { "command": "node scripts/verify-chatwoot-bundle.mjs https://kiddyapp.net", "exitCode": 0, "detail": "https://chatwoot.kiddyapp.net inlined in /_next/static/chunks/app/layout-901335d37a023dd9.js; token not checked" },
+  "chunkVerification": {
+    "method": "SHA-256 of every /_next/static JS chunk referenced by served / and /login HTML compared with the local .open-next build for af3a1b0",
+    "matched": 11,
+    "mismatched": 0
+  },
+  "deployedScript": {
+    "bytes": 43474953,
+    "sha256": "00938ded925a7f14bb96ae489e5ce10dc4243ab21f179ddf144263f87b28f803",
+    "markers": {
+      "activities.recentNewsfeed": 0,
+      "activities.recentMedia": 2,
+      "netProfit": 13,
+      "paymentProof": 116,
+      "childPhoto": 10,
+      "checkInOut": 25
+    },
+    "interpretation": "recentNewsfeed i18n key removed by the KID-2658 batch is absent; the staging-batch keys (KID-2642/2650/2651) are present — the cut deployed exactly master af3a1b0"
+  },
+  "caveat": "No production staff credential exists in this environment; the signed-in Activities verification was executed on staging at the identical revision 3fb9d7f (screenshot on the KID-2658 issue) and production serves the same built code (11/11 chunk SHA-256 match, recentNewsfeed key absent from the deployed script)."
+}
