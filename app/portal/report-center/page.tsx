@@ -5,6 +5,8 @@ import { i18nForAccount } from "@/lib/i18n-session";
 import { fmtDateFor, tr } from "@/lib/i18n";
 import { recordToolUsage } from "@/lib/tool-usage";
 import { addDays } from "@/lib/staff-hours";
+import ExportLink from "@/components/ExportLink";
+import ExportGetForm from "@/components/ExportGetForm";
 
 export const dynamic = "force-dynamic";
 
@@ -75,9 +77,9 @@ export default async function PortalReportCenterPage(
       <div className="card mb-4">
         <h3 className="subtitle">{t("reportCenter.quickAccess")}</h3>
         <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-          <a className="btn btn-ghost small" href="/api/export?type=billing">{t("reportCenter.dlBilling")}</a>
-          <a className="btn btn-ghost small" href="/api/export?type=attendance">{t("reportCenter.dlAttendance")}</a>
-          <a className="btn btn-ghost small" href="/api/export?type=children">{t("reportCenter.dlChildren")}</a>
+          <ExportLink className="btn btn-ghost small" href="/api/export?type=billing">{t("reportCenter.dlBilling")}</ExportLink>
+          <ExportLink className="btn btn-ghost small" href="/api/export?type=attendance">{t("reportCenter.dlAttendance")}</ExportLink>
+          <ExportLink className="btn btn-ghost small" href="/api/export?type=children">{t("reportCenter.dlChildren")}</ExportLink>
           <a className="btn btn-ghost small" href="#filtered">{t("reportCenter.filteredAnchor")}</a>
         </div>
       </div>
@@ -85,7 +87,7 @@ export default async function PortalReportCenterPage(
       <div className="card mt-4" id="staff-hours">
         <h3 className="subtitle">{t("reportCenter.staffHoursTitle")}</h3>
         <p className="muted small">{t("reportCenter.staffHoursHint")}</p>
-        <form method="get" action="/api/export" className="row" style={{ gap: 10, alignItems: "flex-end", flexWrap: "wrap" }}>
+        <ExportGetForm action="/api/export">
           <input type="hidden" name="type" value="staff-hours" />
           <div className="col field">
             <label className="label">{t("reportCenter.from")}</label>
@@ -98,13 +100,13 @@ export default async function PortalReportCenterPage(
           <div className="field" style={{ alignSelf: "flex-end" }}>
             <button className="btn btn-primary" type="submit">{t("reportCenter.dlStaffHours")}</button>
           </div>
-        </form>
+        </ExportGetForm>
       </div>
 
       <div className="card mt-4" id="attendance-export">
         <h3 className="subtitle">{t("reportCenter.attendanceExportTitle")}</h3>
         <p className="muted small">{t("reportCenter.attendanceExportHint")}</p>
-        <form method="get" action="/api/export" className="row" style={{ gap: 10, alignItems: "flex-end", flexWrap: "wrap" }}>
+        <ExportGetForm action="/api/export">
           <input type="hidden" name="type" value="attendance" />
           <div className="col field">
             <label className="label">{t("reportCenter.from")}</label>
@@ -117,7 +119,7 @@ export default async function PortalReportCenterPage(
           <div className="field" style={{ alignSelf: "flex-end" }}>
             <button className="btn btn-primary" type="submit">{t("reportCenter.dlAttendance")}</button>
           </div>
-        </form>
+        </ExportGetForm>
       </div>
 
       <h3 className="subtitle">{t("reportCenter.overview")}</h3>
@@ -196,8 +198,8 @@ export default async function PortalReportCenterPage(
           <div className="field" style={{ alignSelf: "flex-end" }}><button className="btn btn-primary" type="submit">{t("reportCenter.runFilter")}</button></div>
         </form>
         <div className="row mt-2" style={{ gap: 8 }}>
-          <a className="btn btn-ghost small" href={`/api/export?type=billing&${qs}`}>{t("reportCenter.dlBillingFiltered")}</a>
-          <a className="btn btn-ghost small" href="/api/export?type=attendance">{t("reportCenter.dlAttendanceFiltered")}</a>
+          <ExportLink className="btn btn-ghost small" href={`/api/export?type=billing&${qs}`}>{t("reportCenter.dlBillingFiltered")}</ExportLink>
+          <ExportLink className="btn btn-ghost small" href="/api/export?type=attendance">{t("reportCenter.dlAttendanceFiltered")}</ExportLink>
         </div>
       </div>
 
