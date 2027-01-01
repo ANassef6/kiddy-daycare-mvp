@@ -652,9 +652,6 @@ export const en = {
     video: "Video",
     upcomingEvents: "Upcoming events",
     noUpcomingEvents: "No upcoming events.",
-    recentNewsfeed: "Recent newsfeed posts",
-    noPostsYet: "No posts yet.",
-    admin: "Admin",
     // KID-221: the compose-form leftovers that kept the activities page
     // mixed-language in Arabic mode.
     recipients: "Recipients",
@@ -3417,9 +3414,6 @@ export const ar = {
     video: "فيديو",
     upcomingEvents: "الفعاليات القادمة",
     noUpcomingEvents: "لا توجد فعاليات قادمة.",
-    recentNewsfeed: "أحدث منشورات الأخبار",
-    noPostsYet: "لا توجد منشورات بعد.",
-    admin: "مدير",
     // KID-221: بقايا نموذج الإنشاء التي كانت تُبقي صفحة الأنشطة مختلطة اللغة
     // في الوضع العربي.
     recipients: "المستلمون",
