@@ -17,9 +17,32 @@
 //     NEXT_PUBLIC_VAPID_PUBLIC_KEY) supplied through Paperclip secrets.
 //   * unsupported devices degrade cleanly: no subscriptions means zero work,
 //     and every caller survives the sender being unavailable.
+//   * KID-2647: every real send attempt is recorded in the push_delivery
+//     ledger (migration 0076) with its outcome, best-effort — recording a
+//     failure never changes the delivery behavior.
+//   * KID-2640: dual-stack native push. Native Capacitor devices register
+//     FCM/APNs tokens in `push_device` (migration 0077); the fan-out sends
+//     web-push to `push_subscription` rows and FCM/APNs to `push_device` rows
+//     for the same account. Missing provider credentials are recorded as
+//     failed attempts (`fcm_not_configured` / `apns_not_configured`) and never
+//     block the other stack.
 
 import { queryAll, queryGet, queryRun, uid, type Row } from "./db";
-import { parentNotificationHref } from "./notification-routes";
+import {
+  isParentSurfaceRole,
+  parentNotificationHref,
+  staffNotificationHref,
+} from "./notification-routes";
+import { pushDevicesFor, removePushDeviceByToken } from "./push-devices";
+import {
+  apnsConfig,
+  fcmConfig,
+  isStaleNativeTokenError,
+  sendApnsMessage,
+  sendFcmMessage,
+  type ApnsConfig,
+  type FcmConfig,
+} from "./push-native";
 
 export type VapidConfig = {
   subject: string;
@@ -85,19 +108,33 @@ export async function pushCopyFor(
 }
 
 /** Deep link the service worker opens / focuses on notification click. */
-export function pushDeepUrl(kind: string, payload: Record<string, unknown>): string {
+export function pushDeepUrl(
+  kind: string,
+  payload: Record<string, unknown> = {},
+  role?: string
+): string {
+  // KID-746: new contract drafts open the platform operator's contract card
+  // for that daycare (the operator is the only push recipient of this kind).
+  if (kind === "contract_draft") {
+    const deepLink = String(payload.deepLink ?? "");
+    return deepLink || "/platform";
+  }
+  // KID-2609: the same notification kind can reach a parent or a staff
+  // account (closing notices, for example). Pick the matching surface by
+  // role when the caller knows it, so a push tap from the device notification
+  // drawer always lands on a page that account can actually open.
+  const surfaceRole = String(role ?? "").trim().toLowerCase();
+  if (surfaceRole) {
+    return isParentSurfaceRole(surfaceRole)
+      ? parentNotificationHref(kind, payload)
+      : staffNotificationHref(kind, payload);
+  }
   // KID-1385: pickup-time teacher notifications open the consuming
   // teacher's portal surface: the child's portal profile (staffHrefFor's
   // twin) or the attendance board when the id is missing.
   if (kind === "pickup_time") {
     const childId = String(payload.childId ?? "");
     return childId ? `/portal/children/${childId}` : "/portal/attendance";
-  }
-  // KID-746: new contract drafts open the platform operator's contract card
-  // for that daycare (the operator is the only push recipient of this kind).
-  if (kind === "contract_draft") {
-    const deepLink = String(payload.deepLink ?? "");
-    return deepLink || "/platform";
   }
   if (kind === "auto_checkout") return "/portal/attendance";
   // KID-2502: staff check-in / check-out pushes open the staff profile in the
@@ -208,6 +245,51 @@ const isStaleSubscriptionError = (err: unknown): boolean => {
   return status === 404 || status === 410;
 };
 
+// KID-2647: the push delivery ledger (migration 0076). Every real send
+// attempt lands as one row (per account subscription) with its outcome, so
+// the owner analytics can report an honest delivery-failure rate. Recording
+// is best-effort: a ledger failure is logged and never affects the push.
+const PUSH_DELIVERY_ERROR_MAX = 480;
+
+function shortPushError(err: unknown): string {
+  const status = (err as { statusCode?: unknown })?.statusCode;
+  const raw = err instanceof Error ? err.message : String(err);
+  const text = status ? `${String(status)}: ${raw}` : raw;
+  return text.length > PUSH_DELIVERY_ERROR_MAX
+    ? `${text.slice(0, PUSH_DELIVERY_ERROR_MAX)}…`
+    : text;
+}
+
+async function recordPushDelivery(row: {
+  instituteId: string | null;
+  accountId: string;
+  activity: string;
+  kind: string;
+  ref: string;
+  attempt: number;
+  outcome: "delivered" | "failed";
+  lastError?: string | null;
+}): Promise<void> {
+  try {
+    await queryRun(
+      `INSERT INTO push_delivery
+         (id, institute_id, account_id, activity, kind, ref, attempt, outcome, last_error)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      uid(),
+      row.instituteId,
+      row.accountId,
+      row.activity || null,
+      row.kind,
+      row.ref,
+      row.attempt,
+      row.outcome,
+      row.lastError ?? null
+    );
+  } catch (err) {
+    console.error(`KID-2647 push delivery record failed (account=${row.accountId}, ref=${row.ref}):`, err);
+  }
+}
+
 /** Push opt-out: a stored disabled `notification_pref` row suppresses push;
  *  a missing row defaults to enabled for accounts holding a subscription. */
 export async function isPushEnabled(accountId: string, activity: string): Promise<boolean> {
@@ -226,6 +308,26 @@ export async function isPushEnabled(accountId: string, activity: string): Promis
  * and never throws (each failure is logged). Returns the number of delivered
  * pushes (0 when nothing is configured/subscribed — a plain no-op).
  */
+/** KID-2640: injectable native sender so unit tests observe FCM/APNs sends. */
+export type NativePushSender = (args: {
+  platform: "android" | "ios";
+  token: string;
+  payload: PushPayload;
+  config: FcmConfig | ApnsConfig;
+}) => Promise<void>;
+
+export type PushProviderConfigs = {
+  /** undefined = resolve from env; null = explicitly not configured. */
+  vapid?: VapidConfig | null;
+  fcm?: FcmConfig | null;
+  apns?: ApnsConfig | null;
+};
+
+/** True when at least one push provider (web-push, FCM, APNs) is configured. */
+export function anyPushProviderConfigured(env: Record<string, string | undefined> = process.env): boolean {
+  return !!vapidConfig(env) || !!fcmConfig(env) || !!apnsConfig(env);
+}
+
 export async function sendPushToAccounts(
   accountIds: string[],
   data: {
@@ -233,45 +335,187 @@ export async function sendPushToAccounts(
     kind: string;
     payload: Record<string, unknown>;
     ref: string;
+    /** KID-2647: attribution for the push_delivery ledger rows (the emitting
+     *  institute). Null for institute-less emissions (e.g. platform pushes);
+     *  those rows exist but never enter a per-institute failure rate. */
+    instituteId?: string | null;
   },
-  opts: { sender?: PushSender } = {}
+  opts: { sender?: PushSender; nativeSender?: NativePushSender; configs?: PushProviderConfigs } = {}
 ): Promise<number> {
   const ids = [...new Set(accountIds.map(String))];
   if (ids.length === 0) return 0;
   const sender = opts.sender ?? defaultSender;
+  // KID-2640: provider credentials resolve once per fan-out; explicit nulls
+  // from tests mean "not configured" (distinct from undefined = read env).
+  const vapid = opts.configs?.vapid === undefined ? vapidConfig() : opts.configs.vapid;
+  const fcm = opts.configs?.fcm === undefined ? fcmConfig() : opts.configs.fcm;
+  const apns = opts.configs?.apns === undefined ? apnsConfig() : opts.configs.apns;
   let delivered = 0;
+  // KID-2609: resolve the recipient roles once so the deep link matches the
+  // surface the push will open (parent /child vs staff /portal).
+  let roleById = new Map<string, string>();
+  try {
+    const placeholders = ids.map(() => "?").join(", ");
+    const roleRows = await queryAll(
+      `SELECT id, role FROM account WHERE id IN (${placeholders})`,
+      ...ids
+    );
+    roleById = new Map(roleRows.map((r) => [String(r.id), String(r.role ?? "")]));
+  } catch (err) {
+    console.error(`KID-2609 push role lookup failed (ref=${data.ref}):`, err);
+  }
   for (const accountId of ids) {
     try {
       if (data.activity && !(await isPushEnabled(accountId, data.activity))) continue;
       const subscriptions = await pushSubscriptionsFor(accountId);
-      if (subscriptions.length === 0) continue;
-      const config = vapidConfig();
-      if (!config) {
-        console.error(
-          `KID-480 push configured=false: VAPID keys missing, ${subscriptions.length} subscription(s) for account=${accountId} skipped (ref=${data.ref})`
-        );
-        continue;
-      }
-      const { title, body } = await pushCopyFor(accountId, data.kind, data.payload);
-      const payload: PushPayload = {
-        title,
-        body,
-        icon: "/brand-icon.svg",
-        url: pushDeepUrl(data.kind, data.payload),
-        tag: data.ref,
+      const devices = await pushDevicesFor(accountId);
+      if (subscriptions.length === 0 && devices.length === 0) continue;
+      let attempt = 0;
+      // Copy + deep link are computed at most once per account across both
+      // stacks (web-push and native share the same localized push payload).
+      let payloadPromise: Promise<PushPayload> | null = null;
+      const ensurePayload = (): Promise<PushPayload> => {
+        if (!payloadPromise) {
+          payloadPromise = (async () => {
+            const { title, body } = await pushCopyFor(accountId, data.kind, data.payload);
+            return {
+              title,
+              body,
+              icon: "/brand-icon.svg",
+              url: pushDeepUrl(data.kind, data.payload, roleById.get(accountId)),
+              tag: data.ref,
+            };
+          })();
+        }
+        return payloadPromise;
       };
-      for (const subscription of subscriptions) {
-        try {
-          await sender({ subscription, payload: JSON.stringify(payload), config });
-          delivered += 1;
-        } catch (err) {
-          if (isStaleSubscriptionError(err)) {
-            // The browser is gone/unsubscribed: drop the row so future sends
-            // don't retry dead endpoints forever.
-            await removePushSubscription(accountId, String(subscription.endpoint));
-          } else {
-            console.error(`KID-480 push send failed (endpoint ends ...${String(subscription.endpoint).slice(-16)}, ref=${data.ref}):`, err);
+
+      if (subscriptions.length > 0) {
+        if (!vapid) {
+          console.error(
+            `KID-480 push configured=false: VAPID keys missing, ${subscriptions.length} subscription(s) for account=${accountId} skipped (ref=${data.ref})`
+          );
+          // KID-2647: the parent was subscribed and reachable in principle, so
+          // this is an honest failed delivery attempt — record it.
+          attempt = 1;
+          await recordPushDelivery({
+            instituteId: data.instituteId ?? null,
+            accountId,
+            activity: data.activity,
+            kind: data.kind,
+            ref: data.ref,
+            attempt,
+            outcome: "failed",
+            lastError: "vapid_not_configured",
+          });
+        } else {
+          const payload = await ensurePayload();
+          for (const subscription of subscriptions) {
+            attempt += 1;
+            try {
+              await sender({ subscription, payload: JSON.stringify(payload), config: vapid });
+              delivered += 1;
+              await recordPushDelivery({
+                instituteId: data.instituteId ?? null,
+                accountId,
+                activity: data.activity,
+                kind: data.kind,
+                ref: data.ref,
+                attempt,
+                outcome: "delivered",
+              });
+            } catch (err) {
+              if (isStaleSubscriptionError(err)) {
+                // The browser is gone/unsubscribed: drop the row so future sends
+                // don't retry dead endpoints forever.
+                await removePushSubscription(accountId, String(subscription.endpoint));
+              } else {
+                console.error(`KID-480 push send failed (endpoint ends ...${String(subscription.endpoint).slice(-16)}, ref=${data.ref}):`, err);
+              }
+              // KID-2647: a failed send is still an attempt — including the
+              // stale-subscription 404/410, which is a delivery failure from the
+              // center's side until the parent re-subscribes.
+              await recordPushDelivery({
+                instituteId: data.instituteId ?? null,
+                accountId,
+                activity: data.activity,
+                kind: data.kind,
+                ref: data.ref,
+                attempt,
+                outcome: "failed",
+                lastError: shortPushError(err),
+              });
+            }
           }
+        }
+      }
+
+      // KID-2640: native app tokens. Each registered device is one attempt;
+      // FCM (Android) and APNs (iOS) are selected by the row's platform.
+      for (const device of devices) {
+        const platform: "android" | "ios" = String(device.platform) === "ios" ? "ios" : "android";
+        const token = String(device.token ?? "");
+        if (!token) continue;
+        const config = platform === "android" ? fcm : apns;
+        if (!config) {
+          const reason = platform === "android" ? "fcm_not_configured" : "apns_not_configured";
+          console.error(
+            `KID-2640 native push configured=false: ${reason}, account=${accountId} skipped (ref=${data.ref})`
+          );
+          attempt += 1;
+          await recordPushDelivery({
+            instituteId: data.instituteId ?? null,
+            accountId,
+            activity: data.activity,
+            kind: data.kind,
+            ref: data.ref,
+            attempt,
+            outcome: "failed",
+            lastError: reason,
+          });
+          continue;
+        }
+        attempt += 1;
+        try {
+          const payload = await ensurePayload();
+          if (opts.nativeSender) {
+            await opts.nativeSender({ platform, token, payload, config });
+          } else if (platform === "android") {
+            await sendFcmMessage(config as FcmConfig, token, payload);
+          } else {
+            await sendApnsMessage(config as ApnsConfig, token, payload);
+          }
+          delivered += 1;
+          await recordPushDelivery({
+            instituteId: data.instituteId ?? null,
+            accountId,
+            activity: data.activity,
+            kind: data.kind,
+            ref: data.ref,
+            attempt,
+            outcome: "delivered",
+          });
+        } catch (err) {
+          if (isStaleNativeTokenError(platform, err)) {
+            // Provider says the token is dead (uninstalled / re-registered):
+            // drop the registry row so future sends don't retry it forever.
+            await removePushDeviceByToken(platform, token);
+          } else {
+            console.error(
+              `KID-2640 native push send failed (platform=${platform}, account=${accountId}, ref=${data.ref}):`,
+              err
+            );
+          }
+          await recordPushDelivery({
+            instituteId: data.instituteId ?? null,
+            accountId,
+            activity: data.activity,
+            kind: data.kind,
+            ref: data.ref,
+            attempt,
+            outcome: "failed",
+            lastError: shortPushError(err),
+          });
         }
       }
     } catch (err) {

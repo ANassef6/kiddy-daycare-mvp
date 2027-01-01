@@ -38,3 +38,18 @@ node scripts/generate-pg-migrations.mjs
 
 `tests/unit/kid2571-pg-migrations-embedded.test.ts` fails when the mirror drifts
 from this directory.
+
+## KID-2640 duplicate-prefix cleanup (2026-12-29)
+
+Two migrations merged to staging on 2026-12-29 reused prefixes already
+recorded in production (`0065_kid2552`, `0065_kid2566`, `0066_kid2554`).
+They had not reached production yet, so the new files were renumbered
+order-preserving (contents unchanged, both idempotent):
+
+| Old file | New file |
+| --- | --- |
+| `0065_kid2644_reminders.sql` | `0075_kid2644_reminders.sql` |
+| `0066_kid2647_push_delivery.sql` | `0076_kid2647_push_delivery.sql` |
+
+`0077_kid2640_push_device.sql` (native push device registry) follows them.
+The mirror `lib/pg-migrations.generated.ts` was regenerated.

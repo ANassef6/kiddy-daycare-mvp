@@ -6,6 +6,7 @@ import {
   isChildVisibleToAccount,
   todayStatus,
   reportFor,
+  attendanceHistoryForChild,
   listContacts,
   newsfeedForChild,
   incidentsForChild,
@@ -30,9 +31,14 @@ import ClosingDayBanner from "@/components/ClosingDayBanner";
 import Avatar from "@/components/Avatar";
 import NewsfeedLikeButton from "@/components/NewsfeedLikeButton";
 import NewsfeedEngagement from "@/components/NewsfeedEngagement";
+import ExpandableText from "@/components/ExpandableText";
 import ContactBadges from "@/components/ContactBadges";
 import DailyReportDateNav from "@/components/DailyReportDateNav";
 import Attribution from "@/components/Attribution";
+import MediaUploadForm from "@/components/MediaUploadForm";
+import { mediaUploadLabels } from "@/lib/media-i18n";
+import { MAX_PHOTO_UPLOAD_BYTES } from "@/lib/media-limits";
+import { MAX_PAYMENT_PROOF_BYTES } from "@/lib/payment-proof";
 import { getBranding } from "@/lib/theme";
 import { firstInstituteId } from "@/lib/helpers";
 import { DEFAULT_CURRENCY } from "@/lib/currency";
@@ -213,7 +219,7 @@ export default async function ChildDetailPage(
   const showBus = !!bus && !busStale;
   const busPhase = showBus ? busPhaseForCount(Number(bus!.day_count ?? 0)) : null;
   const onBus = showBus ? String(bus!.type) === "on" : false;
-  const [report, contacts, feed, incidents, statuses, invoices, media, viewerRow] = await Promise.all([
+  const [report, contacts, feed, incidents, statuses, invoices, media, viewerRow, attendanceHistory] = await Promise.all([
     reportFor(child.id, reportDate),
     listContacts(child.id),
     newsfeedForChild(child.id, session.accountId),
@@ -228,6 +234,10 @@ export default async function ChildDetailPage(
     // this child. The child access gate above already authorized the viewer.
     requestIid ? listMedia(requestIid, child.id) : Promise.resolve([]),
     queryGet("SELECT full_name FROM account WHERE id = ?", session.accountId),
+    // KID-2651: the selected day's check-in/out ledger, same source the staff
+    // daily-tab history card reads. The KID-372 gate above already
+    // authorized this child for the viewer.
+    attendanceHistoryForChild(String(child.id), { from: reportDate, to: reportDate }),
   ]);
   const currentUser = {
     id: String(session.accountId),
@@ -426,11 +436,23 @@ export default async function ChildDetailPage(
             </div>
             <button className="btn btn-primary" type="submit">{t("profile.saveChanges")}</button>
           </form>
-          <form action={uploadOwnChildPhotoAction} className="mt-3" style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+          {/* KID-2650: the same MediaUploadForm wrapper every other photo
+              path uses — phone photos are resized/re-encoded on the device
+              and stream to private storage, so a 6 MB+ camera shot no longer
+              dies inside the 6 MB server-action body limit with no visible
+              error. The server action keeps its multipart fallback. */}
+          <MediaUploadForm
+            action={uploadOwnChildPhotoAction}
+            maxImageBytes={MAX_PHOTO_UPLOAD_BYTES}
+            labels={mediaUploadLabels(dict)}
+            className="mt-3"
+            style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}
+            directUpload={{ purpose: "photo", entityType: "child", entityId: String(child.id) }}
+          >
             <input type="hidden" name="childId" value={String(child.id)} />
             <input className="input" type="file" name="file" accept="image/*" required style={{ maxWidth: 260 }} />
             <button className="btn btn-ghost small" type="submit">{child.photo_url ? t("profile.changePhoto") : t("profile.addPhoto")}</button>
-          </form>
+          </MediaUploadForm>
           {child.photo_url && (
             <form action={removeOwnChildPhotoAction} className="mt-2">
               <input type="hidden" name="childId" value={String(child.id)} />
@@ -474,6 +496,40 @@ export default async function ChildDetailPage(
           pickDate: t("child.reportPickDate"),
         }}
       />
+      {/* KID-2651: the selected day's check-in/out in the daily report section
+          — a check-in never creates or populates the staff-written
+          daily_report row, so the ledger is read directly here (same source
+          the staff history card uses). Parent-appropriate content only:
+          in/out labels and center-local times; no staff metadata (no geofence
+          override flags, no recorder names). */}
+      <div className="card mb-2">
+        <p className="subtitle" style={{ margin: 0 }}>{t("child.attendanceTitle")}</p>
+        {attendanceHistory.length === 0 ? (
+          <p className="muted small mt-2">{t("child.attendanceNone")}</p>
+        ) : (
+          <div className="mt-3" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            {attendanceHistory.map((e: any) => {
+              const isIn = String(e.type) === "in";
+              const autoOut = !isIn && String(e.source) === "auto_end_of_day";
+              const timeLabel = fmtTimeFor(locale, e.recorded_at, timeZone) || "—";
+              return (
+                <div className="list-item small" key={String(e.id)}>
+                  <span className={`badge ${isIn ? "badge-green" : "badge-gray"}`}>
+                    {t(isIn ? "attendance.historyIn" : "attendance.historyOut")}
+                  </span>
+                  <div>
+                    <strong>
+                      {isIn
+                        ? t("attendees.checkedInAt", { time: timeLabel })
+                        : t(autoOut ? "attendees.autoCheckedOutAt" : "attendees.checkedOutAt", { time: timeLabel })}
+                    </strong>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
       {report ? (
         <div className="card">
           {report.mood && (
@@ -566,7 +622,17 @@ export default async function ChildDetailPage(
                       ) : null}
                     </div>
                   )}
-                  <form action={uploadPaymentProofAction}>
+                  {/* KID-2650: the payment-proof form joins the shared media
+                      pipeline — image proofs compress on the device, PDFs and
+                      everything else keep the 5 MB proof cap, and a failure
+                      shows as a form error instead of a silent no-op. */}
+                  <MediaUploadForm
+                    action={uploadPaymentProofAction}
+                    maxImageBytes={MAX_PAYMENT_PROOF_BYTES}
+                    maxFileBytes={MAX_PAYMENT_PROOF_BYTES}
+                    labels={mediaUploadLabels(dict)}
+                    directUpload={{ purpose: "proof", entityType: "billing", entityId: String(b.id) }}
+                  >
                     <input type="hidden" name="childId" value={String(child.id)} />
                     <input type="hidden" name="billingId" value={String(b.id)} />
                     <label className="label small">{t("child.payProofUpload")}</label>
@@ -575,7 +641,7 @@ export default async function ChildDetailPage(
                         className="input"
                         name="file"
                         type="file"
-                        accept=".png,.jpg,.jpeg,.pdf,image/png,image/jpeg,application/pdf"
+                        accept=".png,.jpg,.jpeg,.webp,.pdf,image/png,image/jpeg,image/webp,application/pdf"
                         required
                         style={{ maxWidth: 260 }}
                       />
@@ -589,7 +655,7 @@ export default async function ChildDetailPage(
                         {b.payment_proof_url ? t("child.payProofReplace") : t("child.payProofUpload")}
                       </button>
                     </div>
-                  </form>
+                  </MediaUploadForm>
                 </div>
               )}
             </div>
@@ -613,7 +679,7 @@ export default async function ChildDetailPage(
                 dict={dict}
               />
             </div>
-            <p className="mt-2">{post.body}</p>
+            <ExpandableText className="mt-2" text={post.body} seeMore={t("common.seeMore")} seeLess={t("common.seeLess")} />
             {post.media_url && <img src={feedMediaSrcs.get(String(post.media_url)) ?? ""} alt="" style={{ width: "100%", maxHeight: 360, objectFit: "cover", borderRadius: 8, marginTop: 10 }} />}
             {/* KID-2590 fix: the child profile feed shows likers, comments and
                 the inline composer beneath each post, collapsible in place. */}

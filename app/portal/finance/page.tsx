@@ -8,10 +8,19 @@ import { DEFAULT_CURRENCY, normalizeCurrency } from "@/lib/currency";
 import { recordToolUsage } from "@/lib/tool-usage";
 import { i18nForAccount } from "@/lib/i18n-session";
 import { tr } from "@/lib/i18n";
+import { isOwnerRole } from "@/lib/role";
+import { submitExpenseAction } from "@/lib/actions";
+import {
+  currentMonthKey,
+  ensureDefaultExpenseCategories,
+  listBranches,
+  listExpenseCategories,
+  listExpenses,
+} from "@/lib/expenses";
 
 export const dynamic = "force-dynamic";
 
-const TAB_IDS = ["invoices", "payers", "payouts", "payments", "deposits", "schedules", "reports"] as const;
+const TAB_IDS = ["invoices", "payers", "payouts", "payments", "deposits", "schedules", "reports", "expenses"] as const;
 const STATUS_KEYS = ["paid", "outstanding", "due", "past-due", "cancelled", "partially-paid", "in-process"] as const;
 
 function money(v: unknown, currency: string): string {
@@ -31,7 +40,7 @@ function amountValue(b: any): number {
 // data model doesn't cover payouts/deposits/schedules yet.
 export default async function PortalFinancePage(
   props: {
-    searchParams?: Promise<{ tab?: string; q?: string; status?: string; to?: string; from?: string }>;
+    searchParams?: Promise<{ tab?: string; q?: string; status?: string; to?: string; from?: string; expense?: string; expenseError?: string }>;
   }
 ) {
   const searchParams = await props.searchParams;
@@ -46,7 +55,23 @@ export default async function PortalFinancePage(
   const centerCurrency = normalizeCurrency(center?.default_currency, DEFAULT_CURRENCY);
   const bills = await listInstituteBilling(instituteId);
 
+  // KID-2642: staff-side expense submission intake data. A submitter sees
+  // ONLY their own submissions — the ledger and the profit numbers stay
+  // owner-only (/portal/profit).
   const tab = (TAB_IDS.find((t) => t === searchParams?.tab) ?? "invoices") as (typeof TAB_IDS)[number];
+  // KID-2642: the submission tab is staff-side only — the owner works in the
+  // profit view; the tab never renders for them.
+  const showExpensesTab = !isOwnerRole(session.role) && tab === "expenses";
+  let submitBranches: Awaited<ReturnType<typeof listBranches>> = [];
+  let submitCategories: Awaited<ReturnType<typeof listExpenseCategories>> = [];
+  let mySubmissions: Awaited<ReturnType<typeof listExpenses>> = [];
+  if (showExpensesTab) {
+    await ensureDefaultExpenseCategories(instituteId);
+    submitBranches = await listBranches(instituteId);
+    submitCategories = await listExpenseCategories(instituteId);
+    mySubmissions = await listExpenses(instituteId, { submittedBy: session.accountId });
+  }
+
   const q = (searchParams?.q ?? "").toLowerCase();
   const statusFilter = searchParams?.status ?? "";
 
@@ -67,6 +92,8 @@ export default async function PortalFinancePage(
     deposits: tr(dict, "finance.tabDeposits"),
     schedules: tr(dict, "finance.tabSchedules"),
     reports: tr(dict, "finance.tabReports"),
+    // KID-2642: the staff-side submission tab (owner uses the profit view).
+    ...(isOwnerRole(session.role) ? {} : { expenses: tr(dict, "finance.tabExpenses") }),
   };
   const STATUS_LABEL: Record<string, string> = {
     paid: tr(dict, "finance.statusPaid"),
@@ -77,7 +104,21 @@ export default async function PortalFinancePage(
     "partially-paid": tr(dict, "finance.statusPartiallyPaid"),
     "in-process": tr(dict, "finance.statusInProcess"),
   };
-  const STATUS_TONE: Record<string, string> = {
+  // KID-2642: localized refusals for the submission form (mirrors the store's
+// error codes + the receipt upload boundary errors).
+const EXPENSE_SUBMIT_ERRORS: Record<string, string> = {
+  "month-locked": "profit.errMonthLocked",
+  "expense-date": "profit.errExpense",
+  "expense-amount": "profit.errExpense",
+  "expense-category": "profit.errExpense",
+  "expense-branch": "profit.errExpense",
+  "expense-method": "profit.errExpense",
+  receiptType: "profit.errReceiptType",
+  receiptSize: "profit.errReceiptSize",
+  receiptUpload: "profit.errReceiptUpload",
+};
+
+const STATUS_TONE: Record<string, string> = {
     paid: "badge-green",
     outstanding: "badge-gray",
     due: "badge",
@@ -121,7 +162,7 @@ export default async function PortalFinancePage(
       <p className="subtitle">{tr(dict, "finance.subtitle", { currency: centerCurrency })}</p>
 
       <div className="row" style={{ gap: 6, flexWrap: "wrap", marginBottom: 16, borderBottom: "2px solid var(--color-border)" }}>
-        {TAB_IDS.map((t) => (
+        {TAB_IDS.filter((t) => t !== "expenses" || showExpensesTab).map((t) => (
           <Link
             key={t}
             href={`/portal/finance?tab=${t}`}
@@ -251,6 +292,102 @@ export default async function PortalFinancePage(
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {showExpensesTab && (
+        <div className="card mt-4">
+          <h3 className="subtitle">{tr(dict, "finance.expenseSubmitTitle")}</h3>
+          <p className="muted small">{tr(dict, "finance.expenseSubmitNote")}</p>
+          {searchParams?.expenseError ? (
+            <div className="banner-error small mt-2" role="status">
+              {tr(dict, EXPENSE_SUBMIT_ERRORS[String(searchParams.expenseError)] ?? "finance.errExpenseSubmit")}
+            </div>
+          ) : null}
+          {searchParams?.expense === "submitted" ? (
+            <div className="banner-success small mt-2" role="status">{tr(dict, "finance.expenseSubmitted")}</div>
+          ) : null}
+
+          <form action={submitExpenseAction} className="col mt-3" style={{ gap: 10 }}>
+            <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 10 }}>
+              <label className="col small">{tr(dict, "profit.date")}
+                <input type="date" name="expenseDate" required defaultValue={await currentMonthKey(instituteId) + "-01"} className="input" />
+              </label>
+              <label className="col small">{tr(dict, "profit.branch")}
+                <select name="branchId" className="select">
+                  {submitBranches.map((b) => <option key={String(b.id)} value={String(b.id)}>{String(b.name)}</option>)}
+                </select>
+              </label>
+              <label className="col small">{tr(dict, "profit.category")}
+                <select name="categoryId" className="select">
+                  {submitCategories.filter((c) => String(c.kind) !== "income").map((c) => (
+                    <option key={String(c.id)} value={String(c.id)}>{String(c.name)}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="col small">{tr(dict, "profit.vendor")}
+                <input name="vendor" maxLength={200} className="input" />
+              </label>
+              <label className="col small">{tr(dict, "profit.amount")}
+                <input name="amount" inputMode="decimal" required className="input" />
+              </label>
+              <label className="col small">{tr(dict, "profit.vat")}
+                <input name="vat" inputMode="decimal" className="input" />
+              </label>
+              <label className="col small">{tr(dict, "profit.paidFrom")}
+                <select name="paymentMethod" className="select">
+                  <option value="cash">{tr(dict, "profit.methodCash")}</option>
+                  <option value="bank">{tr(dict, "profit.methodBank")}</option>
+                  <option value="wallet">{tr(dict, "profit.methodWallet")}</option>
+                </select>
+              </label>
+              <label className="col small">{tr(dict, "profit.paid")}
+                <select name="paid" className="select">
+                  <option value="0">{tr(dict, "profit.unpaid")}</option>
+                  <option value="1">{tr(dict, "profit.paid")}</option>
+                </select>
+              </label>
+              <label className="col small">{tr(dict, "profit.receipt")}
+                <input type="file" name="receipt" accept="image/png,image/jpeg,application/pdf" className="input" />
+              </label>
+            </div>
+            <label className="col small">{tr(dict, "profit.note")}
+              <input name="note" maxLength={1000} className="input" />
+            </label>
+            <div><button className="btn btn-primary small" type="submit">{tr(dict, "profit.save")}</button></div>
+          </form>
+
+          <h3 className="subtitle mt-4">{tr(dict, "finance.expenseMine")}</h3>
+          {mySubmissions.length === 0 ? (
+            <p className="muted small">{tr(dict, "finance.expenseNone")}</p>
+          ) : (
+            <table className="data table-wide mt-2">
+              <thead>
+                <tr>
+                  <th>{tr(dict, "profit.date")}</th>
+                  <th>{tr(dict, "profit.category")}</th>
+                  <th>{tr(dict, "profit.vendor")}</th>
+                  <th>{tr(dict, "profit.amount")}</th>
+                  <th>{tr(dict, "profit.status")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {mySubmissions.map((e) => (
+                  <tr key={String(e.id)}>
+                    <td className="small">{String(e.expense_date)}</td>
+                    <td className="small">{String(e.category_name ?? "—")}</td>
+                    <td className="small">{String(e.vendor ?? "—")}</td>
+                    <td className="small"><strong>{money(Number(e.amount_cents), String(e.currency ?? centerCurrency))}</strong></td>
+                    <td>
+                      <span className={`badge ${String(e.status) === "approved" ? "badge-green" : String(e.status) === "voided" ? "badge-gray" : "badge-amber"}`}>
+                        {tr(dict, String(e.status) === "approved" ? "profit.statusApproved" : String(e.status) === "voided" ? "profit.statusVoided" : "profit.statusPending")}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
         </div>
       )}
 

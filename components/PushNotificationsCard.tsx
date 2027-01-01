@@ -1,6 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import {
+  pushKeyMatches,
+  syncPushSubscription,
+  urlBase64ToUint8Array,
+} from "@/lib/push-client";
+import {
+  enableNativePush,
+  nativePushPermission,
+  nativePushPlatform,
+} from "@/lib/native-push-client";
 
 // KID-480: parent settings card for web push permission + subscription, and
 // the in-app notification sound opt-out. Degrades cleanly per device:
@@ -19,22 +29,20 @@ type Labels = {
   notConfigured: string;
   testButton: string;
   testSent: string;
+  stale?: string;
   soundLabel: string;
   soundHint: string;
 };
 
-type PushState = "unsupported" | "not-configured" | "default" | "denied" | "subscribed";
+type PushState =
+  | "unsupported"
+  | "not-configured"
+  | "default"
+  | "denied"
+  | "stale"
+  | "subscribed";
 
 const SOUND_KEY = "kiddy:notificationSound";
-
-function urlBase64ToUint8Array(base64String: string): Uint8Array {
-  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
-  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
-  const raw = window.atob(base64);
-  const output = new Uint8Array(raw.length);
-  for (let i = 0; i < raw.length; i += 1) output[i] = raw.charCodeAt(i);
-  return output;
-}
 
 export default function PushNotificationsCard({
   labels,
@@ -48,8 +56,37 @@ export default function PushNotificationsCard({
   const [hint, setHint] = useState("");
   const [soundOn, setSoundOn] = useState(true);
   const [tested, setTested] = useState(false);
+  // KID-2640: inside the Capacitor shell web-push cannot work — the card
+  // switches to the native FCM/APNs permission state instead.
+  const [nativeMode, setNativeMode] = useState(false);
+  const [nativeState, setNativeState] = useState<
+    "checking" | "default" | "enabled" | "denied" | "unsupported"
+  >("checking");
 
   useEffect(() => {
+    if (typeof window !== "undefined") {
+      try {
+        setSoundOn(window.localStorage.getItem(SOUND_KEY) !== "off");
+      } catch {
+        // Private mode: default on.
+      }
+    }
+    if (nativePushPlatform()) {
+      setNativeMode(true);
+      void (async () => {
+        const permission = await nativePushPermission();
+        setNativeState(
+          permission === "granted"
+            ? "enabled"
+            : permission === "denied"
+              ? "denied"
+              : permission === "prompt"
+                ? "default"
+                : "unsupported"
+        );
+      })();
+      return;
+    }
     const supported =
       typeof window !== "undefined" &&
       "serviceWorker" in navigator &&
@@ -59,7 +96,6 @@ export default function PushNotificationsCard({
       setState("unsupported");
       return;
     }
-    setSoundOn(window.localStorage.getItem(SOUND_KEY) !== "off");
     const permission = Notification.permission;
     if (permission === "denied") {
       setState("denied");
@@ -85,7 +121,22 @@ export default function PushNotificationsCard({
         }
         const reg = await navigator.serviceWorker.getRegistration("/");
         const existing = await reg?.pushManager.getSubscription();
-        setState(existing ? "subscribed" : "default");
+        if (!existing) {
+          setState("default");
+          return;
+        }
+        // KID-2618: a subscription tied to a different VAPID key cannot be
+        // pushed to by this server; force a re-subscribe with the current key.
+        if (!pushKeyMatches(existing, String(keyData.publicKey ?? ""))) {
+          setState("stale");
+          return;
+        }
+        setState("subscribed");
+        // KID-2618: repair a missing server row (e.g. after a host moved
+        // between deployments) without asking the parent to toggle anything.
+        void syncPushSubscription(existing).then((ok) => {
+          if (!ok) console.warn("KID-2618 push subscription sync did not complete");
+        });
       } catch (err) {
         console.error("KID-480 push card init failed:", err);
         setState("not-configured");
@@ -110,6 +161,12 @@ export default function PushNotificationsCard({
       }
       const reg = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
       await navigator.serviceWorker.ready;
+      // KID-2618: an old-key or stale subscription must be dropped before a
+      // fresh subscribe with the current VAPID key.
+      const previous = await reg.pushManager.getSubscription();
+      if (previous) {
+        await previous.unsubscribe().catch((err) => console.error("KID-2618 stale subscription unsubscribe failed:", err));
+      }
       const sub = await reg.pushManager.subscribe({
         userVisibleOnly: true,
         applicationServerKey: urlBase64ToUint8Array(publicKey) as unknown as BufferSource,
@@ -154,6 +211,25 @@ export default function PushNotificationsCard({
     }
   }, []);
 
+  const enableNative = useCallback(async () => {
+    setBusy(true);
+    setHint("");
+    try {
+      const status = await enableNativePush();
+      setNativeState(
+        status === "granted"
+          ? "enabled"
+          : status === "denied"
+            ? "denied"
+            : status === "unsupported"
+              ? "unsupported"
+              : "default"
+      );
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
   const sendTest = useCallback(async () => {
     setBusy(true);
     setHint("");
@@ -185,17 +261,19 @@ export default function PushNotificationsCard({
     <div className={className} data-testid="push-notifications-card">
       <h3 className="subtitle">{labels.title}</h3>
       <p className="small muted">{labels.hint}</p>
-      {state === "unsupported" && <p className="small">{labels.unsupported}</p>}
-      {state === "not-configured" && <p className="small">{labels.notConfigured}</p>}
-      {state === "denied" && <p className="small">{labels.denied}</p>}
-      {(state === "default" || state === "subscribed") && (
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-          {state === "default" ? (
-            <button type="button" className="btn btn-primary" disabled={busy} onClick={subscribe}>
-              {labels.enable}
-            </button>
-          ) : (
-            <>
+      {nativeMode ? (
+        <div data-testid="push-native-state">
+          {nativeState === "unsupported" && <p className="small">{labels.unsupported}</p>}
+          {nativeState === "denied" && <p className="small">{labels.denied}</p>}
+          {nativeState === "default" && (
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+              <button type="button" className="btn btn-primary" disabled={busy} onClick={enableNative}>
+                {labels.enable}
+              </button>
+            </div>
+          )}
+          {nativeState === "enabled" && (
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
               <span className="small" style={{ fontWeight: 700 }}>
                 {labels.enabled}
               </span>
@@ -207,12 +285,46 @@ export default function PushNotificationsCard({
                   {labels.testSent}
                 </span>
               )}
-              <button type="button" className="btn btn-ghost small" disabled={busy} onClick={unsubscribe}>
-                {labels.disable}
-              </button>
-            </>
+            </div>
           )}
         </div>
+      ) : (
+        <>
+          {state === "unsupported" && <p className="small">{labels.unsupported}</p>}
+          {state === "not-configured" && <p className="small">{labels.notConfigured}</p>}
+          {state === "denied" && <p className="small">{labels.denied}</p>}
+          {state === "stale" && (
+            <p className="small" role="status">
+              {labels.stale ?? labels.enable}
+            </p>
+          )}
+          {(state === "default" || state === "stale" || state === "subscribed") && (
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+              {state === "default" || state === "stale" ? (
+                <button type="button" className="btn btn-primary" disabled={busy} onClick={subscribe}>
+                  {labels.enable}
+                </button>
+              ) : (
+                <>
+                  <span className="small" style={{ fontWeight: 700 }}>
+                    {labels.enabled}
+                  </span>
+                  <button type="button" className="btn btn-ghost small" disabled={busy} onClick={sendTest}>
+                    {labels.testButton}
+                  </button>
+                  {tested && (
+                    <span className="small" role="status">
+                      {labels.testSent}
+                    </span>
+                  )}
+                  <button type="button" className="btn btn-ghost small" disabled={busy} onClick={unsubscribe}>
+                    {labels.disable}
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+        </>
       )}
       {hint && (
         <p className="small muted" role="alert">

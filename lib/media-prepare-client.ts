@@ -13,6 +13,7 @@ import {
   IMAGE_QUALITY,
   IMAGE_TARGET_BYTES,
   MAX_IMAGE_EDGE,
+  MAX_SERVER_ACTION_FALLBACK_BYTES,
   MAX_VIDEO_DURATION_SECONDS,
   MAX_VIDEO_UPLOAD_BYTES,
   formatBytes,
@@ -38,7 +39,7 @@ export type MediaPrepareLabels = {
 };
 
 export type MediaDirectUpload = {
-  purpose: "photo" | "proof" | "contract" | "drive" | "newsfeed" | "message" | "event";
+  purpose: "photo" | "proof" | "contract" | "drive" | "newsfeed" | "message" | "event" | "observation";
   entityType?: string;
   entityId?: string;
   /** The file input's name. Defaults to "file". */
@@ -193,6 +194,13 @@ export async function prepareMediaFormData(
         out.append(`${targetField}Ref`, direct.ref);
         out.append(`${targetField}Name`, file.name);
         return;
+      }
+      // KID-2618: never fall back to a multipart body the server action
+      // cannot accept (Next caps server actions at 6 MB, so a real video
+      // would 413 and replace the page with the error boundary). Show a
+      // retryable error on the form instead.
+      if (file.size > MAX_SERVER_ACTION_FALLBACK_BYTES) {
+        throw new Error(direct.reason || "direct upload failed");
       }
       console.warn("KID-2453 direct upload unavailable, using the server path:", direct.reason);
     }

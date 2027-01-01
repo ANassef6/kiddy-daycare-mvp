@@ -125,12 +125,10 @@ versionCode 7):
   (see table above), and Google's Digital Asset Links verifier reports
   `linked: true` for both candidate fingerprints.
 
-Remaining manual check on the founder/QA phone with the Play closed-track
-build: open the installed Sunshine Daycare app from the Play testing link, sign
-in with an existing Sunshine account (credentials unchanged by the clone), and
-confirm there is no URL bar and the standalone app UI fills the screen. If a
-URL bar appears while `assetlinks:check` still returns `linked: true`,
-force-stop Chrome / clear its verified-links cache and retry.
+Phone confirmation: the founder/QA confirmation card "Confirm the Sunshine Play
+app on staging" was accepted on 2026-12-23T21:56Z, confirming that on the Play
+closed-track build the Sunshine Daycare app opens full-screen (no browser bar)
+and signs in.
 
 ## Flip-back runbook (Google production-access review window)
 

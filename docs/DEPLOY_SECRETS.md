@@ -65,6 +65,23 @@ A production build fails without the pair unless the build explicitly sets
 `node scripts/verify-chatwoot-bundle.mjs <deployed host>` and require exit 0
 before sign-off. Full details: `docs/CHATWOOT_WIDGET.md`.
 
+## Native push secrets (KID-2640)
+
+Capacitor native push reads provider credentials from Worker secrets (never the
+repo or build env): `FCM_SERVICE_ACCOUNT_JSON` (Firebase service-account JSON,
+raw or base64) sends Android notifications through FCM HTTP v1. APNs keys
+(`APNS_KEY_P8`, `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_BUNDLE_ID`,
+`APNS_ENVIRONMENT`) are added with the iOS app in P3. Set them out of band:
+
+```sh
+printf '%s' "<service-account-json>" | npx wrangler secret put FCM_SERVICE_ACCOUNT_JSON --env staging
+```
+
+The Android build needs `android/app/google-services.json` separately: store
+its base64 as a secret and run `npm run android:google-services` before
+`npx cap sync android`. The file is gitignored. Full console steps and the
+graceful-degrade behavior live in `docs/PUSH_NOTIFICATIONS.md`.
+
 ## One-page checklist for a production deploy
 
 1. `openssl rand -base64 48` → `SESSION_SECRET` (fresh value; rotating the

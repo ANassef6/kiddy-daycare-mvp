@@ -6,6 +6,11 @@
 import { GENERIC_SKIN, brandingForRequestHost, manifestForBranding } from "@/lib/manifest";
 
 export const dynamic = "force-dynamic";
+// KID-2617: the manifest and fallback icon are pure functions of the request
+// host (never the session), so browsers/CDN may cache them briefly. This keeps
+// repeated PWA asset fetches off the Workers CPU budget; a brand change is
+// still visible within the same 5-minute window as /api/branding.
+const publicCache = "public, max-age=300, s-maxage=300, stale-while-revalidate=3600";
 
 export async function GET() {
   try {
@@ -13,7 +18,7 @@ export async function GET() {
     return Response.json(manifestForBranding(branding), {
       headers: {
         "Content-Type": "application/manifest+json; charset=utf-8",
-        "Cache-Control": "no-store",
+        "Cache-Control": publicCache,
       },
     });
   } catch (err) {

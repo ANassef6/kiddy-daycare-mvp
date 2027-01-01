@@ -43,7 +43,7 @@ beforeEach(async () => {
 });
 
 describe("tool registry (KID-481)", () => {
-  it("has the 21 stable keys including every tool named in the deliverable", () => {
+  it("has the 22 stable keys including every tool named in the deliverable", () => {
     expect([...TOOL_KEYS].sort()).toEqual(
       [
         "dashboard",
@@ -67,6 +67,7 @@ describe("tool registry (KID-481)", () => {
         "drive",
         "enhancements",
         "billing",
+        "profit",
       ].sort()
     );
   });

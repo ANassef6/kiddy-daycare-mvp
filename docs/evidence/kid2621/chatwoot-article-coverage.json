@@ -1,0 +1,38 @@
+{
+  "portal": "help-center",
+  "fetchedAt": "2026-12-24",
+  "locales": {
+    "en": {
+      "published": 49,
+      "total": 49,
+      "categories": [
+        "parents",
+        "public",
+        "staff-and-admin"
+      ],
+      "byCategory": {
+        "parents": 14,
+        "public": 6,
+        "staff-and-admin": 29
+      }
+    },
+    "ar": {
+      "published": 49,
+      "total": 49,
+      "categories": [
+        "parents-ar",
+        "public-ar",
+        "staff-and-admin-ar"
+      ],
+      "byCategory": {
+        "parents-ar": 14,
+        "public-ar": 6,
+        "staff-and-admin-ar": 29
+      }
+    }
+  },
+  "pairs": 49,
+  "missingArForEn": [],
+  "missingEnForAr": [],
+  "pairing": "KID-2445 paired EN/AR articles (slug suffix normalized check_in -> check-in)"
+}

@@ -58,6 +58,8 @@ export const en = {
     none: "None",
     all: "All",
     view: "View",
+    seeMore: "See more",
+    seeLess: "See less",
     search: "Search",
     loading: "Loading…",
     loadFailed: "Could not load. Try again.",
@@ -99,6 +101,7 @@ export const en = {
     newsFeed: "News feed",
     calendar: "Calendar",
     parentDrive: "Parent drive",
+    reminders: "Reminders",
     children: "Children",
     childProfile: "Child profile",
     attendance: "Attendance",
@@ -120,6 +123,8 @@ export const en = {
     finance: "Finance",
     accountBilling: "Account billing",
     enhancements: "Enhancements requests",
+    // KID-2642: the owner-only profit view (never a grantable role).
+    ownerProfit: "Owner profit view",
     supplies: "Supplies",
     settings: "Settings",
     // KID-2568: the sidebar Settings group (owner + admin only) after Tools.
@@ -241,6 +246,10 @@ export const en = {
     staffOnDuty: "Staff on duty today",
     noStaffScheduled: "No staff scheduled for today.",
     viewStaffSchedule: "View staff schedule",
+    // KID-2644: owner dashboard activation-rate card (admin only).
+    parentActivation: "Parent activation",
+    activatePrompt: "No parent activated yet — share an invite code before the first day.",
+    openReminders: "Open reminders",
   },
   attendees: {
     attendance: "Attendance",
@@ -286,6 +295,10 @@ export const en = {
     // KID-472 item 4: parent-side past-day navigation of the daily report.
     reportForDate: "Daily report · {date}",
     noReportForDate: "No report for this date yet.",
+    // KID-2651: the daily report section also shows the selected day's
+    // check-in/out ledger (a check-in never writes a daily_report row).
+    attendanceTitle: "Check-in / check-out",
+    attendanceNone: "No check-in recorded for this date.",
     reportPrevDay: "Previous day",
     reportNextDay: "Next day",
     reportTodayChip: "Today",
@@ -366,6 +379,11 @@ export const en = {
     noAccess: "This account's access is currently disabled. Contact your daycare admin.",
     operatorEntryInvalid:
       "This entry link is invalid, expired or already used. Ask the platform team to open the daycare again.",
+    // KID-2649: a platform-operator session whose email is not on the
+    // PLATFORM_ADMIN_EMAIL allowlist (staging env lost) — shown on /login
+    // instead of bouncing between /login and /platform.
+    operatorNotAllowed:
+      "This account cannot open the platform operator console. Sign in with a daycare account instead.",
     wrongTenantNamed:
       "This account belongs to {name}. Sign in from that daycare's own address instead.",
     wrongTenant:
@@ -683,6 +701,7 @@ export const en = {
     kind: "Kind",
     attach: "Attach",
     attachMedia: "Attach media or files",
+    attachmentError: "The observation was not saved. Check the attached files and try again.",
     curriculumGoalAttached: "1 curriculum goal attached",
     hideCurriculumGoals: "Hide curriculum goals",
     addCurriculumGoals: "+ Add curriculum goals",
@@ -740,9 +759,6 @@ export const en = {
     video: "Video",
     upcomingEvents: "Upcoming events",
     noUpcomingEvents: "No upcoming events.",
-    recentNewsfeed: "Recent newsfeed posts",
-    noPostsYet: "No posts yet.",
-    admin: "Admin",
     // KID-221: the compose-form leftovers that kept the activities page
     // mixed-language in Arabic mode.
     recipients: "Recipients",
@@ -936,7 +952,8 @@ export const en = {
     photoError:
       "The photo was not saved. Use a JPEG, PNG, WebP, GIF or HEIC image under 4 MB.",
     notificationPrefs: "Notification preferences",
-    notificationPrefsHint: "Choose how (email / in-app) and for which activities you get notified.",
+    notificationPrefsHint:
+      "Choose how (email / in-app) and for which activities you get notified. Each row is one activity; tick the Email or In-app box to pick the channel.",
     prefsSaved: "Preferences saved.",
     activity: "Activity",
     activityNewsfeed: "Newsfeed posts",
@@ -962,6 +979,9 @@ export const en = {
     notifMessages: "Messages",
     notifDailyReport: "Daily reports",
     notifEvents: "Events",
+    notifConsents: "Consents",
+    notifActivities: "Activities",
+    notifObservations: "Observations",
     // KID-495: change password (staff/admin + parent) and the temp-password
     // prompt that follows a login made with a shared temporary password.
     changePasswordTitle: "Change password",
@@ -1104,6 +1124,11 @@ export const en = {
       "Contact saved. Invite saved for {email}, but no mail provider is configured so no email was sent. Forward the activation link manually:",
     contactInviteBannerFailed:
       "Contact saved, but the invite was not sent. The contact is safe — fix the details and send the invite from the contacts tab.",
+    // KID-2646: QR invite on the family tab / pending banner (EN + AR).
+    contactInviteQrShow: "Show QR invite",
+    contactInviteQrHint:
+      "Parents scan this code with their phone camera — it opens the activation page with their details pre-filled. Show it on screen or print this page.",
+    contactInviteQrCode: "Invite code",
     contactRelationshipInvalid: "Relationship must be one of: Parent, Family, Pickup, No access.",
     relationship: "Relationship",
     // KID-2400: the four contact-relationship labels (lib/contact-relationship.ts
@@ -1519,6 +1544,8 @@ export const en = {
     toolDrive: "Parent drive",
     toolEnhancements: "Enhancements",
     toolBilling: "Billing",
+    // KID-2642: the owner profit view has its own usage line.
+    toolProfit: "Owner profit view",
     // KID-245: the per-daycare invoice list (Finance/2) — generation records,
     // manual total overrides, and the mark-as-paid action.
     invoiceTitle: "Invoices",
@@ -1575,6 +1602,139 @@ export const en = {
     invoiceProofNone: "No proof",
     invoiceProofUploaded: "Uploaded",
     invoiceProofRef: "Ref",
+    // KID-2642: the staff-side expense submission intake. Submitters see only
+    // their own submissions — the ledger and profit numbers stay owner-only.
+    tabExpenses: "Expense submissions",
+    expenseSubmitTitle: "Submit an expense for the owner's approval",
+    expenseSubmitNote: "Your submission goes to the daycare owner with the receipt attached. Only the owner sees the ledger and the profit numbers.",
+    expenseSubmitted: "Submitted for approval.",
+    expenseMine: "My submissions",
+    expenseNone: "No submissions yet.",
+    errExpenseSubmit: "The submission could not be saved. Check the date and amount.",
+  },
+  // KID-2642: the owner-only "Owner profit view" (/portal/profit) — the
+  // expense ledger, the monthly cash-basis net result and the month close.
+  profit: {
+    subtitle: "Your expense ledger and monthly net result across every branch. Cash basis: money collected minus money paid in the month. Amounts in {currency}.",
+    noInstitute: "No daycare found for this session.",
+    tabDashboard: "Dashboard",
+    tabLedger: "Ledger",
+    tabRecurring: "Recurring",
+    tabClose: "Month close",
+    month: "Month",
+    ownerOnlyNote: "This view is for the daycare owner only. Staff can submit expenses; only you can approve and see the ledger.",
+    collectedIncome: "Collected income",
+    collectedIncomeHint: "Fee payments collected in {month} plus other recorded income.",
+    paidExpenses: "Paid expenses",
+    netProfit: "Net profit",
+    cashBasis: "Cash basis",
+    netProfitHint: "Collected income − paid expenses. Approved but unpaid bills are not counted.",
+    unpaidFees: "Unpaid fees",
+    billsDue: "Bills due",
+    billsDueAllMonths: "Bills due (all months)",
+    byBranch: "By branch",
+    branch: "Branch",
+    trend: "6-month trend",
+    income: "Income",
+    expenses: "Expenses",
+    profit: "Profit",
+    topCategories: "Largest expense categories",
+    category: "Category",
+    amount: "Amount",
+    noData: "Nothing recorded for this month yet.",
+    exportProfitPdf: "Profit view (PDF)",
+    exportProfitCsv: "Profit view (CSV)",
+    exportExpensesCsv: "Expense list (CSV)",
+    exportExpensesXlsx: "Expense list (Excel)",
+    addExpense: "Add expense",
+    editExpense: "Edit expense",
+    date: "Date",
+    vendor: "Vendor",
+    vat: "VAT (optional)",
+    paidFrom: "Paid from",
+    methodCash: "Cash",
+    methodBank: "Bank",
+    methodWallet: "Wallet",
+    note: "Note",
+    receipt: "Receipt (photo/PDF)",
+    status: "Status",
+    statusPending: "Pending approval",
+    statusApproved: "Approved",
+    statusVoided: "Voided",
+    paid: "Paid",
+    unpaid: "Unpaid",
+    source: "Source",
+    sourceManual: "Manual",
+    sourcePayroll: "Payroll",
+    sourceSupplies: "Supplies",
+    sourceRecurring: "Recurring",
+    receiptView: "View receipt",
+    receiptNone: "—",
+    approve: "Approve",
+    void: "Void",
+    voidReason: "Reason (optional)",
+    save: "Save",
+    filterAll: "All",
+    filterStatus: "Status",
+    filterBranch: "Branch",
+    filterCategory: "Category",
+    noExpenses: "No expenses match these filters.",
+    categories: "Categories",
+    addCategory: "Add category",
+    categoryName: "Category name",
+    kindExpense: "Expense",
+    kindIncome: "Income",
+    rename: "Rename",
+    archive: "Archive",
+    restore: "Restore",
+    archivedTag: "Archived",
+    addRecurrence: "Add recurring expense",
+    confirmFor: "Confirm {month} postings",
+    nothingDue: "Everything for {month} is confirmed.",
+    dueNow: "Awaiting your confirmation for {month}",
+    dueCount: "{count} recurring expense(s) need your confirmation for {month} — nothing posts until you confirm.",
+    dayOfMonth: "Day of month",
+    lastPosted: "Last confirmed",
+    neverPosted: "Never",
+    deactivate: "Deactivate",
+    activate: "Reactivate",
+    recurrenceNote: "Rent, salaries and utilities can recur monthly. Nothing posts without your one-action confirmation each month.",
+    closeTitle: "Month close",
+    closeSubtitle: "Check the list, then lock the month. Reopening needs a reason and is recorded.",
+    checklist: "Checklist",
+    checkUnpaidInvoices: "Unpaid fee invoices",
+    checkBillsDue: "Approved but unpaid bills (incl. payroll)",
+    checkPending: "Submissions waiting for approval",
+    checkReceipts: "Paid expenses missing a receipt",
+    closeMonthBtn: "Close {month}",
+    closedLabel: "Closed",
+    openLabel: "Open",
+    reopenTitle: "Reopen the month",
+    reopenReason: "Why are you reopening {month}?",
+    reopenBtn: "Reopen",
+    lockedNote: "This month is closed. Reopen it to record changes.",
+    errExpense: "The expense could not be saved. Check the date and amount.",
+    errMonthLocked: "That month is closed. Reopen it from the Month close tab first.",
+    errLocked: "Approved entries are locked. Void them instead.",
+    errNotPending: "Only pending submissions can be approved or edited.",
+    errAlreadyVoid: "This entry is already voided.",
+    errAlreadyClosed: "This month is already closed.",
+    errNotClosed: "This month is not closed.",
+    errReopenReason: "Write a reason (at least 4 characters) to reopen the month.",
+    errCategoryName: "Give the category a name of at most 80 characters.",
+    errCategoryExists: "A category with this name already exists.",
+    errRecurrenceDay: "Day of month must be between 1 and 28.",
+    errReceiptType: "Receipts can be PNG, JPG or PDF up to 5 MB.",
+    errReceiptSize: "Receipts can be PNG, JPG or PDF up to 5 MB.",
+    errReceiptUpload: "The receipt upload failed. Try again.",
+    savedExpense: "Expense saved.",
+    savedApproved: "Expense approved.",
+    savedVoided: "Expense voided.",
+    savedCategory: "Category saved.",
+    savedRecurrence: "Recurring expense saved.",
+    savedConfirmed: "Recurring expenses confirmed for {month}.",
+    savedClosed: "{month} is now closed.",
+    savedReopened: "{month} is open again.",
   },
   // KID-246: the owner's own "Account billing" page under Tools — plan and
   // rates are read-only here (the platform team manages them); the invoice
@@ -1889,6 +2049,11 @@ export const en = {
     paymentProofMeta: "Reference: {reference}",
     checkedInTitle: "Checked in: {name}",
     checkedOutTitle: "Checked out: {name}",
+    // KID-2640: parent notification copy for manual child check-in / check-out.
+    childCheckInTitle: "{name} checked in",
+    childCheckInBody: "Check-in recorded at {time}.",
+    childCheckOutTitle: "{name} checked out",
+    childCheckOutBody: "Check-out recorded at {time}.",
     // KID-1385: pickup-time set/changed notification for the classroom's teachers.
     pickupTimeTitle: "Pickup time set for {name} at {time}",
     // KID-2447: staff notification after the end-of-working-hours auto check-out.
@@ -1937,6 +2102,15 @@ export const en = {
     // daycare" — the operator queue, the in-app card, and the push copy all
     // reuse this pair at view time (store.notificationViewCopy).
     contractDraftReadyTitle: "Contract drafts ready: {name}",
+    // KID-2644: fee reminder titles per stage + shared body; the attendance
+    // exception pair. The cutoff rides the title so a parent sees the exact
+    // time the daycare set.
+    feeReminderUpcomingTitle: "Fee reminder: {description} for {child}",
+    feeReminderDueTitle: "Due today: {description} for {child}",
+    feeReminderOverdueTitle: "Overdue: {description} for {child}",
+    feeReminderBody: "{amount} · due {date}",
+    attendanceExceptionTitle: "{child} has not checked in (cutoff {cutoff})",
+    attendanceExceptionBody: "Please answer below: running late or absent today.",
     contractDraftReadyBody: "New Arabic + English daycare contract drafts ({plan} plan) await your review.",
     // KID-2568: closing-day notices to all parents + all staff. The payload
     // stays locale-independent (scope name + ISO dates); this pair renders
@@ -1947,6 +2121,10 @@ export const en = {
     closingClassName: "Class {room}",
     closingBody: "{name} is closed on {dates}.",
     closingNoteMeta: "Note: {note}",
+    // KID-2608: parent notifications for consents, activities and observations.
+    consentTitle: "New consent request for {child}",
+    activityTitle: "New activity: {title}",
+    observationTitle: "New observation for {child}",
   },
   // KID-221: the staff newsfeed composer (Home group) — it had no localized
   // keys and spoke English inside the translated shell.
@@ -1963,8 +2141,69 @@ export const en = {
     notificationsUnreadAria: "Unread notification",
     notificationsBadgeAria: "{count} unread notifications",
     notifPrefsTitle: "Notification preferences",
-    notifPrefsHint: "Choose which activities notify you in the app.",
+    // KID-2609: explain the three channel boxes (Email / In-app / Push).
+    notifPrefsHint:
+      "Each row is one activity. Tick the channels that should notify you for that activity: Email (a message to your email address), In-app (the notification list inside this app), and Push (a notification on this device). Email is off by default; In-app and Push are on by default.",
+    notifChannelEmailHint: "Send an email to your account address.",
+    notifChannelInAppHint: "Show this in the in-app notification list.",
+    notifChannelPushHint:
+      "Show a push notification on this device (needs notification permission).",
+    notifToggleAria: "Notify by {channel} for {activity}",
     notifPrefsSaved: "Preferences saved.",
+    // KID-2644: reminder response buttons (parent inbox), answered-state
+    // labels, digest/quiet-hours prefs, and the staff follow-up/analytics
+    // page copy. Shared by /child and /portal surfaces.
+    reminderPayNow: "Pay now",
+    reminderWillPay: "I will pay on",
+    reminderOk: "OK",
+    reminderCallMe: "Call me",
+    reminderRunningLate: "Running late",
+    reminderAbsentToday: "Absent today",
+    reminderAnsweredPrefix: "Answered:",
+    reminderResponsePayNow: "will pay now",
+    reminderResponseWillPay: "will pay on {date}",
+    reminderResponseCallMe: "requested a call",
+    reminderResponseRunningLate: "running late",
+    reminderResponseAbsentToday: "absent today",
+    reminderPrefsTitle: "Reminder preferences",
+    reminderPrefsHint: "Choose when reminders reach you. Urgent reminders (attendance, overdue fees) always notify you.",
+    reminderPrefsDigest: "Daily digest for non-urgent reminders",
+    reminderPrefsQuietFrom: "Quiet hours from",
+    reminderPrefsQuietUntil: "until",
+    reminderPrefsSaved: "Reminder preferences saved.",
+    remindersPageTitle: "Reminders & follow-up",
+    remindersPageSubtitle: "Who has read or answered each reminder. Anyone unanswered is on the follow-up list.",
+    remindersFollowUp: "Follow-up list",
+    remindersNoResponse: "No response yet — call the family",
+    remindersReadLabel: "Read",
+    remindersUnreadLabel: "Unread",
+    remindersSettingsTitle: "Reminder settings",
+    remindersFeeBefore: "Days before due date",
+    remindersFeeOnDue: "Remind on the due date",
+    remindersFeeAfter: "Days after due date",
+    remindersCutoff: "Attendance cutoff time",
+    remindersCutoffHint: "After this time, parents of children not yet checked in get an attendance prompt.",
+    remindersSave: "Save reminder settings",
+    remindersSettingsSaved: "Reminder settings saved.",
+    remindersAnsweredBy: "Answered by {name}",
+    remindersAnalyticsTitle: "Analytics (last 30 days)",
+    remindersActivation: "Invite acceptance",
+    remindersInvitesAccepted: "{accepted} of {total} invites accepted",
+    remindersActiveParents: "Active parents (7 days)",
+    remindersOpenRate: "Reminder open rate",
+    remindersAckRate: "Answer rate",
+    remindersCollect: "Avg days to collect",
+    remindersRemindersSent: "Reminders sent",
+    remindersStaffNote: "You see your branches only. Settings and analytics are for the owner/admin.",
+    remindersColChild: "Child",
+    remindersColResponse: "Response",
+    remindersColWhen: "When",
+    // KID-2647: push delivery-failure rate (owner analytics row + the staff
+    // summary line on /portal/reminders). {rate} is precomputed ("—" when
+    // nothing was attempted in the window).
+    remindersPushFailureRate: "Push delivery failures",
+    remindersPushFailuresValue: "{failures} of {attempts} attempts · {rate}",
+    remindersPushFailuresStaff: "Push delivery failures (last 7 days): {failures} of {attempts} attempts · {rate}",
     // KID-480: web push + in-app notification sound.
     pushTitle: "Push notifications",
     pushHint: "Get a notification on your phone when a new message, daily report, or announcement arrives — even while the app is closed.",
@@ -1976,6 +2215,7 @@ export const en = {
     pushNotConfigured: "Push is not set up on this server yet. In-app notifications still work.",
     pushTestButton: "Send test notification",
     pushTestSent: "Test notification sent — check this device.",
+    pushStale: "This device needs to re-enable notifications to match the current server. Tap Enable push notifications.",
     soundLabel: "Play a sound for in-app notifications",
     soundHint: "Short beep when something new arrives while the app is open. Sounds on background pushes follow your device's notification settings.",
     chatwootSenderName: "Daycare support",
@@ -1989,6 +2229,9 @@ export const en = {
     prefAttendance: "Attendance",
     prefIncidents: "Incidents",
     prefBilling: "Billing",
+    prefConsents: "Consents",
+    prefActivities: "Activities",
+    prefObservations: "Observations",
     notificationsHoursAgo: "{count}h ago",
     notificationsDaysAgo: "{count}d ago",
     pickerChoose: "Choose recipients…",
@@ -2939,6 +3182,8 @@ export const ar = {
     none: "لا يوجد",
     all: "الكل",
     view: "عرض",
+    seeMore: "عرض المزيد",
+    seeLess: "عرض أقل",
     search: "بحث",
     loading: "جارٍ التحميل…",
     loadFailed: "تعذّر التحميل. حاول مرة أخرى.",
@@ -2980,6 +3225,7 @@ export const ar = {
     newsFeed: "الأخبار",
     calendar: "التقويم",
     parentDrive: "الملفات المشتركة",
+    reminders: "التذكيرات",
     children: "الأطفال",
     childProfile: "ملف الطفل",
     attendance: "الحضور",
@@ -3001,6 +3247,7 @@ export const ar = {
     finance: "المالية",
     accountBilling: "فواتير الحساب",
     enhancements: "طلبات التحسينات",
+    ownerProfit: "عرض الأرباح للمالك",
     supplies: "المستلزمات",
     settings: "الإعدادات",
     center: "المركز",
@@ -3118,6 +3365,10 @@ export const ar = {
     staffOnDuty: "الموظفون في الخدمة اليوم",
     noStaffScheduled: "لا يوجد موظفون مجدولون اليوم.",
     viewStaffSchedule: "عرض جدول الموظفين",
+    // KID-2644: بطاقة معدل تفعيل أولياء الأمور في لوحة المالك (للمسؤول فقط).
+    parentActivation: "تفعيل أولياء الأمور",
+    activatePrompt: "لم يُفعَّل أي والد بعد — شارك رمز الدعوة قبل اليوم الأول.",
+    openReminders: "فتح التذكيرات",
   },
   attendees: {
     attendance: "الحضور",
@@ -3162,6 +3413,9 @@ export const ar = {
     // KID-472 item 4: parent-side past-day navigation of the daily report (AR).
     reportForDate: "التقرير اليومي · {date}",
     noReportForDate: "لا يوجد تقرير لهذا التاريخ بعد.",
+    // KID-2651 (AR): the selected day's check-in/out inside the daily report.
+    attendanceTitle: "الحضور والانصراف",
+    attendanceNone: "لا يوجد تسجيل حضور لهذا التاريخ.",
     reportPrevDay: "اليوم السابق",
     reportNextDay: "اليوم التالي",
     reportTodayChip: "اليوم",
@@ -3232,6 +3486,8 @@ export const ar = {
     noAccess: "عُطّلت صلاحية الوصول لهذا الحساب حاليًا. تواصل مع مسؤول حضانتك.",
     operatorEntryInvalid:
       "رابط الدخول هذا غير صالح أو منتهٍ أو مستخدم مسبقًا. اطلب من فريق المنصة إعادة فتح الحضانة.",
+    operatorNotAllowed:
+      "لا يمكن لهذا الحساب فتح لوحة مشغّل المنصة. سجّل الدخول بحساب حضانة بدلًا من ذلك.",
     wrongTenantNamed:
       "هذا الحساب ينتمي إلى {name}. سجّل الدخول من عنوان حضانتك الخاص بدلًا من ذلك.",
     wrongTenant:
@@ -3526,6 +3782,7 @@ export const ar = {
     kind: "النوع",
     attach: "إرفاق",
     attachMedia: "إرفاق وسائط أو ملفات",
+    attachmentError: "لم تُحفظ الملاحظة. تحقق من الملفات المرفقة وحاول مرة أخرى.",
     curriculumGoalAttached: "هدف منهجي مرفق واحد",
     hideCurriculumGoals: "إخفاء أهداف المنهج",
     addCurriculumGoals: "+ إضافة أهداف المنهج",
@@ -3583,9 +3840,6 @@ export const ar = {
     video: "فيديو",
     upcomingEvents: "الفعاليات القادمة",
     noUpcomingEvents: "لا توجد فعاليات قادمة.",
-    recentNewsfeed: "أحدث منشورات الأخبار",
-    noPostsYet: "لا توجد منشورات بعد.",
-    admin: "مدير",
     // KID-221: بقايا نموذج الإنشاء التي كانت تُبقي صفحة الأنشطة مختلطة اللغة
     // في الوضع العربي.
     recipients: "المستلمون",
@@ -3771,7 +4025,8 @@ export const ar = {
     photoError:
       "لم تُحفظ الصورة. استخدم صورة JPEG أو PNG أو WebP أو GIF أو HEIC بحجم أقل من 4 ميجابايت.",
     notificationPrefs: "تفضيلات الإشعارات",
-    notificationPrefsHint: "اختر كيف (بريد إلكتروني / داخل التطبيق) وأي الأنشطة تتلقى عنها إشعارات.",
+    notificationPrefsHint:
+      "اختر كيف (بريد إلكتروني / داخل التطبيق) وأي الأنشطة تتلقى عنها إشعارات. كل صف نشاط واحد؛ فعّل مربع البريد الإلكتروني أو داخل التطبيق لاختيار القناة.",
     prefsSaved: "تم حفظ التفضيلات.",
     activity: "النشاط",
     activityNewsfeed: "منشورات الأخبار",
@@ -3796,6 +4051,9 @@ export const ar = {
     notifMessages: "الرسائل",
     notifDailyReport: "التقارير اليومية",
     notifEvents: "الفعاليات",
+    notifConsents: "الموافقات",
+    notifActivities: "الأنشطة",
+    notifObservations: "الملاحظات",
     // KID-495: تغيير كلمة المرور (للموظفين/الإدارة + أولياء الأمور) والتنبيه
     // المؤقت الذي يلي تسجيل دخول بكلمة مرور مشتركة مؤقتة.
     changePasswordTitle: "تغيير كلمة المرور",
@@ -3933,6 +4191,10 @@ export const ar = {
       "تم حفظ جهة الاتصال. حُفظت الدعوة لـ {email}، لكن لا يوجد مزود بريد مضبوط فلم يُرسل أي بريد. أعد تمرير رابط التفعيل يدويًا:",
     contactInviteBannerFailed:
       "تم حفظ جهة الاتصال، لكن لم تُرسل الدعوة. جهة الاتصال محفوظة — صحّح البيانات وأرسل الدعوة من صف جهات الاتصال.",
+    contactInviteQrShow: "إظهار رمز QR للدعوة",
+    contactInviteQrHint:
+      "يمكن لولي الأمر مسح هذا الرمز بكاميرا الهاتف — يفتح صفحة التفعيل وتكون بياناته معبأة مسبقًا. اعرضه على الشاشة أو اطبع هذه الصفحة.",
+    contactInviteQrCode: "رمز الدعوة",
     contactRelationshipInvalid: "صلة القرابة يجب أن تكون واحدة من: ولي أمر، من العائلة، مسؤول الاستلام، بدون وصول.",
     relationship: "صلة القرابة",
     relParent: "ولي أمر",
@@ -4329,6 +4591,7 @@ export const ar = {
     toolDrive: "ملفات أولياء الأمور",
     toolEnhancements: "طلبات التحسينات",
     toolBilling: "الفاتورة",
+    toolProfit: "عرض الأرباح للمالك",
     // KID-245: قائمة الفواتير لكل روضة (Finance/2) — سجلّات الدورات، تعديل
     // المبلغ يدويًا، وزر إعلام الفاتورة بأنها مدفوعة.
     invoiceTitle: "الفواتير",
@@ -4385,6 +4648,139 @@ export const ar = {
     invoiceProofNone: "لا إثبات",
     invoiceProofUploaded: "مرفوع",
     invoiceProofRef: "مرجع",
+    // KID-2642: مدخل إرسال المصروفات للموظفين. يرى المرسل إرسالاته فقط —
+    // دفتر الأستاذ وأرقام الأرباح تبقى للمالك وحده.
+    tabExpenses: "إرسالات المصروفات",
+    expenseSubmitTitle: "أرسل مصروفًا لموافقة المالك",
+    expenseSubmitNote: "يذهب إرسالك إلى مالك الحضانة مع إيصال مرفق. المالك وحده يرى دفتر الأستاذ وأرقام الأرباح.",
+    expenseSubmitted: "أُرسل للموافقة.",
+    expenseMine: "إرسالاتي",
+    expenseNone: "لا إرسالات بعد.",
+    errExpenseSubmit: "تعذّر حفظ الإرسال. تحقق من التاريخ والمبلغ.",
+  },
+  // KID-2642: صفحة "عرض الأرباح للمالك" فقط (/portal/profit) — دفتر
+  // المصروفات، صافي نتيجة الشهر على أساس نقدي، وإقفال الشهر.
+  profit: {
+    subtitle: "دفتر مصروفاتك وصافي نتيجة كل شهر عبر كل الفروع. على الأساس النقدي: المحصَّل مطروحًا منه المدفوع في الشهر. المبالغ بـ{currency}.",
+    noInstitute: "لا توجد حضانة مرتبطة بهذه الجلسة.",
+    tabDashboard: "لوحة المتابعة",
+    tabLedger: "الدفتر",
+    tabRecurring: "المتكرر",
+    tabClose: "إقفال الشهر",
+    month: "الشهر",
+    ownerOnlyNote: "هذه الشاشة للمالك وحده. يمكن للموظفين إرسال المصروفات؛ وأنت فقط من يوافق ويرى الدفتر.",
+    collectedIncome: "الإيراد المحصَّل",
+    collectedIncomeHint: "مدفوعات الرسوم المحصَّلة في {month} مع الإيراد الآخر المسجل.",
+    paidExpenses: "المصروفات المدفوعة",
+    netProfit: "صافي الربح",
+    cashBasis: "أساس نقدي",
+    netProfitHint: "الإيراد المحصَّل − المصروفات المدفوعة. الفواتير المعتمدة غير المدفوعة لا تُحتسب.",
+    unpaidFees: "رسوم غير مسددة",
+    billsDue: "فواتير مستحقة",
+    billsDueAllMonths: "فواتير مستحقة (كل الشهور)",
+    byBranch: "حسب الفرع",
+    branch: "الفرع",
+    trend: "اتجاه 6 أشهر",
+    income: "الإيراد",
+    expenses: "المصروفات",
+    profit: "الربح",
+    topCategories: "أكبر بنود المصروفات",
+    category: "البند",
+    amount: "المبلغ",
+    noData: "لا شيء مسجل لهذا الشهر بعد.",
+    exportProfitPdf: "عرض الأرباح (PDF)",
+    exportProfitCsv: "عرض الأرباح (CSV)",
+    exportExpensesCsv: "قائمة المصروفات (CSV)",
+    exportExpensesXlsx: "قائمة المصروفات (Excel)",
+    addExpense: "إضافة مصروف",
+    editExpense: "تعديل المصروف",
+    date: "التاريخ",
+    vendor: "جهة الدفع",
+    vat: "ضريبة القيمة المضافة (اختياري)",
+    paidFrom: "مدفوع من",
+    methodCash: "نقدًا",
+    methodBank: "بنك",
+    methodWallet: "محفظة",
+    note: "ملاحظة",
+    receipt: "الإيصال (صورة/PDF)",
+    status: "الحالة",
+    statusPending: "بانتظار الموافقة",
+    statusApproved: "معتمد",
+    statusVoided: "ملغى",
+    paid: "مدفوع",
+    unpaid: "غير مدفوع",
+    source: "المصدر",
+    sourceManual: "يدوي",
+    sourcePayroll: "الرواتب",
+    sourceSupplies: "المستلزمات",
+    sourceRecurring: "متكرر",
+    receiptView: "عرض الإيصال",
+    receiptNone: "—",
+    approve: "اعتماد",
+    void: "إلغاء",
+    voidReason: "السبب (اختياري)",
+    save: "حفظ",
+    filterAll: "الكل",
+    filterStatus: "الحالة",
+    filterBranch: "الفرع",
+    filterCategory: "البند",
+    noExpenses: "لا مصروفات تطابق هذه المرشحات.",
+    categories: "البنود",
+    addCategory: "إضافة بند",
+    categoryName: "اسم البند",
+    kindExpense: "مصروف",
+    kindIncome: "إيراد",
+    rename: "إعادة تسمية",
+    archive: "أرشفة",
+    restore: "استعادة",
+    archivedTag: "مؤرشف",
+    addRecurrence: "إضافة مصروف متكرر",
+    confirmFor: "تأكيد ترحيلات {month}",
+    nothingDue: "كل شيء مؤكد لشهر {month}.",
+    dueNow: "بانتظار تأكيدك لشهر {month}",
+    dueCount: "{count} مصروف متكرر يحتاج تأكيدك لشهر {month} — لا يُرحَّل شيء قبل تأكيدك.",
+    dayOfMonth: "يوم الشهر",
+    lastPosted: "آخر تأكيد",
+    neverPosted: "أبدًا",
+    deactivate: "إيقاف",
+    activate: "إعادة تنشيط",
+    recurrenceNote: "الإيجار والرواتب والمرافق تتكرر شهريًا. لا يُرحَّل شيء إلا بتأكيدك بضغطة واحدة كل شهر.",
+    closeTitle: "إقفال الشهر",
+    closeSubtitle: "راجع القائمة ثم أقفل الشهر. إعادة الفتح تحتاج سببًا ويُسجل.",
+    checklist: "قائمة المراجعة",
+    checkUnpaidInvoices: "فواتير رسوم غير مسددة",
+    checkBillsDue: "فواتير معتمدة غير مدفوعة (تشمل الرواتب)",
+    checkPending: "إرسالات بانتظار الموافقة",
+    checkReceipts: "مصروفات مدفوعة بلا إيصال",
+    closeMonthBtn: "إقفال {month}",
+    closedLabel: "مقفول",
+    openLabel: "مفتوح",
+    reopenTitle: "إعادة فتح الشهر",
+    reopenReason: "لماذا تعيد فتح {month}؟",
+    reopenBtn: "إعادة الفتح",
+    lockedNote: "هذا الشهر مقفول. أعِد فتحه لتسجيل أي تغييرات.",
+    errExpense: "تعذّر حفظ المصروف. تحقق من التاريخ والمبلغ.",
+    errMonthLocked: "هذا الشهر مقفول. أعِد فتحه من تبويب إقفال الشهر أولًا.",
+    errLocked: "الإدخالات المعتمدة مقفلة. ألغِها بدلًا من ذلك.",
+    errNotPending: "الإرسالات قيد الانتظار فقط يمكن اعتمادها أو تعديلها.",
+    errAlreadyVoid: "هذا الإدخال ملغى بالفعل.",
+    errAlreadyClosed: "هذا الشهر مقفول بالفعل.",
+    errNotClosed: "هذا الشهر غير مقفول.",
+    errReopenReason: "اكتب سببًا (4 أحرف على الأقل) لإعادة فتح الشهر.",
+    errCategoryName: "امنح البند اسمًا لا يزيد عن 80 حرفًا.",
+    errCategoryExists: "يوجد بند بهذا الاسم بالفعل.",
+    errRecurrenceDay: "يوم الشهر يجب أن يكون بين 1 و28.",
+    errReceiptType: "الإيصالات: PNG أو JPG أو PDF حتى 5 ميجابايت.",
+    errReceiptSize: "الإيصالات: PNG أو JPG أو PDF حتى 5 ميجابايت.",
+    errReceiptUpload: "فشل رفع الإيصال. حاول مرة أخرى.",
+    savedExpense: "حُفظ المصروف.",
+    savedApproved: "اعتُمد المصروف.",
+    savedVoided: "أُلغي المصروف.",
+    savedCategory: "حُفظ البند.",
+    savedRecurrence: "حُفظ المصروف المتكرر.",
+    savedConfirmed: "أُكدت المصروفات المتكررة لشهر {month}.",
+    savedClosed: "أُقفل {month}.",
+    savedReopened: "أُعيد فتح {month}.",
   },
   // KID-258 A1 (KID-264): صفحة "طلبات التحسينات" الخاصة بالمالك فقط تحت
   // الأدوات. الإرسال يتبع العنوان والوصف فقط — الأولوية/التقدير/التواريخ
@@ -4624,6 +5020,11 @@ export const ar = {
     paymentProofMeta: "المرجع: {reference}",
     checkedInTitle: "تسجيل حضور: {name}",
     checkedOutTitle: "تسجيل انصراف: {name}",
+    // KID-2640: نص إشعار ولي الأمر عند تسجيل الحضور أو الانصراف يدويًا (AR).
+    childCheckInTitle: "تسجيل حضور {name}",
+    childCheckInBody: "سُجّل الحضور في {time}.",
+    childCheckOutTitle: "تسجيل انصراف {name}",
+    childCheckOutBody: "سُجّل الانصراف في {time}.",
     // KID-1385: إشعار وقت الانصراف لمعلمي الفصل (AR).
     pickupTimeTitle: "تم تسجيل وقت انصراف {name} الساعة {time}",
     // KID-2447: إشعار الموظفين بعد الانصراف التلقائي عند نهاية ساعات العمل (AR).
@@ -4667,6 +5068,14 @@ export const ar = {
     // KID-746: إشعار الأوبريتور عند توليد مسودات عقد حضانة جديدة — تستخدمه
     // قائمة المنصة والبطاقة داخل التطبيق والإشعار الفوري وقت العرض.
     contractDraftReadyTitle: "مسودات العقد جاهزة: {name}",
+    // KID-2644: عناوين تذكيرات الرسوم لكل مرحلة + المتن المشترك؛ زوج إشعار
+    // الحضور. وقت الحد rides العنوان ليرى ولي الأمر الوقت الذي حددته الحضانة.
+    feeReminderUpcomingTitle: "تذكير برسوم: {description} لـ {child}",
+    feeReminderDueTitle: "مستحق اليوم: {description} لـ {child}",
+    feeReminderOverdueTitle: "متأخر: {description} لـ {child}",
+    feeReminderBody: "{amount} · الاستحقاق {date}",
+    attendanceExceptionTitle: "{child} لم يسجّل الحضور (الحد {cutoff})",
+    attendanceExceptionBody: "يرجى الإجابة أدناه: سأمتأخر أم غائب اليوم.",
     contractDraftReadyBody: "مسودات عقد حضانة جديدة بالعربية والإنجليزية (خطة {plan}) بانتظار مراجعتك.",
     closingCreatedTitle: "إغلاق: {name}",
     closingUpdatedTitle: "تحديث إغلاق: {name}",
@@ -4674,6 +5083,10 @@ export const ar = {
     closingClassName: "فصل {room}",
     closingBody: "{name} مغلق في {dates}.",
     closingNoteMeta: "ملاحظة: {note}",
+    // KID-2608: إشعارات ولي الأمر للموافقات والأنشطة والملاحظات (AR).
+    consentTitle: "طلب موافقة جديد لـ {child}",
+    activityTitle: "نشاط جديد: {title}",
+    observationTitle: "ملاحظة جديدة لـ {child}",
   },
   // KID-221: محرّر الأخبار الخاص بالفريق (قائمة الرئيسية) — لم تكن له مفاتيح
   // مترجمة وكان يتحدث بالإنجليزية داخل الهيكل المترجم.
@@ -4690,8 +5103,67 @@ export const ar = {
     notificationsUnreadAria: "إشعار غير مقروء",
     notificationsBadgeAria: "إشعارات غير مقروءة: {count}",
     notifPrefsTitle: "تفضيلات الإشعارات",
-    notifPrefsHint: "اختر الأنشطة التي تريد أن تُعلمك داخل التطبيق.",
+    // KID-2609: شرح مربعات القنوات الثلاث (بريد إلكتروني / داخل التطبيق / إشعار فوري).
+    notifPrefsHint:
+      "كل صف نشاط واحد. فعّل القنوات التي تُعلمك بهذا النشاط: البريد الإلكتروني (رسالة إلى بريدك الإلكتروني)، داخل التطبيق (قائمة الإشعارات داخل التطبيق)، والإشعار الفوري (إشعار على هذا الجهاز). البريد الإلكتروني متوقف افتراضيًا؛ وداخل التطبيق والإشعار الفوري مفعّلان افتراضيًا.",
+    notifChannelEmailHint: "إرسال بريد إلكتروني إلى عنوان حسابك.",
+    notifChannelInAppHint: "عرض هذا الإشعار في قائمة الإشعارات داخل التطبيق.",
+    notifChannelPushHint:
+      "إظهار إشعار فوري على هذا الجهاز (يتطلب إذن الإشعارات).",
+    notifToggleAria: "إشعار عبر {channel} لـ {activity}",
     notifPrefsSaved: "تم حفظ التفضيلات.",
+    // KID-2644: أزرار الرد على التذكيرات (صندوق ولي الأمر) وعبارات الإجابة
+    // وتفضيلات التلخيص/الهدوء وصفحة المتابعة للموظفين. مشتركة بين /child و/portal.
+    reminderPayNow: "الدفع الآن",
+    reminderWillPay: "سأدفع في",
+    reminderOk: "موافق",
+    reminderCallMe: "اتصلوا بي",
+    reminderRunningLate: "سأمتأخر",
+    reminderAbsentToday: "غائب اليوم",
+    reminderAnsweredPrefix: "تمت الإجابة:",
+    reminderResponsePayNow: "سيدفع الآن",
+    reminderResponseWillPay: "سيدفع في {date}",
+    reminderResponseCallMe: "طلب اتصال",
+    reminderResponseRunningLate: "متأخر قليلًا",
+    reminderResponseAbsentToday: "غائب اليوم",
+    reminderPrefsTitle: "تفضيلات التذكيرات",
+    reminderPrefsHint: "اختر متى تصل التذكيرات. التذكيرات العاجلة (الحضور، الرسوم المتأخرة) تُعلمك دائمًا.",
+    reminderPrefsDigest: "ملخّص يومي للتذكيرات غير العاجلة",
+    reminderPrefsQuietFrom: "ساعات الهدوء من",
+    reminderPrefsQuietUntil: "إلى",
+    reminderPrefsSaved: "تم حفظ تفضيلات التذكيرات.",
+    remindersPageTitle: "التذكيرات والمتابعة",
+    remindersPageSubtitle: "من قرأ أو أجاب على كل تذكير. من لم يُجب يظهر في قائمة المتابعة.",
+    remindersFollowUp: "قائمة المتابعة",
+    remindersNoResponse: "لا رد بعد — اتصل بالأسرة",
+    remindersReadLabel: "قُرئ",
+    remindersUnreadLabel: "غير مقروء",
+    remindersSettingsTitle: "إعدادات التذكيرات",
+    remindersFeeBefore: "أيام قبل تاريخ الاستحقاق",
+    remindersFeeOnDue: "تذكير في يوم الاستحقاق",
+    remindersFeeAfter: "أيام بعد تاريخ الاستحقاق",
+    remindersCutoff: "وقت حد الحضور",
+    remindersCutoffHint: "بعد هذا الوقت يصل أولياء الأمور الذين لم يسجّل أطفالهم الحضور تنبيه حضور.",
+    remindersSave: "حفظ إعدادات التذكير",
+    remindersSettingsSaved: "تم حفظ إعدادات التذكير.",
+    remindersAnsweredBy: "أجاب {name}",
+    remindersAnalyticsTitle: "التحليلات (آخر ٣٠ يومًا)",
+    remindersActivation: "قبول الدعوات",
+    remindersInvitesAccepted: "قُبلت {accepted} من {total} دعوة",
+    remindersActiveParents: "أولياء أمور نشطون (٧ أيام)",
+    remindersOpenRate: "معدل فتح التذكيرات",
+    remindersAckRate: "معدل الإجابة",
+    remindersCollect: "متوسط أيام التحصيل",
+    remindersRemindersSent: "تذكيرات مُرسلة",
+    remindersStaffNote: "ترى فروعك المخصصة فقط. الإعدادات والتحليلات للمدير/المالك.",
+    remindersColChild: "الطفل",
+    remindersColResponse: "الرد",
+    remindersColWhen: "التاريخ",
+    // KID-2647: معدل إخفاق توصيل الإشعارات الفورية (صف التحليلات للمالك وسطر
+    // الموظفين في صفحة التذكيرات). {rate} محسوب مسبقًا ("—" عند عدم وجود محاولات).
+    remindersPushFailureRate: "إخفاقات توصيل الإشعارات الفورية",
+    remindersPushFailuresValue: "{failures} من {attempts} محاولة · {rate}",
+    remindersPushFailuresStaff: "إخفاقات توصيل الإشعارات (آخر ٧ أيام): {failures} من {attempts} محاولة · {rate}",
     // KID-480: web push + in-app notification sound.
     pushTitle: "الإشعارات الفورية",
     pushHint: "استلم إشعارًا على هاتفك عند وصول رسالة أو تقرير يومي أو إعلان جديد — حتى عندما يكون التطبيق مغلقًا.",
@@ -4703,6 +5175,7 @@ export const ar = {
     pushNotConfigured: "الإشعارات الفورية غير مهيأة على هذا الخادم بعد. الإشعارات داخل التطبيق تعمل كالمعتاد.",
     pushTestButton: "إرسال إشعار تجريبي",
     pushTestSent: "تم إرسال الإشعار التجريبي — تحقق من هذا الجهاز.",
+    pushStale: "يلزم إعادة تشغيل الإشعارات الفورية على هذا الجهاز لمطابقة الخادم الحالي. اضغط تشغيل الإشعارات الفورية.",
     soundLabel: "تشغيل صوت للإشعارات داخل التطبيق",
     soundHint: "نغمة قصيرة عند وصول شيء جديد والتطبيق مفتوح. صوت الإشعارات في الخلفية يتبع إعدادات جهازك.",
     chatwootSenderName: "دعم الحضانة",
@@ -4716,6 +5189,9 @@ export const ar = {
     prefAttendance: "الحضور",
     prefIncidents: "الحوادث",
     prefBilling: "الفواتير",
+    prefConsents: "الموافقات",
+    prefActivities: "الأنشطة",
+    prefObservations: "الملاحظات",
     notificationsHoursAgo: "قبل {count} ساعة",
     notificationsDaysAgo: "قبل {count} يوم",
     pickerChoose: "اختر المستلمين…",
@@ -5802,6 +6278,11 @@ export type FeedCopy = {
   paymentProofMeta: (reference: string) => string;
   checkedInTitle: (name: string) => string;
   checkedOutTitle: (name: string) => string;
+  // KID-2640: manual child check-in / check-out parent notification copy.
+  childCheckInTitle: (name: string) => string;
+  childCheckInBody: (time: string) => string;
+  childCheckOutTitle: (name: string) => string;
+  childCheckOutBody: (time: string) => string;
   // KID-1385: pickup-time set/changed notification title (name + minute).
   pickupTimeTitle: (name: string, time: string) => string;
   // KID-2447: end-of-working-hours auto check-out notification copy.
@@ -5850,6 +6331,13 @@ export type FeedCopy = {
   // KID-746: platform-operator drafts-ready notification copy.
   contractDraftReadyTitle: (name: string) => string;
   contractDraftReadyBody: (plan: string) => string;
+  // KID-2644: fee reminder + attendance exception view copy.
+  feeReminderUpcomingTitle: (description: string, child: string) => string;
+  feeReminderDueTitle: (description: string, child: string) => string;
+  feeReminderOverdueTitle: (description: string, child: string) => string;
+  feeReminderBody: (amount: string, date: string) => string;
+  attendanceExceptionTitle: (child: string, cutoff: string) => string;
+  attendanceExceptionBody: () => string;
   // KID-2568: closing-day notices (all parents + all staff fan-out).
   closingCreatedTitle: (name: string) => string;
   closingUpdatedTitle: (name: string) => string;
@@ -5857,6 +6345,10 @@ export type FeedCopy = {
   closingClassName: (room: string) => string;
   closingBody: (name: string, dates: string) => string;
   closingNoteMeta: (note: string) => string;
+  // KID-2608: consent, activity and observation parent notifications.
+  consentTitle: (child: string) => string;
+  activityTitle: (title: string) => string;
+  observationTitle: (child: string) => string;
   // status label resolvers for the raw DB enums that surface in the feed.
   supplyStatusLabel: (status: string) => string;
   billingStatusLabel: (status: string) => string;
@@ -5880,6 +6372,10 @@ export function feedCopyFor(locale: Locale, timeZone: string = DEFAULT_CENTER_TI
     paymentProofMeta: (reference) => t("feed.paymentProofMeta", { reference }),
     checkedInTitle: (name) => t("feed.checkedInTitle", { name }),
     checkedOutTitle: (name) => t("feed.checkedOutTitle", { name }),
+    childCheckInTitle: (name) => t("feed.childCheckInTitle", { name }),
+    childCheckInBody: (time) => t("feed.childCheckInBody", { time }),
+    childCheckOutTitle: (name) => t("feed.childCheckOutTitle", { name }),
+    childCheckOutBody: (time) => t("feed.childCheckOutBody", { time }),
     pickupTimeTitle: (name, time) => t("feed.pickupTimeTitle", { name, time }),
     autoCheckoutTitle: () => t("feed.autoCheckoutTitle"),
     autoCheckoutBody: (names) => t("feed.autoCheckoutBody", { names }),
@@ -5918,12 +6414,25 @@ export function feedCopyFor(locale: Locale, timeZone: string = DEFAULT_CENTER_TI
     invoiceCreatedTitle: (child, description) => t("feed.invoiceCreatedTitle", { child, description }),
     contractDraftReadyTitle: (name) => t("feed.contractDraftReadyTitle", { name }),
     contractDraftReadyBody: (plan) => t("feed.contractDraftReadyBody", { plan }),
+    feeReminderUpcomingTitle: (description, child) =>
+      t("feed.feeReminderUpcomingTitle", { description, child }),
+    feeReminderDueTitle: (description, child) =>
+      t("feed.feeReminderDueTitle", { description, child }),
+    feeReminderOverdueTitle: (description, child) =>
+      t("feed.feeReminderOverdueTitle", { description, child }),
+    feeReminderBody: (amount, date) => t("feed.feeReminderBody", { amount, date }),
+    attendanceExceptionTitle: (child, cutoff) =>
+      t("feed.attendanceExceptionTitle", { child, cutoff }),
+    attendanceExceptionBody: () => t("feed.attendanceExceptionBody"),
     closingCreatedTitle: (name) => t("feed.closingCreatedTitle", { name }),
     closingUpdatedTitle: (name) => t("feed.closingUpdatedTitle", { name }),
     closingCancelledTitle: (name) => t("feed.closingCancelledTitle", { name }),
     closingClassName: (room) => t("feed.closingClassName", { room }),
     closingBody: (name, dates) => t("feed.closingBody", { name, dates }),
     closingNoteMeta: (note) => t("feed.closingNoteMeta", { note }),
+    consentTitle: (child) => t("feed.consentTitle", { child }),
+    activityTitle: (title) => t("feed.activityTitle", { title }),
+    observationTitle: (child) => t("feed.observationTitle", { child }),
     supplyStatusLabel: (status) =>
       status === "fulfilled"
         ? t("supplies.fulfilled")

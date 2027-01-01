@@ -123,9 +123,11 @@ describe("KID-2586 sidebar Tools group for custom roles", () => {
     expect(owner.map((g) => g.label)).toEqual([
       en.nav.home, en.nav.children, en.nav.learning, en.nav.staff, en.nav.tools, en.nav.settings,
     ]);
+    // KID-2642: the owner profit view joins the exact-owner tools entries.
     expect(hrefs(owner, en.nav.tools)).toEqual([
       "/portal/report-center", "/portal/tags", "/portal/forms", "/portal/surveys",
       "/portal/performance", "/portal/finance", "/portal/account-billing", "/portal/enhancements",
+      "/portal/profit",
     ]);
     expect(hrefs(owner, en.nav.children)).toContain("/portal/supplies");
     expect(hrefs(owner, en.nav.children)).toContain("/portal/rooms");

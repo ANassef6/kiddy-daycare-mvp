@@ -2,6 +2,7 @@ import Link from "next/link";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getAccount, homeForRole, mustChangePasswordFor, sessionFromHeaders } from "@/lib/auth";
+import { isPlatformOperatorEmail, isPlatformOperatorRole } from "@/lib/platform";
 import { LANG_COOKIE, getDictionary, localeOf, tenancyDisabledMessage, tr, type Locale, type TenancyDisabledReason } from "@/lib/i18n";
 import { brandNameForTitle } from "@/lib/theme";
 import AuthBrand from "@/components/AuthBrand";
@@ -48,11 +49,24 @@ export default async function LoginPage({ searchParams }: { searchParams?: Promi
   // existing session just like the login action does. Guard notices
   // (?error=…, ?confirmed=1) must still render, and must not bounce a
   // disabled/withdrawn account between /login and its home.
+  //
+  // KID-2649: the resume path must apply the SAME platform guard as
+  // app/platform/layout.tsx. homeForRole maps the internal `platform` role to
+  // /platform without checking the PLATFORM_ADMIN_EMAIL allowlist, so a
+  // platform session whose email is not allowlisted (e.g. a stale pre-rotation
+  // operator session, or the staging Worker losing PLATFORM_ADMIN_EMAIL)
+  // ping-ponged forever: /platform -> /login -> /platform -> … For that
+  // session the form is rendered with a notice instead of redirecting.
+  let operatorBlocked = false;
   if (!params.error && !params.confirmed) {
     const session = sessionFromHeaders(await headers());
     if (session) {
-      const account = await getAccount(session.accountId);
-      redirect(mustChangePasswordFor(account) ? "/change-password" : homeForRole(session.role));
+      if (isPlatformOperatorRole(session.role) && !isPlatformOperatorEmail(session.email)) {
+        operatorBlocked = true;
+      } else {
+        const account = await getAccount(session.accountId);
+        redirect(mustChangePasswordFor(account) ? "/change-password" : homeForRole(session.role));
+      }
     }
   }
 
@@ -76,6 +90,11 @@ export default async function LoginPage({ searchParams }: { searchParams?: Promi
   } else if (params.error) {
     const key = GUARD_KEYS[params.error];
     guard = key ? t(key) : null;
+  }
+  // KID-2649: the non-allowlisted platform session is kept on the form with
+  // the same red-notice styling as the other guard refusals.
+  if (operatorBlocked && !guard) {
+    guard = t("operatorNotAllowed");
   }
 
   return (

@@ -1,0 +1,55 @@
+{
+  "kind": "androidpublisher#tracksListResponse",
+  "tracks": [
+    {
+      "track": "production"
+    },
+    {
+      "track": "beta"
+    },
+    {
+      "track": "alpha",
+      "releases": [
+        {
+          "name": "8 (8.0.0)",
+          "versionCodes": [
+            "8"
+          ],
+          "releaseNotes": [
+            {
+              "language": "en-US",
+              "text": "New native Sunshine Daycare app: sign in, newsfeed, messages, photo uploads, in-app notifications and daily reports. This update replaces the previous app in place."
+            },
+            {
+              "language": "ar",
+              "text": "تطبيق حضانة صن شاين الجديد: تسجيل الدخول، آخر الأخبار، الرسائل، رفع الصور، الإشعارات داخل التطبيق والتقارير اليومية. يستبدل هذا التحديث التطبيق السابق في مكانه."
+            }
+          ],
+          "status": "completed"
+        }
+      ]
+    },
+    {
+      "track": "internal",
+      "releases": [
+        {
+          "name": "8 (8.0.0)",
+          "versionCodes": [
+            "8"
+          ],
+          "releaseNotes": [
+            {
+              "language": "en-US",
+              "text": "New native Sunshine Daycare app: sign in, newsfeed, messages, photo uploads, in-app notifications and daily reports. This update replaces the previous app in place."
+            },
+            {
+              "language": "ar",
+              "text": "تطبيق حضانة صن شاين الجديد: تسجيل الدخول، آخر الأخبار، الرسائل، رفع الصور، الإشعارات داخل التطبيق والتقارير اليومية. يستبدل هذا التحديث التطبيق السابق في مكانه."
+            }
+          ],
+          "status": "completed"
+        }
+      ]
+    }
+  ]
+}

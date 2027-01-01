@@ -175,8 +175,12 @@ import {
   uploadPrivateObject,
   uploadPublicObject,
 } from "@/lib/storage";
-import { isAllowedPurposeMime, maxUploadBytesFor } from "@/lib/media-upload";
+import { isAllowedPurposeMime, maxUploadBytesFor, validateUploadIntent } from "@/lib/media-upload";
 import { finalizeUploadedRef } from "@/lib/media-finalize";
+import {
+  observationAttachmentKind,
+  type ObservationAttachment,
+} from "@/lib/observation-attachments";
 import { activationStepError } from "@/lib/activation";
 import { requestOrigin, publicOrigin, resetRedirectOrigin } from "@/lib/url";
 import { sendContactInvite, contactNameForInvite } from "@/lib/contact-invite";
@@ -186,12 +190,14 @@ import { customPageGranted, createRole, updateRole, deleteRole, setStaffAccountR
 import { sanitizePermissionKeys, settingsSavePageKey } from "@/lib/permissions";
 import { requireSession } from "@/lib/require";
 import { recordAuditEvent } from "@/lib/audit";
+import { recordToolUsage } from "@/lib/tool-usage";
 import { createEnhancementRequest } from "@/lib/enhancements";
 import { syncChatwootContactForAccount } from "@/lib/chatwoot-contacts";
 import {
   PLATFORM_OPERATOR_ROLE,
   defaultThemeTokens,
   isPlatformOperator,
+  isPlatformOperatorEmail,
   isPlatformOperatorRole,
 } from "@/lib/platform";
 import {
@@ -367,6 +373,13 @@ export async function loginAction(formData: FormData) {
         // a Sunshine login on the Maple host is refused, never signed in.
         const hostGate = await loginHostGate(String(account.id), String(account.role), (await headers()).get("host"));
         if (hostGate) return hostGate;
+        // KID-2649: same platform allowlist guard as app/platform/layout.tsx.
+        // Without it a platform account whose email is not on
+        // PLATFORM_ADMIN_EMAIL lands on /platform, is bounced to /login, and
+        // the resume path used to bounce it straight back (redirect loop).
+        if (isPlatformOperatorRole(account.role) && !isPlatformOperatorEmail(account.email)) {
+          return { error: await gateMessage("login.operatorNotAllowed", account.language) };
+        }
         if (data.user.email_confirmed_at && !emailConfirmedFor(account)) {
           await setEmailConfirmed(account.id, true);
         }
@@ -401,6 +414,10 @@ export async function loginAction(formData: FormData) {
   // KID-199.3r: wrong-subdomain login gate — same refusal as the Supabase path.
   const hostGate = await loginHostGate(String(account.id), String(account.role), (await headers()).get("host"));
   if (hostGate) return hostGate;
+  // KID-2649: same platform allowlist guard as the Supabase path above.
+  if (isPlatformOperatorRole(account.role) && !isPlatformOperatorEmail(account.email)) {
+    return { error: await gateMessage("login.operatorNotAllowed", account.language) };
+  }
   // KID-112: contacts with relationship "No access" cannot log in
   // (e.g. unpaid fees). The admin re-enables them by changing the role.
   if (account.role === "parent") {
@@ -3952,10 +3969,8 @@ export async function createEventAction(formData: FormData) {
       : null;
     // null = whole center; a room id = that classroom.
     const eventTargets: (string | null)[] = [];
-    let tagChildIds: string[] = [];
 
     if (audience) {
-      tagChildIds = audience.childIds;
       if (audience.channel === "center") {
         eventTargets.push(null);
       } else if (audience.channel === "rooms") {
@@ -3989,13 +4004,9 @@ export async function createEventAction(formData: FormData) {
         redirect("/portal/events?error=eventClass");
       }
       eventTargets.push(legacyClassroomId);
-      const { childrenByRooms } = await import("@/lib/store");
-      tagChildIds = (await childrenByRooms([legacyClassroomId])).map((c) => String(c.id));
     } else {
       if (!isAdmin) redirect("/portal/events?error=eventClass");
       eventTargets.push(null);
-      const { listChildren } = await import("@/lib/store");
-      tagChildIds = (await listChildren(instituteId)).map((c) => String(c.id));
     }
 
     for (const classroomId of eventTargets) {
@@ -4023,47 +4034,59 @@ export async function createEventAction(formData: FormData) {
       });
     }
 
-    // KID-104 #11: activities respect the selected recipients by posting the
-    // new activity to the newsfeed tagged to the chosen children/rooms.
-    if (tagChildIds.length > 0) {
-      const title = String(formData.get("title") ?? "").trim();
-      const eventDate = String(formData.get("eventDate") ?? "").trim();
-      const location = String(formData.get("location") ?? "").trim();
-      const description = String(formData.get("description") ?? "").trim();
-      const body = `Activity: ${title}${eventDate ? ` (${eventDate})` : ""}${location ? ` @ ${location}` : ""}${description ? ` — ${description}` : ""}`;
-      await createNewsfeedPost({ instituteId, accountId: me.accountId, body, tagChildIds });
-    }
+    // KID-2619: activities stay on the Activities/Events surfaces only — the
+    // event row and its parent notification are the whole write; no newsfeed post.
   }
   // KID-55 #10: activities page posts inline with returnTo=/portal/learning/activities.
   const returnTo = String(formData.get("returnTo") ?? "");
   redirect(returnTo.startsWith("/portal/") ? returnTo : "/portal/events");
 }
 
-// KID-2480: edit an existing activity, including its classroom target.
+// KID-2480/KID-2619: edit an existing activity, including its classroom target.
 export async function updateEventAction(formData: FormData) {
   const me = await authAccount();
   const instituteId = await requireInstitute();
   const eventId = String(formData.get("eventId") ?? "").trim();
-  if (!instituteId || !eventId) redirect("/portal/events");
+  const returnTo = String(formData.get("returnTo") ?? "");
+  const back = returnTo.startsWith("/portal/") ? returnTo : "/portal/events";
+  const errorUrl = (code: string) => `${back}${back.includes("?") ? "&" : "?"}error=${code}`;
+  if (!instituteId || !eventId) redirect(back);
   if (!canTargetWholeCenter(me.role) && me.role !== "staff") {
-    redirect("/portal/events");
+    redirect(back);
   }
   await assertInstituteOwned(me, "event", eventId, "institute_id");
   const existing = await getEvent(eventId);
-  if (!existing) redirect("/portal/events");
+  if (!existing) redirect(back);
   const allowedRoomIds = canTargetWholeCenter(me.role)
     ? null
     : (await scopedRoomIds(instituteId, me.accountId)) ?? [];
-  // KID-2480 (founder rule): a teacher may edit only events already targeted
-  // at one of their rooms — never a center-wide or another class's event.
+  // KID-2480 (founder rule): a teacher may edit events targeted at one of
+  // their rooms. KID-2619: the staff account that posted the activity may also
+  // edit its own activity afterwards; owners/admins may edit anything.
   const existingClassroomId = existing.classroom_id ? String(existing.classroom_id) : null;
-  if (!eventEditableBy(me.role, allowedRoomIds, existingClassroomId)) {
-    redirect("/portal/events?error=eventClass");
+  const isCreator =
+    !!me.accountId &&
+    String(existing.created_by_account_id ?? "") === String(me.accountId);
+  if (
+    !eventEditableBy(me.role, allowedRoomIds, existingClassroomId, {
+      eventCreatedByAccountId: existing.created_by_account_id
+        ? String(existing.created_by_account_id)
+        : null,
+      viewerAccountId: me.accountId,
+    })
+  ) {
+    redirect(errorUrl("eventClass"));
   }
   const classroomId = String(formData.get("classroomId") ?? "").trim() || null;
   if (classroomId) await assertInstituteOwned(me, "room", classroomId, "institute_id");
-  if (!canTargetClassroom(me.role, allowedRoomIds, classroomId)) {
-    redirect("/portal/events?error=eventClass");
+  // The creator keeps the ability to save edits to their own activity even if
+  // they are no longer assigned to its classroom, but cannot move it to a
+  // classroom outside their current scope.
+  if (
+    !canTargetClassroom(me.role, allowedRoomIds, classroomId) &&
+    !(isCreator && classroomId === existingClassroomId)
+  ) {
+    redirect(errorUrl("eventClass"));
   }
   await updateEvent(eventId, {
     title: String(formData.get("title") ?? ""),
@@ -4083,7 +4106,7 @@ export async function updateEventAction(formData: FormData) {
     summary: `Updated the activity “${String(formData.get("title") ?? "")}”`,
     metadata: { classroomId: classroomId ?? null },
   });
-  redirect("/portal/events");
+  redirect(back);
 }
 
 export async function addEventMediaAction(formData: FormData) {
@@ -4468,6 +4491,81 @@ export async function addDriveFileAction(formData: FormData) {
   redirect("/portal/drive");
 }
 
+// KID-2618: resolve observation attachments from either the direct-to-R2 REFs
+// (preferred: large videos never touch the server action body) or the
+// multipart fallback. Every REF is finalized (tenant folder, HEAD size/MIME)
+// before it can be stored on the observation row.
+async function resolveObservationAttachments(
+  formData: FormData,
+  instituteId: string,
+  actor: { accountId: string; role: string }
+): Promise<ObservationAttachment[]> {
+  const out: ObservationAttachment[] = [];
+  const rawRefs = formData.getAll("attachmentsRef").map(String).filter(Boolean);
+  const rawNames = formData.getAll("attachmentsName").map(String);
+  for (let i = 0; i < rawRefs.length; i += 1) {
+    const probe = new FormData();
+    probe.set("attachmentsRef", rawRefs[i]);
+    const finalized = await finalizeUploadedRef(probe, {
+      purpose: "observation",
+      instituteId,
+      field: "attachmentsRef",
+      actor,
+    });
+    if (!finalized.ok) {
+      console.error(`KID-2618 observation attachment REF refused (${finalized.code})`);
+      redirect("/portal/learning?error=observationAttachment");
+    }
+    out.push({
+      ref: finalized.ref,
+      name: String(rawNames[i] ?? "").trim() || "attachment",
+      kind: observationAttachmentKind(finalized.contentType),
+    });
+  }
+  const files = formData
+    .getAll("attachments")
+    .filter((value): value is File => value instanceof File && value.size > 0);
+  for (const file of files) {
+    const mime = (file.type || "application/octet-stream").toLowerCase();
+    const validated = validateUploadIntent({
+      purpose: "observation",
+      contentType: mime,
+      size: file.size,
+    });
+    if (!validated.ok) {
+      console.error(`KID-2618 observation attachment refused (${validated.code}): ${mime} ${file.size}`);
+      redirect("/portal/learning?error=observationAttachment");
+    }
+    const kind = observationAttachmentKind(mime);
+    const bytes = Buffer.from(await file.arrayBuffer());
+    if (kind === "video") {
+      const seconds = mp4DurationSeconds(bytes);
+      if (seconds !== null && seconds > MAX_VIDEO_DURATION_SECONDS) {
+        redirect("/portal/learning?error=observationAttachment");
+      }
+    }
+    const name = file.name || "attachment";
+    if (storageAdminConfigured()) {
+      const uploaded = await uploadPrivateObject(
+        `observations/${instituteId}/${crypto.randomUUID()}.${validated.ext}`,
+        file,
+        mime
+      );
+      if (uploaded.error || !uploaded.ref) {
+        console.error(
+          "KID-2618 observation attachment upload failed:",
+          uploaded.error?.message ?? "no provider"
+        );
+        redirect("/portal/learning?error=observationAttachment");
+      }
+      out.push({ ref: uploaded.ref, name, kind });
+    } else {
+      out.push({ ref: `data:${mime};base64,${bytes.toString("base64")}`, name, kind });
+    }
+  }
+  return out;
+}
+
 export async function createObservationAction(formData: FormData) {
   const me = await authAccount();
   const instituteId = await requireInstitute();
@@ -4478,6 +4576,14 @@ export async function createObservationAction(formData: FormData) {
     redirect("/portal/learning?error=observation");
   }
   await assertChildInScope(childId, me);
+  const hasAttachments =
+    formData.getAll("attachmentsRef").some((v) => String(v).length > 0) ||
+    formData.getAll("attachments").some((v) => v instanceof File && v.size > 0);
+  if (hasAttachments) {
+    if (!(await throttle("upload", RATE_LIMIT_RULES.uploadAccount, me.accountId)).ok) {
+      throttledRedirect();
+    }
+  }
   const { ensureCurriculumSeeded } = await import("@/lib/curriculum");
   // KID-47 fix: seeding must never break observation logging on the live DB.
   try {
@@ -4514,6 +4620,12 @@ export async function createObservationAction(formData: FormData) {
       learningPointId = await curriculumPointForMilestone(curriculumGoalIds[0]);
     }
   }
+  const attachments = hasAttachments
+    ? await resolveObservationAttachments(formData, String(instituteId), {
+        accountId: me.accountId,
+        role: me.role,
+      })
+    : [];
   await createObservation({
     instituteId,
     childId,
@@ -4526,6 +4638,7 @@ export async function createObservationAction(formData: FormData) {
     milestoneId,
     curriculumGoalIds,
     recordedAt: String(formData.get("recordedAt") ?? "") || undefined,
+    attachments,
   });
   redirect("/portal/learning");
 }
@@ -5469,10 +5582,10 @@ export async function updateOwnChildDataAction(formData: FormData) {
   redirect(`/child/${childId}?saved=childData`);
 }
 
-/** KID-2570: parent photo upload. Deliberately not routed through the staff
- *  presign pipeline (lib/media-authz.ts pins child photos to child editors);
- *  the multipart path is the same private-object helper the staff fallback
- *  uses. */
+/** KID-2570: parent photo upload. KID-2650: the prepared file rides the
+ *  presigned path when R2 is configured (the REF was HEAD-verified against the
+ *  same caps and re-authorized here through lib/media-finalize.ts); the
+ *  multipart path is the same private-object helper the staff fallback uses. */
 export async function uploadOwnChildPhotoAction(formData: FormData) {
   await ensureSchema();
   const me = await authAccount();
@@ -5481,27 +5594,46 @@ export async function uploadOwnChildPhotoAction(formData: FormData) {
   }
   const childId = String(formData.get("childId") ?? "");
   const { instituteId } = await assertParentOwnsChild(childId, me, "childData");
-  const file = formData.get("file");
-  if (!(file instanceof File) || file.size === 0) redirect(`/child/${childId}?error=photoType`);
-  const photo = validatePhotoFile(file);
-  if (!photo.ok) {
-    redirect(`/child/${childId}?error=${photo.code === "size" ? "photoSize" : "photoType"}`);
-  }
-  let storedRef: string | null = null;
-  if (storageAdminConfigured()) {
-    const uploaded = await uploadPrivateObject(
-      `child/${childId}/photo-${Date.now()}.${photo.ext}`,
-      file,
-      file.type
-    );
-    if (uploaded.error || !uploaded.ref) {
-      console.error("KID-2570 parent child photo upload failed:", uploaded.error?.message ?? "no provider");
-      redirect(`/child/${childId}?error=photoUpload`);
+  // KID-2650: prefer the presigned direct upload; the multipart file remains
+  // the fallback. The direct path submits only `fileRef`, so the file check
+  // must come after.
+  const presigned = await finalizeUploadedRef(formData, {
+    purpose: "photo",
+    instituteId,
+    field: "fileRef",
+    actor: { accountId: me.accountId, role: me.role },
+    entityType: "child",
+    entityId: childId,
+  });
+  const rawFile = formData.get("file");
+  const file = rawFile instanceof File && rawFile.size > 0 ? rawFile : null;
+  let photoExt = "";
+  if (!presigned.ok) {
+    if (!file) redirect(`/child/${childId}?error=photoType`);
+    const photo = validatePhotoFile(file!);
+    if (!photo.ok) {
+      redirect(`/child/${childId}?error=${photo.code === "size" ? "photoSize" : "photoType"}`);
     }
-    storedRef = uploaded.ref;
-  } else {
-    storedRef = `data:${file.type || "image/png"};base64,${Buffer.from(await file.arrayBuffer()).toString("base64")}`;
+    photoExt = photo.ext;
   }
+  let storedRef: string | null = presigned.ok ? presigned.ref : null;
+  if (!storedRef && file) {
+    if (storageAdminConfigured()) {
+      const uploaded = await uploadPrivateObject(
+        `child/${childId}/photo-${Date.now()}.${photoExt}`,
+        file,
+        file.type
+      );
+      if (uploaded.error || !uploaded.ref) {
+        console.error("KID-2570 parent child photo upload failed:", uploaded.error?.message ?? "no provider");
+        redirect(`/child/${childId}?error=photoUpload`);
+      }
+      storedRef = uploaded.ref;
+    } else {
+      storedRef = `data:${file.type || "image/png"};base64,${Buffer.from(await file.arrayBuffer()).toString("base64")}`;
+    }
+  }
+  if (!storedRef) redirect(`/child/${childId}?error=photoUpload`);
   await updateChildPhoto(childId, storedRef);
   await recordAuditEvent({
     instituteId,
@@ -7082,6 +7214,97 @@ export async function createEnhancementRequestAction(formData: FormData) {
   redirect("/portal/enhancements?submitted=1");
 }
 
+// ---- KID-2644: in-app fee and attendance reminders ----
+
+/** Parent response to a reminder card in the notification inbox. Ownership
+ *  is enforced by reading the notification through the caller's account — a
+ *  notification id that is not theirs resolves to nothing and the action
+ *  silently no-ops. A response NEVER changes the invoice status and NEVER
+ *  writes an attendance row; staff see it on /portal/reminders. */
+export async function respondReminderAction(formData: FormData) {
+  const me = await authAccount({ allowReadOnly: true });
+  await ensureSchema();
+  const { notificationForAccount, markNotificationRead } = await import("@/lib/store");
+  const { saveReminderResponse, FEE_RESPONSES, ATTENDANCE_RESPONSES } = await import("@/lib/reminders");
+  const notificationId = String(formData.get("notificationId") ?? "");
+  const response = String(formData.get("response") ?? "");
+  if (!notificationId) return;
+  const row = await notificationForAccount(me.accountId, notificationId);
+  if (!row) return;
+  const kind = String(row.kind ?? "");
+  const instituteId = row.institute_id ? String(row.institute_id) : "";
+  const payload = (() => {
+    try {
+      return JSON.parse(String(row.payload ?? "{}")) as Record<string, unknown>;
+    } catch {
+      return {} as Record<string, unknown>;
+    }
+  })();
+  if (kind === "fee_reminder" && (FEE_RESPONSES as readonly string[]).includes(response)) {
+    await saveReminderResponse({
+      instituteId,
+      notificationId,
+      accountId: me.accountId,
+      childId: payload.childId ? String(payload.childId) : null,
+      billingId: payload.billingId ? String(payload.billingId) : null,
+      kind: "fee",
+      response,
+      willPayDate: String(formData.get("willPayDate") ?? ""),
+    });
+  } else if (
+    kind === "attendance_exception" &&
+    (ATTENDANCE_RESPONSES as readonly string[]).includes(response)
+  ) {
+    await saveReminderResponse({
+      instituteId,
+      notificationId,
+      accountId: me.accountId,
+      childId: payload.childId ? String(payload.childId) : null,
+      billingId: null,
+      kind: "attendance",
+      response,
+    });
+  } else {
+    return;
+  }
+  // An answered reminder reads as handled in the parent's inbox too.
+  await markNotificationRead(me.accountId, notificationId);
+  revalidatePath("/child/notifications");
+}
+
+/** Owner/admin configuration of reminder timing and the attendance cutoff.
+ *  Unauthorized roles bounce to the dashboard (KID-105 convention). */
+export async function saveReminderSettingAction(formData: FormData) {
+  const me = await requireAdmin();
+  await ensureSchema();
+  const instituteId = await resolveTenantInstituteId();
+  if (!instituteId) redirect("/portal/dashboard");
+  const { saveReminderSetting } = await import("@/lib/reminders");
+  await saveReminderSetting(instituteId, {
+    feeBeforeDays: Number(formData.get("feeBeforeDays") ?? 3),
+    feeOnDue: String(formData.get("feeOnDue") ?? "0") === "1",
+    feeAfterDays: Number(formData.get("feeAfterDays") ?? 5),
+    attendanceCutoff: String(formData.get("attendanceCutoff") ?? ""),
+  });
+  revalidatePath("/portal/reminders");
+  redirect("/portal/reminders?saved=settings");
+}
+
+/** Parent digest + quiet-hours preferences. Any signed-in account may set
+ *  these for itself; urgent reminders ignore both by design. */
+export async function saveReminderPrefsAction(formData: FormData) {
+  const me = await authAccount({ allowReadOnly: true });
+  await ensureSchema();
+  const { setReminderPref } = await import("@/lib/reminders");
+  await setReminderPref(me.accountId, {
+    digestEnabled: String(formData.get("digestEnabled") ?? "0") === "1",
+    quietStart: String(formData.get("quietStart") ?? "") || null,
+    quietEnd: String(formData.get("quietEnd") ?? "") || null,
+  });
+  revalidatePath("/child/settings");
+  revalidatePath("/child/notifications");
+  redirect("/child/settings?saved=reminders");
+}
 // ---- KID-2571: dynamic roles — role builder + staff assignment --------------
 //
 // Every action here is a built-in admin/owner surface ONLY (requireAdmin with
@@ -7195,4 +7418,383 @@ export async function assignStaffRoleAction(formData: FormData) {
     metadata: { roleId: rawRole || null, outcome },
   });
   redirect(`${back}?saved=role`);
+}
+
+// ---------------------------------------------------------------------------
+// KID-2642: owner-only expense ledger + monthly net-profit view.
+//
+// The OWNER PROFIT VIEW (/portal/profit) is the exact-owner surface: every
+// action here re-checks isOwnerRole on the SESSION (never a granted custom
+// role — the plan forbids exposing this through role configuration), and a
+// forged POST by any other role is refused with the KID-372 tenant refusal,
+// logged. The staff intake is the single deliberate exception:
+// submitExpenseAction lets a signed-in staff/branch-manager account create a
+// PENDING expense for the owner to approve, but it can never read or change
+// the ledger.
+// ---------------------------------------------------------------------------
+
+const PROFIT_BACK = "/portal/profit";
+
+/** "123.45" → cents; garbage and negatives are refused by the store. */
+function expenseAmountCents(raw: FormDataEntryValue | null): number {
+  const v = String(raw ?? "").trim().replace(",", ".");
+  if (!v) return 0;
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.round(n * 100) : NaN;
+}
+
+/** Owner gate shared by every ledger action: exact owner role or refusal. */
+async function requireOwnerSession(): Promise<SessionCookie> {
+  const me = await requireAuthSession();
+  if (!isOwnerRole(me.role)) {
+    console.error("KID-2642 refused an owner-expense action by a non-owner role:", me.email);
+    redirect(KID372_TENANT_REFUSAL);
+  }
+  return me;
+}
+
+/** Staff intake gate: owner/admin/staff may submit; parents never. */
+async function requireExpenseSubmitter(): Promise<SessionCookie> {
+  const me = await requireAuthSession();
+  if (!["owner", "admin", "staff"].includes(me.role)) {
+    console.error("KID-2642 refused an expense submission by role:", me.role, me.email);
+    redirect(KID372_TENANT_REFUSAL);
+  }
+  return me;
+}
+
+/** Validates + stores the receipt photo into the private bucket under the
+ *  expense's own folder, and returns the stored ref (or redirects with a
+ *  query error the page renders). */
+async function storeExpenseReceipt(
+  instituteId: string,
+  expenseId: string,
+  file: File | null,
+  back: string,
+  errorParam: string
+): Promise<string | null> {
+  if (!file || file.size === 0) return null;
+  const proof = validatePaymentProof(file);
+  if (!proof.ok) {
+    redirect(`${back}?${errorParam}=${proof.code === "size" ? "receiptSize" : "receiptType"}`);
+  }
+  if (!storageAdminConfigured()) {
+    console.error("KID-2642 receipt upload: no storage configured; nothing stored");
+    redirect(`${back}?${errorParam}=receiptUpload`);
+  }
+  const key = `receipts/${instituteId}/${expenseId}/receipt-${Date.now()}-${crypto.randomUUID()}.${proof.ext}`;
+  const uploaded = await uploadPrivateObject(key, file, file.type);
+  if (uploaded.error) {
+    console.error("KID-2642 receipt storage upload failed:", uploaded.error.message);
+    redirect(`${back}?${errorParam}=receiptUpload`);
+  }
+  return uploaded.ref;
+}
+
+/** KID-372 for the ledger: the raw expense id must belong to the REQUEST
+ *  tenant. A foreign id is a logged cross-tenant refusal, never a silent
+ *  not-found banner — the owner-only module must not even hint at rows. */
+async function assertExpenseOwned(
+  me: SessionCookie,
+  instituteId: string,
+  expenseId: string
+): Promise<void> {
+  const { getExpense } = await import("@/lib/expenses");
+  const row = instituteId ? await getExpense(instituteId, expenseId) : undefined;
+  if (!row) {
+    console.error("KID-2642 refused cross-tenant expense access by raw id:", me.email);
+    redirect(KID372_TENANT_REFUSAL);
+  }
+}
+
+function readExpenseFormFields(formData: FormData) {
+  return {
+    expenseDate: String(formData.get("expenseDate") ?? "").trim(),
+    branchId: String(formData.get("branchId") ?? "").trim() || null,
+    categoryId: String(formData.get("categoryId") ?? "").trim() || null,
+    kind: (String(formData.get("kind") ?? "expense") === "income" ? "income" : "expense") as "expense" | "income",
+    vendor: String(formData.get("vendor") ?? "").trim().slice(0, 200) || null,
+    amountCents: expenseAmountCents(formData.get("amount")),
+    vatCents: expenseAmountCents(formData.get("vat")),
+    paymentMethod: (["cash", "bank", "wallet"].includes(String(formData.get("paymentMethod")))
+      ? String(formData.get("paymentMethod"))
+      : "cash") as "cash" | "bank" | "wallet",
+    paid: String(formData.get("paid") ?? "") === "1",
+    note: String(formData.get("note") ?? "").trim().slice(0, 1000) || null,
+  };
+}
+
+function expenseErrorRedirect(back: string, errorParam: string, err: unknown): never {
+  const code = err instanceof Error ? err.message : "expense";
+  const known = [
+    "month-locked", "locked", "not-pending", "already-void", "already-closed", "not-closed",
+    "reopen-reason", "category-name", "category-exists", "category-kind", "recurrence-day",
+    "recurrence-month", "expense-date", "expense-amount", "expense-kind", "expense-method",
+    "expense-category", "expense-branch", "expense-source-id", "expense-source", "summary-month",
+    "trend-month", "not-found",
+  ];
+  redirect(`${back}?${errorParam}=${known.includes(code) ? code : "expense"}`);
+}
+
+export async function createExpenseAction(formData: FormData) {
+  const me = await requireOwnerSession();
+  const instituteId = await firstInstituteId();
+  const back = String(formData.get("back") ?? "") || `${PROFIT_BACK}?tab=ledger`;
+  if (!instituteId) redirect(KID372_TENANT_REFUSAL);
+  const fields = readExpenseFormFields(formData);
+  let expense: import("@/lib/expenses").ExpenseRow | undefined;
+  try {
+    const { createExpense } = await import("@/lib/expenses");
+    expense = await createExpense({
+      instituteId: String(instituteId),
+      ...fields,
+      status: "approved",
+      createdBy: me.accountId,
+    });
+  } catch (err) {
+    expenseErrorRedirect(back, "error", err);
+  }
+  const receiptRef = await storeExpenseReceipt(String(instituteId), expense!.id, formData.get("receipt") as File | null, back, "error");
+  if (receiptRef) {
+    const { setExpenseReceipt } = await import("@/lib/expenses");
+    await setExpenseReceipt(String(instituteId), expense!.id, receiptRef);
+  }
+  await recordToolUsage({ instituteId: String(instituteId), accountId: me.accountId, toolKey: "profit", source: "portal", metadata: { action: "create" } });
+  redirect(`${back}&saved=expense`);
+}
+
+export async function updateExpenseAction(formData: FormData) {
+  const me = await requireOwnerSession();
+  const instituteId = await firstInstituteId();
+  const expenseId = String(formData.get("expenseId") ?? "").trim();
+  const back = String(formData.get("back") ?? "") || `${PROFIT_BACK}?tab=ledger`;
+  if (!instituteId || !expenseId) redirect(KID372_TENANT_REFUSAL);
+  await assertExpenseOwned(me, String(instituteId), expenseId);
+  const fields = readExpenseFormFields(formData);
+  try {
+    const { updateExpense } = await import("@/lib/expenses");
+    await updateExpense(String(instituteId), expenseId, fields, { accountId: me.accountId });
+  } catch (err) {
+    expenseErrorRedirect(back, "error", err);
+  }
+  redirect(`${back}&saved=expense`);
+}
+
+export async function approveExpenseAction(formData: FormData) {
+  const me = await requireOwnerSession();
+  const instituteId = await firstInstituteId();
+  const expenseId = String(formData.get("expenseId") ?? "").trim();
+  const back = String(formData.get("back") ?? PROFIT_BACK);
+  if (!instituteId || !expenseId) redirect(KID372_TENANT_REFUSAL);
+  await assertExpenseOwned(me, String(instituteId), expenseId);
+  try {
+    const { approveExpense } = await import("@/lib/expenses");
+    await approveExpense(String(instituteId), expenseId, { accountId: me.accountId });
+  } catch (err) {
+    expenseErrorRedirect(back, "error", err);
+  }
+  redirect(`${back}${back.includes("?") ? "&" : "?"}saved=approved`);
+}
+
+export async function voidExpenseAction(formData: FormData) {
+  const me = await requireOwnerSession();
+  const instituteId = await firstInstituteId();
+  const expenseId = String(formData.get("expenseId") ?? "").trim();
+  const reason = String(formData.get("reason") ?? "").trim().slice(0, 200);
+  const back = String(formData.get("back") ?? PROFIT_BACK);
+  if (!instituteId || !expenseId) redirect(KID372_TENANT_REFUSAL);
+  await assertExpenseOwned(me, String(instituteId), expenseId);
+  try {
+    const { voidExpense } = await import("@/lib/expenses");
+    await voidExpense(String(instituteId), expenseId, { accountId: me.accountId }, reason || undefined);
+  } catch (err) {
+    expenseErrorRedirect(back, "error", err);
+  }
+  redirect(`${back}${back.includes("?") ? "&" : "?"}saved=voided`);
+}
+
+export async function createExpenseCategoryAction(formData: FormData) {
+  const me = await requireOwnerSession();
+  const instituteId = await firstInstituteId();
+  const back = String(formData.get("back") ?? `${PROFIT_BACK}?tab=ledger`);
+  if (!instituteId) redirect(KID372_TENANT_REFUSAL);
+  const name = String(formData.get("name") ?? "");
+  const kind = String(formData.get("kind") ?? "expense") === "income" ? "income" : "expense";
+  try {
+    const { createExpenseCategory } = await import("@/lib/expenses");
+    await createExpenseCategory(String(instituteId), name, kind, { accountId: me.accountId });
+  } catch (err) {
+    expenseErrorRedirect(back, "error", err);
+  }
+  redirect(`${back}${back.includes("?") ? "&" : "?"}saved=category`);
+}
+
+export async function renameExpenseCategoryAction(formData: FormData) {
+  const me = await requireOwnerSession();
+  const instituteId = await firstInstituteId();
+  const back = String(formData.get("back") ?? `${PROFIT_BACK}?tab=ledger`);
+  const categoryId = String(formData.get("categoryId") ?? "").trim();
+  if (!instituteId || !categoryId) redirect(KID372_TENANT_REFUSAL);
+  try {
+    const { renameExpenseCategory } = await import("@/lib/expenses");
+    await renameExpenseCategory(String(instituteId), categoryId, String(formData.get("name") ?? ""), { accountId: me.accountId });
+  } catch (err) {
+    expenseErrorRedirect(back, "error", err);
+  }
+  redirect(`${back}${back.includes("?") ? "&" : "?"}saved=category`);
+}
+
+export async function archiveExpenseCategoryAction(formData: FormData) {
+  const me = await requireOwnerSession();
+  const instituteId = await firstInstituteId();
+  const back = String(formData.get("back") ?? `${PROFIT_BACK}?tab=ledger`);
+  const categoryId = String(formData.get("categoryId") ?? "").trim();
+  if (!instituteId || !categoryId) redirect(KID372_TENANT_REFUSAL);
+  const archived = String(formData.get("archived") ?? "1") === "1";
+  try {
+    const { archiveExpenseCategory } = await import("@/lib/expenses");
+    await archiveExpenseCategory(String(instituteId), categoryId, archived, { accountId: me.accountId });
+  } catch (err) {
+    expenseErrorRedirect(back, "error", err);
+  }
+  redirect(`${back}${back.includes("?") ? "&" : "?"}saved=category`);
+}
+
+export async function createRecurrenceAction(formData: FormData) {
+  const me = await requireOwnerSession();
+  const instituteId = await firstInstituteId();
+  const back = `${PROFIT_BACK}?tab=recurring`;
+  if (!instituteId) redirect(KID372_TENANT_REFUSAL);
+  try {
+    const { createRecurrence } = await import("@/lib/expenses");
+    await createRecurrence(
+      {
+        instituteId: String(instituteId),
+        branchId: String(formData.get("branchId") ?? "").trim() || null,
+        categoryId: String(formData.get("categoryId") ?? "").trim() || null,
+        vendor: String(formData.get("vendor") ?? "").trim().slice(0, 200) || null,
+        amountCents: expenseAmountCents(formData.get("amount")),
+        paymentMethod: (["cash", "bank", "wallet"].includes(String(formData.get("paymentMethod")))
+          ? String(formData.get("paymentMethod"))
+          : "cash") as "cash" | "bank" | "wallet",
+        dayOfMonth: Number(String(formData.get("dayOfMonth") ?? "1")),
+        note: String(formData.get("note") ?? "").trim().slice(0, 500) || null,
+      },
+      { accountId: me.accountId }
+    );
+  } catch (err) {
+    expenseErrorRedirect(back, "error", err);
+  }
+  redirect(`${back}&saved=recurrence`);
+}
+
+export async function updateRecurrenceAction(formData: FormData) {
+  const me = await requireOwnerSession();
+  const instituteId = await firstInstituteId();
+  const recurrenceId = String(formData.get("recurrenceId") ?? "").trim();
+  const back = `${PROFIT_BACK}?tab=recurring`;
+  if (!instituteId || !recurrenceId) redirect(KID372_TENANT_REFUSAL);
+  const active = String(formData.get("active") ?? "");
+  try {
+    const { updateRecurrence } = await import("@/lib/expenses");
+    await updateRecurrence(
+      String(instituteId),
+      recurrenceId,
+      {
+        branchId: String(formData.get("branchId") ?? "").trim() || null,
+        categoryId: String(formData.get("categoryId") ?? "").trim() || null,
+        vendor: String(formData.get("vendor") ?? "").trim().slice(0, 200) || null,
+        amountCents: expenseAmountCents(formData.get("amount")),
+        paymentMethod: (["cash", "bank", "wallet"].includes(String(formData.get("paymentMethod")))
+          ? String(formData.get("paymentMethod"))
+          : "cash") as "cash" | "bank" | "wallet",
+        dayOfMonth: Number(String(formData.get("dayOfMonth") ?? "1")),
+        note: String(formData.get("note") ?? "").trim().slice(0, 500) || null,
+        ...(active === "0" ? { active: false } : active === "1" ? { active: true } : {}),
+      },
+      { accountId: me.accountId }
+    );
+  } catch (err) {
+    expenseErrorRedirect(back, "error", err);
+  }
+  redirect(`${back}&saved=recurrence`);
+}
+
+/** The owner's one-action monthly confirmation. Nothing posts automatically. */
+export async function confirmRecurrencesAction(formData: FormData) {
+  const me = await requireOwnerSession();
+  const instituteId = await firstInstituteId();
+  const month = String(formData.get("month") ?? "").trim();
+  const back = String(formData.get("back") ?? "") || `${PROFIT_BACK}?tab=recurring`;
+  if (!instituteId) redirect(KID372_TENANT_REFUSAL);
+  try {
+    const { confirmRecurrencesForMonth } = await import("@/lib/expenses");
+    await confirmRecurrencesForMonth(String(instituteId), month, { accountId: me.accountId });
+  } catch (err) {
+    expenseErrorRedirect(back, "error", err);
+  }
+  redirect(`${back}&saved=confirmed`);
+}
+
+export async function closeMonthAction(formData: FormData) {
+  const me = await requireOwnerSession();
+  const instituteId = await firstInstituteId();
+  const month = String(formData.get("month") ?? "").trim();
+  const back = String(formData.get("back") ?? "") || `${PROFIT_BACK}?tab=close`;
+  if (!instituteId) redirect(KID372_TENANT_REFUSAL);
+  try {
+    const { closeMonth } = await import("@/lib/expenses");
+    await closeMonth(String(instituteId), month, { accountId: me.accountId });
+  } catch (err) {
+    expenseErrorRedirect(back, "error", err);
+  }
+  redirect(`${back}&saved=closed`);
+}
+
+export async function reopenMonthAction(formData: FormData) {
+  const me = await requireOwnerSession();
+  const instituteId = await firstInstituteId();
+  const month = String(formData.get("month") ?? "").trim();
+  const back = String(formData.get("back") ?? "") || `${PROFIT_BACK}?tab=close`;
+  if (!instituteId) redirect(KID372_TENANT_REFUSAL);
+  try {
+    const { reopenMonth } = await import("@/lib/expenses");
+    await reopenMonth(String(instituteId), month, String(formData.get("reason") ?? ""), { accountId: me.accountId });
+  } catch (err) {
+    expenseErrorRedirect(back, "error", err);
+  }
+  redirect(`${back}&saved=reopened`);
+}
+
+// ---- KID-2642: the staff/branch-manager expense submission intake ----
+// A staff-side account (owner/admin/staff) submits an expense with a receipt;
+// it lands PENDING (the owner approves it in the profit view). Submitters
+// never see the ledger — the finance page shows only their own submissions.
+export async function submitExpenseAction(formData: FormData) {
+  const me = await requireExpenseSubmitter();
+  const instituteId = await firstInstituteId();
+  const back = "/portal/finance?tab=expenses";
+  if (!instituteId) redirect(KID372_TENANT_REFUSAL);
+  const fields = readExpenseFormFields(formData);
+  let expense: import("@/lib/expenses").ExpenseRow | undefined;
+  try {
+    const { createExpense } = await import("@/lib/expenses");
+    expense = await createExpense({
+      instituteId: String(instituteId),
+      ...fields,
+      // A submission is a bill for the owner to review: pending and unpaid
+      // unless the submitter says the money already left the till.
+      status: "pending",
+      submittedBy: me.accountId,
+      createdBy: me.accountId,
+    });
+  } catch (err) {
+    expenseErrorRedirect(back, "expenseError", err);
+  }
+  const receiptRef = await storeExpenseReceipt(String(instituteId), expense!.id, formData.get("receipt") as File | null, back, "expenseError");
+  if (receiptRef) {
+    const { setExpenseReceipt } = await import("@/lib/expenses");
+    await setExpenseReceipt(String(instituteId), expense!.id, receiptRef);
+  }
+  redirect(`${back}&expense=submitted`);
 }

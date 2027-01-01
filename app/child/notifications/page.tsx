@@ -8,7 +8,9 @@ import {
   notificationViewCopy,
   type NotificationPayload,
 } from "@/lib/store";
+import { reminderResponsesForAccount } from "@/lib/reminders";
 import NotificationsCenter from "@/components/NotificationsCenter";
+import { parentNotificationHref } from "@/lib/notification-routes";
 
 export const dynamic = "force-dynamic";
 
@@ -34,6 +36,10 @@ export default async function ChildNotificationsPage() {
   const t = (key: string, vars?: Record<string, string | number>) => tr(dict, key, vars);
   const iid = await resolveTenantInstituteId();
   const rows = await listNotificationsFor(session.accountId, 50);
+  // KID-2644: this account's reminder answers, keyed by notification id, so
+  // reminder cards render their answered state instead of the action buttons.
+  const reminderRows = await reminderResponsesForAccount(session.accountId);
+  const remindersAnswered = new Map(reminderRows.map((r) => [String(r.notification_id), r]));
   const filtered = rows.filter((r) => !r.institute_id || String(r.institute_id) === String(iid ?? ""));
   const copy = feedCopyFor(locale, timeZone);
   const viewRows = filtered.map((row) => {
@@ -46,7 +52,13 @@ export default async function ChildNotificationsPage() {
     }
     const view = notificationViewCopy(String(row.kind ?? ""), parsed, copy);
     const href = `/api/notifications/open?id=${encodeURIComponent(String(row.id))}`;
+    // KID-2609: keep the entity target on the row (used as the link title)
+    // while the open route marks the row read and performs the redirect.
+    const targetHint = parentNotificationHref(String(row.kind ?? ""), parsed);
     const when = new Date(String(row.created_at));
+    const rowKind = String(row.kind ?? "");
+    const isReminder = rowKind === "fee_reminder" || rowKind === "attendance_exception";
+    const answered = remindersAnswered.get(String(row.id));
     return {
       id: String(row.id),
       unread,
@@ -54,8 +66,20 @@ export default async function ChildNotificationsPage() {
       body: view.body ?? "",
       meta: view.meta ?? "",
       href,
+      targetHint,
       fullTime: fmtDateTimeFor(locale, String(row.created_at), timeZone),
       timeAgo: timeAgo(locale, dict, when, timeZone),
+      reminder: isReminder
+        ? {
+            kind: rowKind === "fee_reminder" ? ("fee" as const) : ("attendance" as const),
+            answered: answered
+              ? {
+                  response: String(answered.response ?? ""),
+                  willPayDate: answered.will_pay_date ? String(answered.will_pay_date) : null,
+                }
+              : null,
+          }
+        : undefined,
     };
   });
 

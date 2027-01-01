@@ -1,0 +1,25 @@
+Signer #1:
+
+Certificate #1:
+Owner: CN=Kiddy Release, OU=Mobile, O=Kiddy Daycare, L=Cairo, ST=Cairo, C=EG
+Issuer: CN=Kiddy Release, OU=Mobile, O=Kiddy Daycare, L=Cairo, ST=Cairo, C=EG
+Serial number: d1d09c7ebcf7a356
+Valid from: Wed Oct 28 12:01:54 UTC 2026 until: Sun Mar 15 12:01:54 UTC 2054
+Certificate fingerprints:
+	 SHA1: 8F:8A:D7:2C:EA:9C:09:7C:EE:B7:59:4E:09:F9:65:13:10:5A:4F:0A
+	 SHA256: 8C:E1:28:14:12:5F:D3:5D:B0:F6:62:DC:56:D6:F3:D5:E5:A3:F7:14:BC:2C:26:56:48:3F:30:26:3D:50:01:BD
+Signature algorithm name: SHA384withRSA
+Subject Public Key Algorithm: 2048-bit RSA key
+Version: 3
+
+Extensions: 
+
+#1: ObjectId: 2.5.29.14 Criticality=false
+SubjectKeyIdentifier [
+KeyIdentifier [
+0000: 1F CF D8 61 21 E5 74 22   35 02 C3 5A 21 7C ED BB  ...a!.t"5..Z!...
+0010: AC 60 87 CF                                        .`..
+]
+]
+
+

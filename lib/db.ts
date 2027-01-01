@@ -7,6 +7,7 @@
 // engine is behind them.
 
 import { acquireClientWithRetry, dbRequestStore } from "./db-request";
+import { invalidateRequestMemo } from "./request-memo";
 // KID-2571 follow-up: the Postgres migrations travel inside the bundle.
 // The OpenNext/Wrangler Cloudflare bundle does not include the raw
 // supabase/migrations files, so a runtime fs read there silently no-ops and
@@ -330,7 +331,11 @@ export async function queryGet(sql: string, ...args: unknown[]): Promise<Row | u
 }
 
 export async function queryRun(sql: string, ...args: unknown[]): Promise<{ rowCount: number }> {
-  return isPostgresMode() ? pgRun(sql, args) : sqliteRun(sql, args);
+  const result = isPostgresMode() ? await pgRun(sql, args) : await sqliteRun(sql, args);
+  // KID-2617: a write may change a row an earlier read in this request already
+  // memoized. Only a real change (rowCount > 0) evicts the request memo.
+  if (result.rowCount > 0) invalidateRequestMemo();
+  return result;
 }
 
 /** A query surface bound to one open transaction. Only the bulk-upload writer
@@ -380,6 +385,7 @@ export async function withTransaction<T>(
       try {
         const result = await run(tx);
         await client.query("COMMIT");
+        invalidateRequestMemo();
         return result;
       } catch (error) {
         failure = error;
@@ -408,6 +414,7 @@ export async function withTransaction<T>(
   try {
     const result = await run(tx);
     db.exec("COMMIT");
+    invalidateRequestMemo();
     return result;
   } catch (error) {
     try {

@@ -47,6 +47,10 @@ export function portalNav(dict: Dict, role?: string, customPages?: string[] | nu
         // sidebar location, still inside the Home group it belongs to.
         { label: t("nav.events"), href: "/portal/events" },
         { label: t("nav.parentDrive"), href: "/portal/drive" },
+        // KID-2644: the reminder follow-up list is a daily staff surface —
+        // every staff member sees who read or answered; settings/analytics
+        // inside the page stay admin-only.
+        { label: t("nav.reminders"), href: "/portal/reminders" },
       ],
     },
     {
@@ -133,6 +137,10 @@ export function portalNav(dict: Dict, role?: string, customPages?: string[] | nu
       // sync. Submissions land in the queue for the Vikunja sync
       // agent; the app itself never calls the sync target.
       tools.push({ label: t("nav.enhancements"), href: "/portal/enhancements" });
+      // KID-2642: the owner profit view rides the same EXACT owner gate. The
+      // page (app/portal/profit) re-checks the session and refuses every
+      // non-owner, so the tab and the URL stay in sync.
+      tools.push({ label: t("nav.ownerProfit"), href: "/portal/profit" });
     }
     groups.push({
       label: t("nav.tools"),

@@ -88,6 +88,7 @@ export default async function PortalConsentsPage({
           return (
             <Link
               key={String(b.batch_id)}
+              id={`batch-${String(b.batch_id)}`}
               href={`/portal/consents/${encodeURIComponent(String(b.batch_id))}`}
               className="list-item"
               style={{ textDecoration: "none", color: "inherit" }}

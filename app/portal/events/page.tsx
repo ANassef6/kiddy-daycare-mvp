@@ -23,6 +23,7 @@ import { fmtTimeFor, tr } from "@/lib/i18n";
 import { recordToolUsage } from "@/lib/tool-usage";
 import RecipientsPicker from "@/components/RecipientsPicker";
 import { recipientPickerData } from "@/lib/recipients";
+import ExpandableText from "@/components/ExpandableText";
 
 export const dynamic = "force-dynamic";
 
@@ -59,7 +60,10 @@ export default async function PortalEventsPage({ searchParams }: { searchParams:
   const params = await searchParams;
   const openId = params.open;
   const canEdit = (e: any) =>
-    eventEditableBy(session.role, allowedRoomIds, e.classroom_id ? String(e.classroom_id) : null);
+    eventEditableBy(session.role, allowedRoomIds, e.classroom_id ? String(e.classroom_id) : null, {
+      eventCreatedByAccountId: e.created_by_account_id ? String(e.created_by_account_id) : null,
+      viewerAccountId: session.accountId,
+    });
   const editing = params.edit
     ? (events.find((e: any) => String(e.id) === params.edit && canEdit(e)) as any)
     : undefined;
@@ -104,6 +108,10 @@ export default async function PortalEventsPage({ searchParams }: { searchParams:
                 <label className="label">{t("events.classLabel")}</label>
                 <select className="select" name="classroomId" defaultValue={editing.classroom_id ?? ""} required={!canManageAll}>
                   {canManageAll && <option value="">{t("events.allClasses")}</option>}
+                  {editing.classroom_id &&
+                    !(rooms as any[]).some((r: any) => String(r.id) === String(editing.classroom_id)) && (
+                      <option value={editing.classroom_id}>{editing.classroom_name ?? editing.classroom_id}</option>
+                    )}
                   {(rooms as any[]).map((r: any) => <option key={r.id} value={r.id}>{r.name}</option>)}
                 </select>
               </div>
@@ -154,7 +162,7 @@ export default async function PortalEventsPage({ searchParams }: { searchParams:
 
       <div className="grid">
         {withMedia.map((e: any) => (
-          <div className="card" key={e.id}>
+          <div className="card" key={e.id} id={`event-${String(e.id)}`}>
             <div className="status-card">
               <div>
                 <span className="badge">{weekdayLabel(e.event_date)}</span>
@@ -170,7 +178,7 @@ export default async function PortalEventsPage({ searchParams }: { searchParams:
             <div style={{ fontWeight: 700, fontSize: 17, marginTop: 8 }}>{e.title}</div>
             {e.start_time && <div className="muted small">{fmtTimeFor(locale, e.start_time, timeZone)}{e.end_time ? ` – ${fmtTimeFor(locale, e.end_time, timeZone)}` : ""}</div>}
             {e.location && <div className="muted small">📍 {e.location}</div>}
-            {e.description && <p className="small mt-2">{e.description}</p>}
+            {e.description && <ExpandableText className="small mt-2" text={e.description} seeMore={t("common.seeMore")} seeLess={t("common.seeLess")} />}
             {/* KID-2466: the upload form was previously reachable only by
                 hand-building ?open=; staff need a visible control. */}
             <div className="row mt-2" style={{ justifyContent: "space-between", alignItems: "center" }}>

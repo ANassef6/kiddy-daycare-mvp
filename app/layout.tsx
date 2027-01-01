@@ -7,6 +7,8 @@ import { resolveRequestLocale, resolveSiteLocale } from "@/lib/i18n-session";
 import { PUBLIC_PAGE_HEADER } from "@/middleware";
 import ChatwootWidget from "@/components/ChatwootWidget";
 import BrandBanner from "@/components/BrandBanner";
+import NativeShell from "@/components/NativeShell";
+import NativePushRegistration from "@/components/NativePushRegistration";
 
 // KID-435: the title brand follows the same white-label rule as the install
 // meta (KID-256): on a daycare's own subdomain every document title names
@@ -135,8 +137,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {/* KID-306: env-configured Chatwoot support widget (bottom-right,
             Chatwoot default). Renders nothing (no request, no bubble) unless
             both NEXT_PUBLIC_CHATWOOT_* vars are set. Client boundary lives
-            inside the component; the server layout above is untouched. */}
-        <ChatwootWidget />
+            inside the component; the server layout above is untouched.
+            KID-2621: pass the resolved app/site locale so the widget chrome
+            and Help Center articles open in the same EN/AR language. */}
+        <ChatwootWidget locale={locale} />
+        {/* KID-2638: no-op on the web; wires splash, back button and App Links in the Capacitor shell. */}
+        <NativeShell />
+        {/* KID-2640: no-op on the web; registers the native push token and handles notification taps. */}
+        <NativePushRegistration />
       </body>
     </html>
   );

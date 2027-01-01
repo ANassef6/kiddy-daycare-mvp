@@ -1,0 +1,17 @@
+{
+  "kind": "androidpublisher#listingsListResponse",
+  "listings": [
+    {
+      "language": "en-US",
+      "title": "Sunshine Daycare",
+      "fullDescription": "Sunshine Daycare is the official app for Sunshine Daycare families.\n\nSign in with your daycare account to see your children, follow the newsfeed, and stay in touch with your child's teachers.\n\nWhat you can do:\n• Sign in securely with your daycare email and password.\n• See your linked children and open each child's profile.\n• Read the newsfeed and view photos and videos from your daycare.\n• Send messages and share photos or files with your child's teachers.\n• See in-app notifications for newsfeed posts, messages and daycare updates.\n• Check daily reports, attendance and announcements.\n• Switch between English and Arabic.\n• Contact support through the in-app support chat.\n• Sign out at any time from the header.\n\nThis app is only for families registered at Sunshine Daycare. Your daycare creates your account — there is no public sign-up inside the app. Parents only see their own linked children.\n\nSupport: use the in-app support chat, or email info@kiddyapp.net.",
+      "shortDescription": "Sunshine Daycare: newsfeed, messages, photos, reports, notifications."
+    },
+    {
+      "language": "ar",
+      "title": "حضانة صن شاين",
+      "fullDescription": "تطبيق حضانة صن شاين هو التطبيق الرسمي لأسر حضانة صن شاين.\n\nسجّل الدخول بحساب الحضانة الخاص بك لمتابعة أطفالك، وقراءة آخر الأخبار، والتواصل مع معلمي طفلك.\n\nماذا يمكنك أن تفعل:\n• تسجيل الدخول بأمان باستخدام البريد الإلكتروني وكلمة المرور الخاصين بالحضانة.\n• عرض أطفالك المرتبطين بحسابك وفتح ملف كل طفل.\n• قراءة آخر الأخبار ومشاهدة الصور والفيديوهات من الحضانة.\n• إرسال الرسائل ومشاركة الصور أو الملفات مع معلمي طفلك.\n• عرض الإشعارات داخل التطبيق لآخر الأخبار والرسائل وتحديثات الحضانة.\n• الاطلاع على التقارير اليومية والحضور والإعلانات.\n• التبديل بين اللغتين العربية والإنجليزية.\n• التواصل مع الدعم من خلال محادثة الدعم داخل التطبيق.\n• تسجيل الخروج في أي وقت من الشريط العلوي.\n\nهذا التطبيق مخصص فقط للأسر المسجلة في حضانة صن شاين. تنشئ الحضانة حسابك — لا يوجد تسجيل عام داخل التطبيق. لا يرى ولي الأمر سوى أطفاله المرتبطين بحسابه.\n\nالدعم: استخدم محادثة الدعم داخل التطبيق، أو راسلنا عبر info@kiddyapp.net.",
+      "shortDescription": "حضانة صن شاين: آخر الأخبار والرسائل والصور والتقارير والإشعارات."
+    }
+  ]
+}

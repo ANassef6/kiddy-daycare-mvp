@@ -11,6 +11,9 @@ data/*
 .vercel
 .env*
 
+# KID-2640 Firebase config (FCM) — never commit; materialize into android/app/ at build time
+google-services.json
+
 # scripted probes (may contain env)
 .probe-*.mjs
 

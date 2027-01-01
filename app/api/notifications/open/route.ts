@@ -3,7 +3,11 @@ import { NextResponse, type NextRequest } from "next/server";
 import { readSessionFromCookieValue } from "@/lib/auth";
 import { ensureSchema } from "@/lib/db";
 import { notificationForAccount, markNotificationRead, type NotificationPayload } from "@/lib/store";
-import { parentNotificationHref } from "@/lib/notification-routes";
+import {
+  isParentSurfaceRole,
+  parentNotificationHref,
+  staffNotificationHref,
+} from "@/lib/notification-routes";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +32,12 @@ export async function GET(request: NextRequest) {
     } catch (err) {
       console.error("KID-2525 malformed notification payload:", err, String(row.id ?? ""));
     }
-    const target = parentNotificationHref(String(row.kind ?? ""), payload);
+    const kind = String(row.kind ?? "");
+    // KID-2609: choose the surface matching the signed-in account's role so a
+    // staff-owned row never redirects into the parent shell (and vice versa).
+    const target = isParentSurfaceRole(String(session.role ?? ""))
+      ? parentNotificationHref(kind, payload)
+      : staffNotificationHref(kind, payload);
     await markNotificationRead(session.accountId, id);
     const safe = target.startsWith("/") && !target.startsWith("//");
     const destination = new URL(safe ? target : "/child/notifications", request.url);

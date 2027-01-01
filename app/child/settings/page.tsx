@@ -5,7 +5,8 @@ import { getAccount, mustChangePasswordFor } from "@/lib/auth";
 import { i18nForAccount } from "@/lib/i18n-session";
 import { tr } from "@/lib/i18n";
 import { getNotificationPrefs, PARENT_NOTIFICATION_ACTIVITIES } from "@/lib/store";
-import { saveParentNotificationPrefsAction } from "@/lib/actions";
+import { getReminderPref } from "@/lib/reminders";
+import { saveParentNotificationPrefsAction, saveReminderPrefsAction } from "@/lib/actions";
 import LanguageSettingsCard from "@/components/LanguageSettingsCard";
 import ChangePasswordCard from "@/components/ChangePasswordCard";
 import PushNotificationsCard from "@/components/PushNotificationsCard";
@@ -23,6 +24,9 @@ const PARENT_ACTIVITY_LABEL_KEYS: Record<string, string> = {
   attendance: "parent.prefAttendance",
   incidents: "parent.prefIncidents",
   billing: "parent.prefBilling",
+  consents: "parent.prefConsents",
+  activities: "parent.prefActivities",
+  observations: "parent.prefObservations",
 };
 
 export default async function ParentSettingsPage(
@@ -35,6 +39,8 @@ export default async function ParentSettingsPage(
   const { locale, dict } = await i18nForAccount(session.accountId);
   await ensureSchema();
   const prefs = await getNotificationPrefs(session.accountId);
+  // KID-2644: digest + quiet-hours state for the reminder prefs card.
+  const reminderPrefs = await getReminderPref(session.accountId);
   // KID-495: temp-password parents get the same non-blocking hint + change
   // password card as staff/admin (pw= rides the action's redirect feedback).
   const tempPasswordFlagged = mustChangePasswordFor(await getAccount(session.accountId));
@@ -60,6 +66,7 @@ export default async function ParentSettingsPage(
     notConfigured: tr(dict, "parent.pushNotConfigured"),
     testButton: tr(dict, "parent.pushTestButton"),
     testSent: tr(dict, "parent.pushTestSent"),
+    stale: tr(dict, "parent.pushStale"),
     soundLabel: tr(dict, "parent.soundLabel"),
     soundHint: tr(dict, "parent.soundHint"),
   };
@@ -97,27 +104,89 @@ export default async function ParentSettingsPage(
           <table className="data">
             <thead>
               <tr>
-                <th>{tr(dict, "account.activity")}</th>
-                <th>{tr(dict, "account.email")}</th>
-                <th>{tr(dict, "account.inApp")}</th>
-                <th>{tr(dict, "account.push")}</th>
+                <th scope="col">{tr(dict, "account.activity")}</th>
+                <th scope="col" title={tr(dict, "parent.notifChannelEmailHint")}>{tr(dict, "account.email")}</th>
+                <th scope="col" title={tr(dict, "parent.notifChannelInAppHint")}>{tr(dict, "account.inApp")}</th>
+                <th scope="col" title={tr(dict, "parent.notifChannelPushHint")}>{tr(dict, "account.push")}</th>
               </tr>
             </thead>
             <tbody>
-              {(PARENT_NOTIFICATION_ACTIVITIES as readonly string[]).map((a) => (
-                <tr key={a}>
-                  <td style={{ fontWeight: 600 }}>{tr(dict, PARENT_ACTIVITY_LABEL_KEYS[a] ?? a)}</td>
-                  <td><input type="checkbox" name={`${a}_email`} defaultChecked={on(a, "email")} /></td>
-                  <td><input type="checkbox" name={`${a}_inapp`} defaultChecked={on(a, "inapp")} /></td>
-                  <td><input type="checkbox" name={`${a}_push`} defaultChecked={on(a, "push")} /></td>
-                </tr>
-              ))}
+              {(PARENT_NOTIFICATION_ACTIVITIES as readonly string[]).map((a) => {
+                const activityLabel = tr(dict, PARENT_ACTIVITY_LABEL_KEYS[a] ?? a);
+                const emailLabel = tr(dict, "account.email");
+                const inAppLabel = tr(dict, "account.inApp");
+                const pushLabel = tr(dict, "account.push");
+                return (
+                  <tr key={a}>
+                    <td data-label={tr(dict, "account.activity")} style={{ fontWeight: 600 }}>{activityLabel}</td>
+                    <td data-label={emailLabel}>
+                      <input
+                        type="checkbox"
+                        name={`${a}_email`}
+                        defaultChecked={on(a, "email")}
+                        aria-label={tr(dict, "parent.notifToggleAria", { activity: activityLabel, channel: emailLabel })}
+                      />
+                    </td>
+                    <td data-label={inAppLabel}>
+                      <input
+                        type="checkbox"
+                        name={`${a}_inapp`}
+                        defaultChecked={on(a, "inapp")}
+                        aria-label={tr(dict, "parent.notifToggleAria", { activity: activityLabel, channel: inAppLabel })}
+                      />
+                    </td>
+                    <td data-label={pushLabel}>
+                      <input
+                        type="checkbox"
+                        name={`${a}_push`}
+                        defaultChecked={on(a, "push")}
+                        aria-label={tr(dict, "parent.notifToggleAria", { activity: activityLabel, channel: pushLabel })}
+                      />
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
           <button className="btn btn-primary mt-3" type="submit">
             {tr(dict, "parent.savePrefs")}
           </button>
         </InlineSaveForm>
+      </div>
+
+      {/* KID-2644: digest + quiet hours for reminders. The in-app inbox always
+          receives every reminder; these only gate the immediate push for
+          non-urgent kinds. Urgent reminders (attendance exceptions, due and
+          overdue fees) ignore both settings by design. */}
+      <div className="card mb-4">
+        <h3 className="subtitle">{tr(dict, "parent.reminderPrefsTitle")}</h3>
+        <p className="small muted">{tr(dict, "parent.reminderPrefsHint")}</p>
+        {searchParams.saved === "reminders" && (
+          <div className="card mb-3" role="status">
+            <strong>{tr(dict, "parent.reminderPrefsSaved")}</strong>
+          </div>
+        )}
+        <form action={saveReminderPrefsAction}>
+          <div className="row" style={{ gap: 8, alignItems: "center" }}>
+            <input type="checkbox" id="digestEnabled" name="digestEnabled" value="1" defaultChecked={reminderPrefs.digestEnabled} />
+            <label htmlFor="digestEnabled" className="small" style={{ fontWeight: 600 }}>
+              {tr(dict, "parent.reminderPrefsDigest")}
+            </label>
+          </div>
+          <div className="row mt-3" style={{ gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            <label className="small" style={{ fontWeight: 600 }} htmlFor="quietStart">
+              {tr(dict, "parent.reminderPrefsQuietFrom")}
+            </label>
+            <input type="time" id="quietStart" name="quietStart" defaultValue={reminderPrefs.quietStart ?? ""} />
+            <label className="small" htmlFor="quietEnd">
+              {tr(dict, "parent.reminderPrefsQuietUntil")}
+            </label>
+            <input type="time" id="quietEnd" name="quietEnd" defaultValue={reminderPrefs.quietEnd ?? ""} />
+          </div>
+          <button className="btn btn-primary mt-3" type="submit">
+            {tr(dict, "parent.savePrefs")}
+          </button>
+        </form>
       </div>
     </div>
   );

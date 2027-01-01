@@ -5,6 +5,7 @@ import { firstInstituteId } from "@/lib/helpers";
 import { recordToolUsage } from "@/lib/tool-usage";
 import { i18nForAccount } from "@/lib/i18n-session";
 import { fmtDateFor, fmtTimeFor, tr } from "@/lib/i18n";
+import ExpandableText from "@/components/ExpandableText";
 
 export const dynamic = "force-dynamic";
 
@@ -44,7 +45,7 @@ export default async function PortalCalendarPage() {
             {e.start_time ? <> · {fmtTimeFor(locale, e.start_time, timeZone)}{e.end_time ? ` – ${fmtTimeFor(locale, e.end_time, timeZone)}` : ""}</> : null}
             {e.location ? <> · 📍 {e.location}</> : null}
           </div>
-          {e.description && <p className="small mt-2">{e.description}</p>}
+          {e.description && <ExpandableText className="small mt-2" text={e.description} seeMore={tr(dict, "common.seeMore")} seeLess={tr(dict, "common.seeLess")} />}
         </div>
       ))}
     </div>

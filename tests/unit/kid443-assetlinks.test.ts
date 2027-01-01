@@ -88,6 +88,9 @@ describe("KID-443: assetlinks resolves per request host (same tenancy rule as th
     // The legacy packages keep ONLY the release/upload certificate.
     expect(byPackage.get("net.kiddyapp.sunshine")).toEqual([KIDDY_RELEASE_CERT_SHA256]);
     expect(byPackage.get("com.kiddy.app")).toEqual([KIDDY_RELEASE_CERT_SHA256]);
+    // KID-2639: the P0 spike package + debug certificate are removed from the
+    // registry now that the Capacitor app is the Play package sunshine.kiddy.app.
+    expect(byPackage.has("sunshine.kiddy.app.spike")).toBe(false);
   });
 
   it("generic hosts (apex/legacy/previews/subdomain-less) publish nothing — fail closed", () => {

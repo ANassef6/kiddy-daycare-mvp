@@ -17,6 +17,7 @@ import Avatar from "@/components/Avatar";
 import NewsfeedLikeButton from "@/components/NewsfeedLikeButton";
 import NewsfeedEngagement from "@/components/NewsfeedEngagement";
 import NewsfeedMediaViewer from "@/components/NewsfeedMediaViewer";
+import ExpandableText from "@/components/ExpandableText";
 import { queryGet } from "@/lib/db";
 import { i18nForAccount } from "@/lib/i18n-session";
 import { fmtDateTimeFor, tr } from "@/lib/i18n";
@@ -172,7 +173,7 @@ export default async function PortalNewsfeedPage(props: {
           : "other";
         const mediaSrc = mediaSrcs.get(String(post.media_url)) ?? "";
         return (
-          <div className="card mb-4" key={post.id}>
+          <div className="card mb-4" key={post.id} id={`post-${String(post.id)}`}>
             <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
               <div className="small muted row" style={{ gap: 8, alignItems: "center" }}>
                 <Avatar src={null} name={post.author_name} size={24} />
@@ -186,7 +187,7 @@ export default async function PortalNewsfeedPage(props: {
                 dict={dict}
               />
             </div>
-            <p className="mt-2">{post.body}</p>
+            <ExpandableText className="mt-2" text={post.body} seeMore={t("common.seeMore")} seeLess={t("common.seeLess")} />
             {post.tags?.length > 0 && (
               <div className="mt-2">
                 {post.tags.map((tag: any) => (

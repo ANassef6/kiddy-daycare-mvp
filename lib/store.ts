@@ -26,17 +26,30 @@ import {
   type CheckInGate,
   type WorkingWeek,
 } from "./working-hours";
-import { localDayBoundsUtc, normalizeTimeZone, zonedDateKey } from "./timezone";
+import { localDayBoundsUtc, normalizeTimeZone, zonedDateKey, zonedParts } from "./timezone";
 import { isIsoDate, shiftIsoDate } from "./report-dates";
 import { closingCoversDate, closingDatesLabel, closingGateFor, type ClosingGate } from "./closing-days";
 import { weekdayOf } from "./staff-schedule";
 import { feedCopyFor, type FeedCopy } from "./i18n";
 import { syncChatwootContactForAccount } from "./chatwoot-contacts";
+import {
+  serializeObservationAttachments,
+  type ObservationAttachment,
+} from "./observation-attachments";
 import { withPerfTiming } from "./perf";
+import { memo } from "./request-memo";
+import { hotMemo, invalidateHotCache } from "./hot-cache";
 
 // ---------- Institute / branding (white-label) ----------
 export async function getInstitute(instituteId: string): Promise<Row | undefined> {
-  return queryGet("SELECT * FROM institute WHERE id = ?", instituteId);
+  // KID-2617: branding, locale timezone and working-hours gates all resolve the
+  // same institute row several times per request. Cache it per request and for
+  // a short isolate TTL; the institute write paths below invalidate both.
+  return memo(`institute:${instituteId}`, () =>
+    hotMemo(`institute:${instituteId}`, () =>
+      queryGet("SELECT * FROM institute WHERE id = ?", instituteId)
+    )
+  );
 }
 
 export async function listInstitutes(): Promise<Row[]> {
@@ -102,14 +115,24 @@ export async function seedInstitute(data: {
       day
     );
   }
+  invalidateHotCache("subdomain:");
+  invalidateHotCache("fallback-institute");
   return (await getInstitute(id))!;
 }
 
 /** KID-199.3r: the institute id owning a wildcard subdomain slug, or "" when
  *  no daycare claims it (unknown host — pages show the neutral error). */
 export async function instituteIdBySubdomain(slug: string): Promise<string> {
-  const row = await queryGet("SELECT id FROM institute WHERE subdomain = ?", slug);
-  return row ? String(row.id) : "";
+  // KID-2617: every request on a daycare host (sunshine.kiddyapp.net) resolves
+  // this slug in the root layout, metadata, tenant guard and locale helper.
+  // Cache the mapping per request and for a short isolate TTL (negative hits
+  // included, so unknown hosts do not query on every asset request).
+  return memo(`subdomain:${slug}`, () =>
+    hotMemo(`subdomain:${slug}`, async () => {
+      const row = await queryGet("SELECT id FROM institute WHERE subdomain = ?", slug);
+      return row ? String(row.id) : "";
+    })
+  );
 }
 
 /** KID-199.3r: set (or clear with "") a daycare's subdomain from the /platform
@@ -121,6 +144,8 @@ export async function setInstituteSubdomain(instituteId: string, raw: string): P
   const clash = await queryGet("SELECT id FROM institute WHERE subdomain = ?", slug);
   if (clash && String(clash.id) !== String(instituteId)) throw new Error("subdomain-taken");
   await queryRun("UPDATE institute SET subdomain = ? WHERE id = ?", slug, instituteId);
+  invalidateHotCache("subdomain:");
+  invalidateHotCache(`institute:${instituteId}`);
   return slug;
 }
 
@@ -157,6 +182,8 @@ export async function updateInstitute(instituteId: string, patch: Record<string,
   const values = Object.values(patch);
   values.push(instituteId);
   await queryRun(`UPDATE institute SET ${fields} WHERE id = ?`, ...values);
+  invalidateHotCache(`institute:${instituteId}`);
+  if ("subdomain" in patch) invalidateHotCache("subdomain:");
 }
 
 // ---------- Rooms ----------
@@ -672,14 +699,18 @@ export async function linkFamily(accountId: string, childId: string, role: strin
 
 /** KID-112: all family-link roles for an account (drives access enforcement). */
 export async function familyRolesForAccount(accountId: string): Promise<string[]> {
-  const rows = await queryAll("SELECT role FROM family_member WHERE account_id = ?", accountId);
-  return rows.map((r) => String(r.role ?? "parent"));
+  return memo(`familyRoles:${accountId}`, async () => {
+    const rows = await queryAll("SELECT role FROM family_member WHERE account_id = ?", accountId);
+    return rows.map((r) => String(r.role ?? "parent"));
+  });
 }
 
 /** KID-112: effective access across all linked children (most permissive wins). */
 export async function familyAccessForAccount(accountId: string): Promise<"parent" | "family" | "pickup" | "no_access" | null> {
-  const { effectiveAccess } = await import("./contact-relationship");
-  return effectiveAccess(await familyRolesForAccount(accountId));
+  return memo(`familyAccess:${accountId}`, async () => {
+    const { effectiveAccess } = await import("./contact-relationship");
+    return effectiveAccess(await familyRolesForAccount(accountId));
+  });
 }
 
 /** KID-2570: the account's family-link role for ONE child. The account-wide
@@ -737,23 +768,25 @@ export async function familiesForAccount(accountId: string): Promise<Row[]> {
  *  daycare's own action rather than a guess made from an email address.
  */
 export async function instituteIdsForAccount(accountId: string): Promise<string[]> {
-  const rows = await queryAll(
-    `SELECT institute_id FROM (
-       SELECT c.institute_id AS institute_id
-       FROM family_member fm
-       JOIN child c ON c.id = fm.child_id
-       WHERE fm.account_id = ?
-       UNION
-       SELECT i.institute_id AS institute_id
-       FROM account a
-       JOIN invite i ON lower(trim(i.email)) = lower(trim(a.email))
-       WHERE a.id = ?
-     ) owned
-     WHERE institute_id IS NOT NULL`,
-    accountId,
-    accountId
-  );
-  return rows.map((r) => String(r.institute_id));
+  return memo(`instituteIds:${accountId}`, async () => {
+    const rows = await queryAll(
+      `SELECT institute_id FROM (
+         SELECT c.institute_id AS institute_id
+         FROM family_member fm
+         JOIN child c ON c.id = fm.child_id
+         WHERE fm.account_id = ?
+         UNION
+         SELECT i.institute_id AS institute_id
+         FROM account a
+         JOIN invite i ON lower(trim(i.email)) = lower(trim(a.email))
+         WHERE a.id = ?
+       ) owned
+       WHERE institute_id IS NOT NULL`,
+      accountId,
+      accountId
+    );
+    return rows.map((r) => String(r.institute_id));
+  });
 }
 
 /** KID-199.3: the staff row an account is linked to implies its institute —
@@ -762,11 +795,13 @@ export async function instituteIdsForAccount(accountId: string): Promise<string[
  *  gate's own definition).
  */
 export async function staffInstituteIdForAccount(accountId: string): Promise<string | undefined> {
-  const row = await queryGet(
-    "SELECT s.institute_id FROM account a JOIN staff s ON s.id = a.staff_id WHERE a.id = ?",
-    accountId
-  );
-  return row?.institute_id ? String(row.institute_id) : undefined;
+  return memo(`staffInstitute:${accountId}`, async () => {
+    const row = await queryGet(
+      "SELECT s.institute_id FROM account a JOIN staff s ON s.id = a.staff_id WHERE a.id = ?",
+      accountId
+    );
+    return row?.institute_id ? String(row.institute_id) : undefined;
+  });
 }
 
 /** KID-199.3: the institutes the account is that daycare's own record of —
@@ -779,17 +814,19 @@ export async function staffInstituteIdForAccount(accountId: string): Promise<str
  *  rather than crashing every portal page.
  */
 export async function tenancyInstitutesForAccount(accountId: string): Promise<Row[]> {
-  const ids = new Set<string>();
-  const staffIid = await staffInstituteIdForAccount(accountId);
-  if (staffIid) ids.add(staffIid);
-  for (const iid of await instituteIdsForAccount(accountId)) ids.add(iid);
-  if (ids.size === 0) return [];
-  const placeholders = [...ids].map(() => "?").join(", ");
-  const rows = await queryAll(
-    `SELECT * FROM institute WHERE id IN (${placeholders}) ORDER BY created_at`,
-    ...[...ids]
-  );
-  return rows;
+  return memo(`tenancy:${accountId}`, async () => {
+    const ids = new Set<string>();
+    const staffIid = await staffInstituteIdForAccount(accountId);
+    if (staffIid) ids.add(staffIid);
+    for (const iid of await instituteIdsForAccount(accountId)) ids.add(iid);
+    if (ids.size === 0) return [];
+    const placeholders = [...ids].map(() => "?").join(", ");
+    const rows = await queryAll(
+      `SELECT * FROM institute WHERE id IN (${placeholders}) ORDER BY created_at`,
+      ...[...ids]
+    );
+    return rows;
+  });
 }
 
 /** KID-199.3: session-aware tenant primary. Staff resolve to their own
@@ -799,10 +836,12 @@ export async function tenancyInstitutesForAccount(accountId: string): Promise<Ro
  *  keep working exactly as before.
  */
 export async function primaryInstituteIdForAccount(accountId: string): Promise<string> {
-  const insts = await tenancyInstitutesForAccount(accountId);
-  if (insts.length > 0) return String(insts[0].id);
-  const row = await queryGet("SELECT id FROM institute ORDER BY created_at LIMIT 1");
-  return String(row?.id ?? "");
+  return memo(`primaryInstitute:${accountId}`, async () => {
+    const insts = await tenancyInstitutesForAccount(accountId);
+    if (insts.length > 0) return String(insts[0].id);
+    const row = await queryGet("SELECT id FROM institute ORDER BY created_at LIMIT 1");
+    return String(row?.id ?? "");
+  });
 }
 
 /** KID-199.3: true when every institute the account belongs to is disabled.
@@ -811,8 +850,10 @@ export async function primaryInstituteIdForAccount(accountId: string): Promise<s
  *  never "disabled" by this check — they are handled by their own paths.
  */
 export async function isTenancyDisabled(accountId: string): Promise<boolean> {
-  const insts = await tenancyInstitutesForAccount(accountId);
-  return insts.length > 0 && insts.every((i) => Number(i.active ?? 1) === 0);
+  return memo(`tenancyDisabled:${accountId}`, async () => {
+    const insts = await tenancyInstitutesForAccount(accountId);
+    return insts.length > 0 && insts.every((i) => Number(i.active ?? 1) === 0);
+  });
 }
 
 /** KID-245: true when the account's whole tenancy is disabled BECAUSE OF
@@ -822,12 +863,14 @@ export async function isTenancyDisabled(accountId: string): Promise<boolean> {
  *  message; lib/actions.ts tenancyDisabledError and lib/require.ts both use
  *  it. An institute disabled by hand (no overdue invoice) reads false. */
 export async function isTenancyBillingBlocked(accountId: string): Promise<boolean> {
-  const insts = await tenancyInstitutesForAccount(accountId);
-  if (insts.length === 0 || !insts.every((i) => Number(i.active ?? 1) === 0)) return false;
-  for (const inst of insts) {
-    if (await hasOverdueInvoice(String(inst.id))) return true;
-  }
-  return false;
+  return memo(`tenancyBillingBlocked:${accountId}`, async () => {
+    const insts = await tenancyInstitutesForAccount(accountId);
+    if (insts.length === 0 || !insts.every((i) => Number(i.active ?? 1) === 0)) return false;
+    for (const inst of insts) {
+      if (await hasOverdueInvoice(String(inst.id))) return true;
+    }
+    return false;
+  });
 }
 
 /** KID-199.4: every daycare for the /platform surface — subscription flag plus
@@ -969,6 +1012,7 @@ export async function setInstituteActive(
     active ? null : reason,
     instituteId
   );
+  invalidateHotCache(`institute:${instituteId}`);
 }
 
 /** KID-152: read-only tenant check for the deploy gate — the measurement QA
@@ -1225,8 +1269,12 @@ export async function registerCheckInOut(data: {
   // the CENTER-LOCAL day, exactly the day todayStatus/attendanceOn read. A
   // UTC `date(recorded_at)` lookup drifts near midnight and could miss the
   // child's earlier pair, stacking a duplicate or updating the wrong entry.
-  const child = await queryGet("SELECT institute_id FROM child WHERE id = ?", data.childId);
+  const child = await queryGet(
+    "SELECT institute_id, first_name, last_name FROM child WHERE id = ?",
+    data.childId
+  );
   const instituteId = String(child?.institute_id ?? "");
+  const childName = `${child?.first_name ?? ""} ${child?.last_name ?? ""}`.trim();
   const timeZone = instituteId
     ? (await getCenterSchedule(instituteId)).timeZone
     : normalizeTimeZone(undefined);
@@ -1256,6 +1304,16 @@ export async function registerCheckInOut(data: {
       // dedupes on the shared ref, a moved time emits fresh.
       await notifyTeachersPickupTime(data.childId, at);
     }
+    // KID-2640: manual check-in/out notifies the child's parents (in-app +
+    // push) on every user-facing registration, including an in-place update.
+    await notifyParentsManualAttendance({
+      childId: data.childId,
+      childName,
+      instituteId,
+      timeZone,
+      type: data.type,
+      at,
+    });
     return {
       row: {
         ...(priorSameType as Row),
@@ -1284,7 +1342,64 @@ export async function registerCheckInOut(data: {
   );
   const row = (await queryGet("SELECT * FROM check_in WHERE id = ?", id))!;
   if (data.type === "out") await notifyTeachersPickupTime(data.childId, at);
+  // KID-2640 (founder decision 2026-12-29): manual check-in and check-out
+  // send the child's parents a durable notification + push. Bus arrivals and
+  // the end-of-day sweep have their own notifications; this covers every
+  // manual path (web parent/staff action + mobile route) because both call
+  // registerCheckInOut.
+  await notifyParentsManualAttendance({
+    childId: data.childId,
+    childName,
+    instituteId,
+    timeZone,
+    type: data.type,
+    at,
+  });
   return { row, wasUpdate: false };
+}
+
+// KID-2640: parent notification for a manual child check-in / check-out.
+// Recipients are the child's linked parent accounts (`parentAccountIdsForChild`
+// — the same audience bus transitions notify). The ref pins the child, type,
+// center-local day and minute, so a double-tap retry dedupes while a changed
+// time or a new day emits fresh. Failures stay best-effort: logged, never
+// thrown into the attendance write.
+async function notifyParentsManualAttendance(data: {
+  childId: string;
+  childName: string;
+  instituteId: string;
+  timeZone: string;
+  type: "in" | "out";
+  at: Date;
+}): Promise<void> {
+  try {
+    const parents = await parentAccountIdsForChild(data.childId);
+    if (parents.length === 0) return;
+    const parts = zonedParts(data.at, data.timeZone);
+    const minute = `${String(parts.hour).padStart(2, "0")}:${String(parts.minute).padStart(2, "0")}`;
+    const day = zonedDateKey(data.at, data.timeZone);
+    const iso = data.at.toISOString();
+    const action = data.type === "in" ? "checkin" : "checkout";
+    await emitNotifications({
+      instituteId: data.instituteId || null,
+      accountIds: parents,
+      activity: "attendance",
+      kind: data.type === "in" ? "check_in" : "check_out",
+      payload: {
+        childId: data.childId,
+        childName: data.childName,
+        at: iso,
+        source: "manual",
+      },
+      ref: `manual-${action}-${data.childId}-${day}-${minute}`,
+      createdAt: iso,
+    });
+  } catch (err) {
+    console.error(
+      `KID-2640 manual ${data.type} parent notification failed (child=${data.childId}):`,
+      err
+    );
+  }
 }
 
 // KID-1385: a pickup time (the check-in ledger's 'out' event, written by the
@@ -1351,7 +1466,9 @@ async function notifyTeachersPickupTime(childId: string, at: Date): Promise<void
 // ledger stores UTC instants, so attendance reads must not use the server's
 // `date(recorded_at)` (that is the UTC day). SQLite needs datetime() around
 // both sides because seeded rows can use its space-separated default format.
-function centerDayRange(
+// KID-2644: exported so the reminder sweeps read the same UTC day window as
+// the attendance surfaces instead of hand-rolling a second day-range helper.
+export function centerDayRange(
   column: string,
   day: string,
   timeZone: string
@@ -1550,11 +1667,13 @@ export async function getCenterSchedule(instituteId: string): Promise<{
   week: WorkingWeek;
   timeZone: string;
 }> {
-  const inst = await getInstitute(instituteId);
-  return {
-    week: normalizeWorkingHours(inst?.opening_hours),
-    timeZone: normalizeTimeZone(inst?.timezone),
-  };
+  return memo(`schedule:${instituteId}`, async () => {
+    const inst = await getInstitute(instituteId);
+    return {
+      week: normalizeWorkingHours(inst?.opening_hours),
+      timeZone: normalizeTimeZone(inst?.timezone),
+    };
+  });
 }
 
 // Early check-in gate used by both the child and the staff attendance flows.
@@ -2288,14 +2407,41 @@ export async function busStatusByChild(
   return map;
 }
 
-/** Parent audience — the family accounts linked through family_member. */
-async function parentAccountIdsForChild(childId: string): Promise<string[]> {
+/** Parent audience — the family accounts linked through family_member.
+ *  KID-2644: exported so the reminder sweeps address the same audience the
+ *  KID-684 invoice-created notification does (role='parent' links only). */
+export async function parentAccountIdsForChild(childId: string): Promise<string[]> {
   const rows = await queryAll(
     `SELECT fm.account_id FROM family_member fm
      JOIN account a ON a.id = fm.account_id
      WHERE fm.child_id = ? AND a.role = 'parent'`,
     childId
   );
+  return rows.map((r) => String(r.account_id));
+}
+
+/** KID-2608: parent audience for an activity — a classroom's linked parents,
+ *  or every parent of the daycare when the activity is center-wide. */
+async function parentAccountIdsForAudience(
+  instituteId: string,
+  classroomId?: string | null
+): Promise<string[]> {
+  const rows = classroomId
+    ? await queryAll(
+        `SELECT DISTINCT fm.account_id FROM family_member fm
+         JOIN child c ON c.id = fm.child_id
+         JOIN account a ON a.id = fm.account_id
+         WHERE c.institute_id = ? AND c.room_id = ? AND a.role = 'parent'`,
+        instituteId,
+        classroomId
+      )
+    : await queryAll(
+        `SELECT DISTINCT fm.account_id FROM family_member fm
+         JOIN child c ON c.id = fm.child_id
+         JOIN account a ON a.id = fm.account_id
+         WHERE c.institute_id = ? AND a.role = 'parent'`,
+        instituteId
+      );
   return rows.map((r) => String(r.account_id));
 }
 
@@ -2900,6 +3046,12 @@ export async function createNewsfeedPost(data: {
   return (await queryGet("SELECT * FROM newsfeed_post WHERE id = ?", id))!;
 }
 
+// KID-2619: activities (events) are no longer posted to the newsfeed. Legacy
+// activity rows written before this change carry the generated "Activity: "
+// body prefix; every newsfeed read hides them while leaving the backing rows
+// untouched, so notifications and audit history keep resolving.
+const NEWSFEED_ACTIVITY_PREFIX_PATTERN = 'Activity: %';
+
 // KID-103: when forAccountId is a scoped staff account, only posts that tag at
 // least one child in an assigned classroom are returned. Owners/admins/parents
 // remain unscoped.
@@ -2927,7 +3079,7 @@ async function listNewsfeedImpl(instituteId: string, forAccountId?: string): Pro
             EXISTS(SELECT 1 FROM newsfeed_like l WHERE l.post_id = p.id AND l.account_id = ?) AS liked
      FROM newsfeed_post p
      JOIN account a ON a.id = p.account_id
-     WHERE p.institute_id = ? ${scopeFilter}
+     WHERE p.institute_id = ? AND p.body NOT LIKE '${NEWSFEED_ACTIVITY_PREFIX_PATTERN}' ${scopeFilter}
      ORDER BY p.created_at DESC`,
     ...args
   );
@@ -3019,7 +3171,7 @@ export async function newsfeedForChild(childId: string, forAccountId?: string): 
      FROM newsfeed_post p
      JOIN newsfeed_tag t ON t.post_id = p.id
      JOIN account a ON a.id = p.account_id
-     WHERE t.child_id = ?
+     WHERE t.child_id = ? AND p.body NOT LIKE '${NEWSFEED_ACTIVITY_PREFIX_PATTERN}'
      ORDER BY p.created_at DESC, p.id DESC`,
     forAccountId ?? "",
     childId
@@ -3122,8 +3274,12 @@ export async function newsfeedPostVisibleToStaff(
   role: string,
   postId: string
 ): Promise<boolean> {
-  const post = await queryGet("SELECT institute_id FROM newsfeed_post WHERE id = ?", postId);
+  const post = await queryGet(
+    "SELECT institute_id, body FROM newsfeed_post WHERE id = ?",
+    postId
+  );
   if (!post || String(post.institute_id) !== instituteId) return false;
+  if (String(post.body ?? "").startsWith("Activity: ")) return false;
   const roomIds = await newsfeedManageableRoomIds(instituteId, accountId, role);
   if (roomIds === null) return true;
   if (roomIds.length === 0) return false;
@@ -3302,8 +3458,12 @@ export async function newsfeedPostVisibleToAccount(
   postId: string
 ): Promise<boolean> {
   if (!instituteId || !postId) return false;
-  const post = await queryGet("SELECT institute_id FROM newsfeed_post WHERE id = ? LIMIT 1", postId);
+  const post = await queryGet(
+    "SELECT institute_id, body FROM newsfeed_post WHERE id = ? LIMIT 1",
+    postId
+  );
   if (!post || String(post.institute_id ?? "") !== instituteId) return false;
+  if (String(post.body ?? "").startsWith("Activity: ")) return false;
 
   if (role === "parent") {
     const linked = await queryGet(
@@ -4062,6 +4222,49 @@ export async function listMedia(instituteId: string, childId?: string): Promise<
 }
 
 // ---------- Consents ----------
+// KID-2608: a newly sent consent reaches the child's parents in-app and by
+// web push (the shared KID-474/KID-480 pipeline). Best-effort: the consent
+// row always stands and a missing child (legacy general row) has no audience.
+async function emitConsentCreatedNotification(data: {
+  instituteId: string;
+  consent: Row;
+  batchId?: string;
+  title: string;
+}): Promise<void> {
+  const childId = data.consent.child_id ? String(data.consent.child_id) : "";
+  if (!childId) return;
+  try {
+    const parents = await parentAccountIdsForChild(childId);
+    if (parents.length === 0) return;
+    const child = await queryGet(
+      "SELECT first_name, last_name FROM child WHERE id = ?",
+      childId
+    );
+    await emitNotifications({
+      instituteId: data.instituteId,
+      accountIds: parents,
+      activity: "consents",
+      kind: "consent",
+      payload: {
+        consentId: String(data.consent.id),
+        batchId: data.batchId ?? String(data.consent.batch_id ?? data.consent.id),
+        childId,
+        childName: child
+          ? `${String(child.first_name ?? "")} ${String(child.last_name ?? "")}`.trim()
+          : "",
+        title: data.title,
+      },
+      ref: `consent-created-${String(data.consent.id)}`,
+      createdAt: data.consent.created_at ? String(data.consent.created_at) : undefined,
+    });
+  } catch (err) {
+    console.error(
+      `KID-2608 consent-created notification failed (consent=${String(data.consent.id)}, child=${childId}):`,
+      err
+    );
+  }
+}
+
 export async function createConsent(data: {
   instituteId: string;
   title: string;
@@ -4078,7 +4281,14 @@ export async function createConsent(data: {
     data.childId ?? null,
     id
   );
-  return (await queryGet("SELECT * FROM consent_request WHERE id = ?", id))!;
+  const row = (await queryGet("SELECT * FROM consent_request WHERE id = ?", id))!;
+  await emitConsentCreatedNotification({
+    instituteId: data.instituteId,
+    consent: row,
+    batchId: id,
+    title: data.title,
+  });
+  return row;
 }
 
 // KID-2494: a consent sent to classrooms (or All / general) creates one
@@ -4097,8 +4307,8 @@ export async function createConsents(data: {
   const childIds = Array.from(new Set((data.childIds ?? []).filter(Boolean)));
   const targets: (string | null)[] = childIds.length > 0 ? childIds : [null];
   const batchId = uid();
-  return withTransaction(async (tx) => {
-    const rows: Row[] = [];
+  const rows = await withTransaction(async (tx) => {
+    const created: Row[] = [];
     for (const childId of targets) {
       const id = uid();
       await tx.queryRun(
@@ -4110,10 +4320,21 @@ export async function createConsents(data: {
         childId,
         batchId
       );
-      rows.push((await tx.queryGet("SELECT * FROM consent_request WHERE id = ?", id))!);
+      created.push((await tx.queryGet("SELECT * FROM consent_request WHERE id = ?", id))!);
     }
-    return rows;
+    return created;
   });
+  // KID-2608: every per-child consent notifies that child's parents (in-app
+  // and push). Best-effort after the atomic batch write.
+  for (const row of rows) {
+    await emitConsentCreatedNotification({
+      instituteId: data.instituteId,
+      consent: row,
+      batchId,
+      title: data.title,
+    });
+  }
+  return rows;
 }
 
 // KID-2494: record WHO answered and WHEN. The recipient list needs both, and
@@ -4400,7 +4621,38 @@ export async function createEvent(data: {
     data.classroomId ?? null,
     data.accountId ?? null
   );
-  return (await queryGet("SELECT * FROM event WHERE id = ?", id))!;
+  const row = (await queryGet("SELECT * FROM event WHERE id = ?", id))!;
+  // KID-2608: a newly created activity (event) notifies its audience — the
+  // classroom's parents, or every parent in the daycare for a center-wide
+  // activity — in-app and by web push through the shared pipeline.
+  try {
+    const parents = await parentAccountIdsForAudience(
+      data.instituteId,
+      data.classroomId ?? null
+    );
+    if (parents.length > 0) {
+      await emitNotifications({
+        instituteId: data.instituteId,
+        accountIds: parents,
+        activity: "activities",
+        kind: "event",
+        payload: {
+          eventId: id,
+          classroomId: data.classroomId ?? null,
+          title: data.title,
+          eventDate: data.eventDate,
+          startTime: data.startTime ?? "",
+          location: data.location ?? "",
+          description: String(data.description ?? "").slice(0, 160),
+        },
+        ref: `event-created-${id}`,
+        createdAt: row.created_at ? String(row.created_at) : undefined,
+      });
+    }
+  } catch (err) {
+    console.error(`KID-2608 activity-created notification failed (event=${id}):`, err);
+  }
+  return row;
 }
 
 /** KID-2480: one event with its classroom name for the edit form. */
@@ -4488,15 +4740,27 @@ export function canTargetClassroom(
   return (allowedRoomIds ?? []).includes(classroomId);
 }
 
-/** KID-2480: teachers/caregivers may edit only events already targeted at
- *  one of their rooms. Owners/admins may edit anything, including
- *  center-wide events. */
+/** KID-2480/KID-2619: owners/admins may edit anything, including center-wide
+ *  events; teachers/caregivers may edit events already targeted at one of
+ *  their rooms, and the staff account that posted an activity may always edit
+ *  its own activity afterwards. */
 export function eventEditableBy(
   role: string,
   allowedRoomIds: string[] | null,
-  eventClassroomId: string | null
+  eventClassroomId: string | null,
+  opts: {
+    eventCreatedByAccountId?: string | null;
+    viewerAccountId?: string | null;
+  } = {}
 ): boolean {
   if (canTargetWholeCenter(role)) return true;
+  if (
+    opts.eventCreatedByAccountId &&
+    opts.viewerAccountId &&
+    String(opts.eventCreatedByAccountId) === String(opts.viewerAccountId)
+  ) {
+    return true;
+  }
   if (!eventClassroomId) return false;
   return (allowedRoomIds ?? []).includes(eventClassroomId);
 }
@@ -4847,11 +5111,12 @@ export async function createObservation(data: {
   milestoneId?: string;
   curriculumGoalIds?: string[];
   recordedAt?: string;
+  attachments?: ObservationAttachment[];
 }): Promise<Row> {
   const id = uid();
   await queryRun(
-    `INSERT INTO learning_observation (id, institute_id, child_id, account_id, kind, title, body, age_group, learning_point_id, milestone_id, curriculum_goal_ids, recorded_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO learning_observation (id, institute_id, child_id, account_id, kind, title, body, age_group, learning_point_id, milestone_id, curriculum_goal_ids, recorded_at, attachments)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     id,
     data.instituteId,
     data.childId,
@@ -4863,9 +5128,43 @@ export async function createObservation(data: {
     data.learningPointId ?? null,
     data.milestoneId ?? null,
     (data.curriculumGoalIds?.length ?? 0) > 0 ? data.curriculumGoalIds!.join(",") : null,
-    data.recordedAt ?? null
+    data.recordedAt ?? null,
+    serializeObservationAttachments(data.attachments)
   );
-  return (await queryGet("SELECT * FROM learning_observation WHERE id = ?", id))!;
+  const row = (await queryGet("SELECT * FROM learning_observation WHERE id = ?", id))!;
+  // KID-2608: a new observation reaches the child's parents in-app and by
+  // web push through the shared KID-474/KID-480 pipeline.
+  try {
+    const parents = await parentAccountIdsForChild(data.childId);
+    if (parents.length > 0) {
+      const child = await queryGet(
+        "SELECT first_name, last_name FROM child WHERE id = ?",
+        data.childId
+      );
+      await emitNotifications({
+        instituteId: data.instituteId,
+        accountIds: parents,
+        activity: "observations",
+        kind: "observation",
+        payload: {
+          observationId: id,
+          childId: data.childId,
+          childName: child
+            ? `${String(child.first_name ?? "")} ${String(child.last_name ?? "")}`.trim()
+            : "",
+          kind: data.kind ?? "observation",
+          title: data.title ?? "",
+          body: String(data.body ?? "").slice(0, 160),
+          attachmentCount: data.attachments?.length ?? 0,
+        },
+        ref: `observation-created-${id}`,
+        createdAt: row.created_at ? String(row.created_at) : undefined,
+      });
+    }
+  } catch (err) {
+    console.error(`KID-2608 observation-created notification failed (observation=${id}):`, err);
+  }
+  return row;
 }
 
 const OBSERVATION_SELECT = `
@@ -5078,7 +5377,14 @@ export async function reportCenterStats(instituteId: string, accountId?: string)
   );
   const newsfeedCount = accountId
     ? (await listNewsfeed(instituteId, accountId)).length
-    : Number((await queryGet("SELECT COUNT(*) c FROM newsfeed_post WHERE institute_id = ?", instituteId))?.c ?? 0);
+    : Number(
+        (
+          await queryGet(
+            `SELECT COUNT(*) c FROM newsfeed_post WHERE institute_id = ? AND body NOT LIKE '${NEWSFEED_ACTIVITY_PREFIX_PATTERN}'`,
+            instituteId
+          )
+        )?.c ?? 0
+      );
   const media =
     allowedRoomIds === null
       ? await queryGet("SELECT COUNT(*) c FROM media WHERE institute_id = ?", instituteId)
@@ -5206,7 +5512,25 @@ export async function createChildBilling(data: {
 
 export async function updateChildBilling(billingId: string, patch: { status?: string }): Promise<void> {
   if (patch.status !== undefined) {
-    await queryRun("UPDATE child_billing SET status = ? WHERE id = ?", patch.status, billingId);
+    // KID-2642 + KID-2644: the collection moment rides the status transition.
+    // Entering 'paid' stamps paid_at the first time (the cash-basis income
+    // month for the owner profit view; days-to-collect for reminders) and an
+    // existing stamp is never rewritten; leaving 'paid' clears it — the
+    // money is no longer collected.
+    await queryRun(
+      `UPDATE child_billing
+       SET status = ?,
+           paid_at = CASE
+             WHEN ? = 'paid' AND paid_at IS NULL THEN ?
+             WHEN ? != 'paid' AND paid_at IS NOT NULL THEN NULL
+             ELSE paid_at END
+       WHERE id = ?`,
+      patch.status,
+      patch.status,
+      new Date().toISOString(),
+      patch.status,
+      billingId
+    );
   }
 }
 
@@ -5614,6 +5938,11 @@ export const NOTIFICATION_ACTIVITIES = [
   "messages",
   "daily_report",
   "events",
+  // KID-2608: consents, learning activities and observations are parent-facing
+  // notification categories with their own per-channel controls.
+  "consents",
+  "activities",
+  "observations",
 ] as const;
 
 export async function getNotificationPrefs(accountId: string): Promise<Row[]> {
@@ -5686,10 +6015,28 @@ export const PARENT_NOTIFICATION_ACTIVITIES = [
   "attendance",
   "incidents",
   "billing",
+  // KID-2608: parent-controlled consents, activities and observations.
+  "consents",
+  "activities",
+  "observations",
 ] as const;
 
 /** Locale-independent event payload — the view copies per account locale. */
 export type NotificationPayload = Record<string, unknown>;
+
+// KID-2609: Postgres returns TIMESTAMPTZ columns as Date objects, so a
+// caller doing String(row.created_at) hands the driver a human date string
+// ("Wed Dec 23 ..."). Normalize every created_at to ISO before the insert so
+// consent/activity/observation notifications land on Postgres too (SQLite
+// rows are already ISO text and stay unchanged).
+function normalizeNotificationCreatedAt(value: unknown): string | null {
+  if (value === null || value === undefined || value === "") return null;
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? null : value.toISOString();
+  }
+  const parsed = new Date(String(value));
+  return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
+}
 
 /** Best-effort fan-out: skips delivery when the account disabled the
  *  activity's in-app pref, dedupes on (account_id, ref), and never lets a
@@ -5703,6 +6050,10 @@ export async function emitNotifications(data: {
   payload: NotificationPayload;
   ref: string;
   createdAt?: string;
+  /** KID-2644: when false the durable inbox row is still written but the
+   *  immediate web push is held back (quiet hours / digest deferral). The
+   *  ref dedupe keeps a later re-emission from pushing retroactively. */
+  push?: boolean;
 }): Promise<number> {
   const accountIds = [...new Set(data.accountIds.map(String))];
   if (accountIds.length === 0) return 0;
@@ -5724,7 +6075,8 @@ export async function emitNotifications(data: {
     // A plain ISO timestamp keeps the insert portable across SQLite (no
     // now()) and Postgres (TIMESTAMPTZ accepts it), and ISO strings still
     // sort chronologically as TEXT in SQLite.
-    const createdAt = data.createdAt ?? new Date().toISOString();
+    const createdAt =
+      normalizeNotificationCreatedAt(data.createdAt) ?? new Date().toISOString();
     for (const accountId of accountIds) {
       if (disabled.has(accountId)) continue;
       try {
@@ -5753,7 +6105,9 @@ export async function emitNotifications(data: {
   }
   // KID-480: web push rides the in-app emission — same payload, per-account
   // locale, per-activity push opt-out (channel 'push'), always best-effort.
-  if (freshAccountIds.length > 0) {
+  // KID-2644: a `push: false` emission still writes the inbox row but skips
+  // the immediate web push (quiet hours / digest deferral).
+  if (data.push !== false && freshAccountIds.length > 0) {
     try {
       const { sendPushToAccounts } = await import("./push");
       await sendPushToAccounts(freshAccountIds, {
@@ -5761,6 +6115,7 @@ export async function emitNotifications(data: {
         kind: data.kind,
         payload: data.payload,
         ref: data.ref,
+        instituteId: data.instituteId,
       });
     } catch (err) {
       console.error(`KID-480 push fan-out failed (ref=${data.ref}):`, err);
@@ -5790,11 +6145,13 @@ export async function notificationForAccount(
 }
 
 export async function unreadNotificationCount(accountId: string): Promise<number> {
-  const row = await queryGet(
-    `SELECT COUNT(*) c FROM notification WHERE account_id = ? AND read_at IS NULL`,
-    accountId
-  );
-  return Number(row?.c ?? 0);
+  return memo(`unread:${accountId}`, async () => {
+    const row = await queryGet(
+      `SELECT COUNT(*) c FROM notification WHERE account_id = ? AND read_at IS NULL`,
+      accountId
+    );
+    return Number(row?.c ?? 0);
+  });
 }
 
 export async function markAllNotificationsRead(accountId: string): Promise<void> {
@@ -5874,6 +6231,23 @@ export function notificationViewCopy(
           : "";
     return { title, body: note };
   }
+  // KID-2640: manual child check-in / check-out parent notifications. The
+  // payload carries the child name + ISO time; the title/body localize per
+  // account locale and the time renders in the center timezone.
+  if (kind === "check_in" || kind === "check_out") {
+    const at = String(payload.at ?? payload.recordedAt ?? "");
+    const time = at ? copy.dateTime(at) : "";
+    return {
+      title:
+        kind === "check_in"
+          ? copy.childCheckInTitle(childName)
+          : copy.childCheckOutTitle(childName),
+      body:
+        kind === "check_in"
+          ? copy.childCheckInBody(time)
+          : copy.childCheckOutBody(time),
+    };
+  }
   // KID-1385: pickup-time teacher notifications. The payload stays
   // locale-independent (child name + registered minute); the view copies
   // per account locale.
@@ -5924,6 +6298,39 @@ export function notificationViewCopy(
       body: copy.contractDraftReadyBody(plan),
     };
   }
+  // KID-2644: fee reminders. The stage changes the wording; due/overdue
+  // reminders are the urgent ones the copy must not soften.
+  if (kind === "fee_reminder") {
+    const description = String(payload.description ?? "");
+    const amount = String(payload.amount ?? "");
+    const dueDate = String(payload.dueDate ?? "");
+    const stage = String(payload.stage ?? "");
+    if (stage === "after") {
+      return {
+        title: copy.feeReminderOverdueTitle(childName, description),
+        body: copy.feeReminderBody(amount, dueDate),
+      };
+    }
+    if (stage === "before") {
+      return {
+        title: copy.feeReminderUpcomingTitle(childName, description),
+        body: copy.feeReminderBody(amount, dueDate),
+      };
+    }
+    return {
+      title: copy.feeReminderDueTitle(childName, description),
+      body: copy.feeReminderBody(amount, dueDate),
+    };
+  }
+  // KID-2644: attendance exceptions. Always urgent; the copy asks for an
+  // explicit answer, it never states the child is absent.
+  if (kind === "attendance_exception") {
+    const cutoff = String(payload.cutoff ?? "");
+    return {
+      title: copy.attendanceExceptionTitle(childName, cutoff),
+      body: copy.attendanceExceptionBody(),
+    };
+  }
   // KID-2568: closing-day notices (created/updated/cancelled). The scope name
   // is the daycare name or "Class <room>"; the dates ride the payload.
   if (kind === "closing_created" || kind === "closing_updated" || kind === "closing_cancelled") {
@@ -5941,6 +6348,30 @@ export function notificationViewCopy(
       title,
       body: copy.closingBody(name, String(payload.dates ?? "")),
       meta: note ? copy.closingNoteMeta(note) : undefined,
+    };
+  }
+  // KID-2608: parent-facing consent requests, activities (events) and
+  // observations. Payloads stay locale-independent; the title localizes per
+  // account locale and the user-authored title/snippet rides the body.
+  if (kind === "consent" || kind === "consent_request" || kind === "consent_created") {
+    return { title: copy.consentTitle(childName), body: String(payload.title ?? "") };
+  }
+  if (kind === "event" || kind === "event_created" || kind === "activity") {
+    const title = String(payload.title ?? "");
+    const details = [String(payload.eventDate ?? ""), String(payload.location ?? "")]
+      .filter((v) => v.length > 0)
+      .join(" · ");
+    return {
+      title: copy.activityTitle(title),
+      body: details,
+      meta: String(payload.description ?? ""),
+    };
+  }
+  if (kind === "observation") {
+    const title = String(payload.title ?? "").trim();
+    return {
+      title: copy.observationTitle(childName),
+      body: title && body ? `${title} — ${body}` : title || body,
     };
   }
   return { title: String(payload.title ?? ""), body };
@@ -6518,30 +6949,32 @@ export async function updateStaffInfo(
 // every authenticated page load (requireSession) so withdrawal happens on the
 // date automatically without an external scheduler.
 export async function isAccountAccessWithdrawn(accountId: string): Promise<boolean> {
-  const account = await queryGet("SELECT role, staff_id FROM account WHERE id = ?", accountId);
-  if (!account) return true;
+  return memo(`withdrawn:${accountId}`, async () => {
+    const account = await queryGet("SELECT role, staff_id FROM account WHERE id = ?", accountId);
+    if (!account) return true;
 
-  // Staff withdrawal: last_date reached => access removed.
-  if (account.staff_id) {
-    const staff = await queryGet("SELECT last_date, active FROM staff WHERE id = ?", account.staff_id);
-    if (staff) {
-      if (String(staff.active) === "0") return true;
-      if (staff.last_date && !isFutureDate(String(staff.last_date))) return true;
+    // Staff withdrawal: last_date reached => access removed.
+    if (account.staff_id) {
+      const staff = await queryGet("SELECT last_date, active FROM staff WHERE id = ?", account.staff_id);
+      if (staff) {
+        if (String(staff.active) === "0") return true;
+        if (staff.last_date && !isFutureDate(String(staff.last_date))) return true;
+      }
     }
-  }
 
-  // Parent withdrawal: only when every linked child is withdrawn.
-  if (account.role === "parent") {
-    const activeChildren = await queryGet(
-      `SELECT COUNT(*) c FROM family_member fm
-       JOIN child c ON c.id = fm.child_id
-       WHERE fm.account_id = ? AND c.status != 'withdrawn'`,
-      accountId
-    );
-    return Number((activeChildren as { c: number })?.c ?? 0) === 0;
-  }
+    // Parent withdrawal: only when every linked child is withdrawn.
+    if (account.role === "parent") {
+      const activeChildren = await queryGet(
+        `SELECT COUNT(*) c FROM family_member fm
+         JOIN child c ON c.id = fm.child_id
+         WHERE fm.account_id = ? AND c.status != 'withdrawn'`,
+        accountId
+      );
+      return Number((activeChildren as { c: number })?.c ?? 0) === 0;
+    }
 
-  return false;
+    return false;
+  });
 }
 
 // Runs the withdrawal sweep for children and staff whose last_date is today
