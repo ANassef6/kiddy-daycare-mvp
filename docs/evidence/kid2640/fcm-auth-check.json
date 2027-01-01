@@ -1,0 +1,12 @@
+{
+  "checked_at": "2027-01-01",
+  "project_id": "sunshine-kiddy",
+  "client_email_domain": "sunshine-kiddy.iam.gserviceaccount.com",
+  "oauth_token_exchange": { "status": 200, "access_token_received": true, "expires_in": 3599 },
+  "fcm_send_probe": {
+    "token": "kid2640-probe-invalid-token",
+    "status": 400,
+    "errorCode": "INVALID_ARGUMENT",
+    "interpretation": "FCM accepted the OAuth token and project; the probe token is not a registered device token."
+  }
+}

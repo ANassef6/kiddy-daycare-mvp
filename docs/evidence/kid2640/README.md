@@ -3,16 +3,45 @@
 Date: 2026-12-29. Author: Cody. Parent: KID-2633 (Capacitor native apps v1).
 P1: KID-2639 (done). Plan: approved Capacitor plan (revision 3d7f468a).
 
-## Status: code merged + deployed to staging — blocked on founder Firebase console step for live device proof
+## Status: complete — founder device check passed 2027-01-01
 
 The native push backend, device registry, dual-stack send path, Capacitor
 first-launch re-registration, and the founder-added manual child check-in /
 check-out parent notifications are implemented, verified locally, and deployed
-to the staging Worker (PR #266 → `318d056`). Live delivery to the Android app
-and the Play v9 build wait on the founder-owned Firebase setup
-(`google-services.json` + `FCM_SERVICE_ACCOUNT_JSON`) described in
-`docs/PUSH_NOTIFICATIONS.md#firebase--fcm-setup-founders-console-step-once-per-firebase-project`
-and the `firebase-setup` document on KID-2640.
+to the staging Worker (PR #266 → `318d056`). On 2027-01-01 the corrected
+Firebase credentials were validated, `FCM_SERVICE_ACCOUNT_JSON` was set on the
+staging Worker, and the release-signed v9 / 9.0.0 AAB was built and uploaded to
+the Play **internal** and **alpha** tracks. The founder device check passed on
+2027-01-01 (interaction `fa2583e2-7d11-4945-9677-5723bcbf0646` accepted
+23:49:52Z): permission prompt, test push, and manual check-in / check-out
+notifications all verified. Public Play rollout remains gated on founder
+sign-off (production Worker `FCM_SERVICE_ACCOUNT_JSON` + Play production track).
+
+## Firebase credentials + v9 Play upload (2027-01-01)
+
+- **Credential validation:** `FCM_SERVICE_ACCOUNT_JSON` is a valid Firebase
+  service-account JSON for project `sunshine-kiddy`
+  (`firebase-adminsdk-fbsvc@sunshine-kiddy.iam.gserviceaccount.com`).
+  OAuth token exchange returned 200; an FCM send probe with an invalid token
+  returned 400 `INVALID_ARGUMENT` (project auth accepted) — `fcm-auth-check.json`.
+- **android/app/google-services.json:** materialized from the founder secret
+  (project `sunshine-kiddy`, package `sunshine.kiddy.app`, gitignored). Note:
+  the stored `GOOGLE_SERVICES_JSON_BASE64` value is the raw JSON file contents
+  (not base64), so the build passed it via `GOOGLE_SERVICES_JSON`.
+- **Staging Worker:** `FCM_SERVICE_ACCOUNT_JSON` set on `kiddy-web-staging`
+  (`wrangler secret put --env staging`); confirmed by `wrangler secret list
+  --env staging` (`staging-worker-secret.txt`). Production Worker not touched
+  (still gated).
+- **Signed v9 AAB:** `./gradlew bundleRelease` → **BUILD SUCCESSFUL**;
+  `versionCode 9` / `versionName 9.0.0`, package `sunshine.kiddy.app`, cert
+  `CN=Kiddy Release` SHA-256 `8C:E1:…:01:BD`, sha256
+  `6cf084a2ee96487800c3b9a4cf97589beb62cbc948252a64e05517e5db0c4ccc`,
+  3,937,509 bytes. Merged release manifest includes `POST_NOTIFICATIONS`,
+  `INTERNET`, and `FirebaseMessagingService`; generated google-services values
+  have `google_app_id`/project `sunshine-kiddy` (`aab-v9-build.txt`).
+- **Play:** edit committed; bundle versionCode 9 recorded (`play-bundles-v9.json`);
+  `internal` and `alpha` tracks both release `9 (9.0.0)` status `completed`
+  (`play-tracks-v9.json`); `production` and `beta` remain empty.
 
 ## Staging deploy (PR #266, merge `318d056`)
 
@@ -26,8 +55,9 @@ and the `firebase-setup` document on KID-2640.
     `{"error":{"code":"unauthorized","message":"Sign in to register a device for push."}}`
   - `POST /api/push/test` (no session) → **401**
     `{"error":{"code":"unauthorized","message":"Sign in to send a test push."}}`
-- Staging Worker secrets checked with `wrangler secret list --env staging`:
-  `FCM_SERVICE_ACCOUNT_JSON` is not set yet (founder step pending).
+- Staging Worker secrets checked with `wrangler secret list --env staging`
+  after the founder binding: `FCM_SERVICE_ACCOUNT_JSON` present
+  (`staging-worker-secret.txt`).
 
 ## What shipped
 
@@ -54,19 +84,27 @@ and the `firebase-setup` document on KID-2640.
 - `./gradlew assembleRelease` (no `google-services.json`, release config) → **BUILD SUCCESSFUL**; APK badging (`apk-badging.txt`): `sunshine.kiddy.app` versionCode 9 / 9.0.0, `INTERNET`, `POST_NOTIFICATIONS`, `com.google.android.c2dm.permission.RECEIVE`.
 - `scripts/materialize-google-services.mjs` verified with a fixture: writes the gitignored file only when the package is `sunshine.kiddy.app`.
 
-## Pending (human + live-device gates)
+## Founder device check (passed — 2027-01-01)
 
-1. **Founder Firebase console setup** — `docs/PUSH_NOTIFICATIONS.md` has the
-   step-by-step guide. Needs: Firebase project → Android app
-   `sunshine.kiddy.app` → download `google-services.json`; service-account JSON
-   for `FCM_SERVICE_ACCOUNT_JSON`. Both stored as Paperclip secrets, never in
-   comments/attachments/repo.
-2. **Staging deploy + Worker secret** — merge this PR to `staging` (auto-deploy);
-   set `FCM_SERVICE_ACCOUNT_JSON` on `kiddy-web-staging` (wrangler secret).
-3. **Android v9 AAB build + Play internal upload** — materialize
-   `android/app/google-services.json` from the secret, build/sign with the
-   existing upload key, upload to internal/alpha track.
-4. **Founder device verification** — accept the permission prompt, confirm
-   `push_device` row, settings test push arrives, manual check-in and check-out
-   each arrive in the Notifications bell + as a push. Public Play rollout stays
-   gated until this passes.
+The founder accepted the device check card (`fa2583e2-7d11-4945-9677-5723bcbf0646`,
+accepted 2027-01-01T23:49:52Z; `founder-device-check.txt`) after verifying on
+the Android device:
+
+1. Installed/updated **Sunshine Daycare 9.0.0 (versionCode 9)** from Play
+   internal / alpha.
+2. Signed in as a parent and accepted the notification permission prompt.
+3. Settings → Push notifications → **Send test notification** — the push
+   arrived.
+4. Manual child check-in and check-out — each arrived in the Notifications bell
+   and as a push.
+
+P2 acceptance is met: native push works in the Capacitor app on Android, web-push
+is unchanged for browser/PWA users, and manual check-in/check-out send parent
+notifications in-app and by push.
+
+## Remaining for public rollout (gated, outside P2)
+
+- Set `FCM_SERVICE_ACCOUNT_JSON` on the production Worker `kiddy-web` on founder
+  sign-off.
+- Promote the release from Play internal/alpha to the production track on
+  founder sign-off (KID-2652 v10 export fix is also pending in the same app).
