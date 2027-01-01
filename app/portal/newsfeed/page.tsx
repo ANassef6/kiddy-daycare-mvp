@@ -28,7 +28,7 @@ export const dynamic = "force-dynamic";
 // inside the translated shell (heading, composer labels, like/comment rows,
 // timestamps). Localized like the rest of the Home group.
 export default async function PortalNewsfeedPage(props: {
-  searchParams?: Promise<{ error?: string; tagError?: string; tagged?: string }>;
+  searchParams?: Promise<{ error?: string; tagError?: string; tagged?: string; posted?: string }>;
 }) {
   const searchParams = props.searchParams;
   const session = await requireSession();
@@ -83,6 +83,18 @@ export default async function PortalNewsfeedPage(props: {
       {params.error === "attachment" && (
         <div role="alert" className="card mb-4" style={{ borderLeft: "4px solid #b91c1c" }}>
           <p className="small" style={{ margin: 0 }}>{t("newsfeed.errorAttachment")}</p>
+        </div>
+      )}
+
+      {params.error === "empty" && (
+        <div role="alert" className="card mb-4" style={{ borderLeft: "4px solid #b45309" }}>
+          <p className="small" style={{ margin: 0 }}>{t("newsfeed.errorEmpty")}</p>
+        </div>
+      )}
+
+      {params.posted === "1" && (
+        <div className="card mb-4" style={{ borderLeft: "4px solid #047857" }}>
+          <p className="small" style={{ margin: 0 }}>{t("newsfeed.posted")}</p>
         </div>
       )}
 

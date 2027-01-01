@@ -347,6 +347,8 @@ export const en = {
       "Photos are compressed automatically. Videos: up to 5 minutes, up to 30 MB.",
     errorAttachment:
       "The attachment was not posted. Photos are compressed automatically; videos must be 5 minutes or less and no more than 30 MB.",
+    posted: "Post published.",
+    errorEmpty: "The post was not published. Write a message first.",
   },
   events: {
     title: "Events",
@@ -3129,6 +3131,8 @@ export const ar = {
       "تُضغط الصور تلقائيًا. الفيديو: حتى 5 دقائق، وحتى 30 ميجابايت.",
     errorAttachment:
       "لم يُنشر المرفق. تُضغط الصور تلقائيًا، ويجب ألا تزيد مدة الفيديو عن 5 دقائق أو حجمه عن 30 ميجابايت.",
+    posted: "تم نشر المنشور.",
+    errorEmpty: "لم يُنشر المنشور. اكتب نصًا أولًا.",
   },
   events: {
     title: "الفعاليات",

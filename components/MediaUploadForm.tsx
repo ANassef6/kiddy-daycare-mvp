@@ -159,12 +159,28 @@ export default function MediaUploadForm({
         } catch (err) {
           // A server action that redirects throws a control-flow marker; only
           // real failures surface here.
-          if (!(err instanceof Error) || !err.message.includes("NEXT_REDIRECT")) {
-            console.error("KID-2450 media upload failed:", err);
-            setError(labels.compressFailed);
+          if (err instanceof Error && err.message.includes("NEXT_REDIRECT")) {
+            // KID-2657: the submit lock must release on every redirect so the
+            // form stays usable (previously it stayed busy forever).
             setBusy(false);
             blockSubmit.current = false;
+            const isErrorRedirect = err.message.includes("error=");
+            if (!isErrorRedirect) {
+              // KID-2657: a same-route redirect re-renders the page without
+              // remounting the form, so the uncontrolled inputs keep their
+              // text and look unpublished. Clear them and scroll to the top,
+              // where the success banner and the new post appear. Error
+              // redirects keep the typed content so the author can retry.
+              formRef.current?.reset();
+              setStatus("");
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }
+            return;
           }
+          console.error("KID-2450 media upload failed:", err);
+          setError(labels.compressFailed);
+          setBusy(false);
+          blockSubmit.current = false;
         }
       });
     } catch (err) {

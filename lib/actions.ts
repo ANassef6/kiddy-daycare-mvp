@@ -5279,8 +5279,14 @@ export async function createNewsfeedWithAttachmentAction(formData: FormData) {
         metadata: { taggedChildren: tagChildIds.length, hasMedia: !!mediaUrl },
       });
     }
+    // KID-2657: land back on the newsfeed with a success flag so the page can
+    // confirm the publish (a same-route redirect would otherwise look like
+    // nothing happened).
+    redirect("/portal/newsfeed?posted=1");
   }
-  redirect("/portal/newsfeed");
+  // KID-2657: an attachment without a body used to be dropped silently; fail
+  // loudly instead of publishing nothing.
+  redirect("/portal/newsfeed?error=empty");
 }
 
 // ---- KID-47 Round 6: homework assign (#8) ----
