@@ -231,7 +231,9 @@ Vercel Git auto-deploys are disabled for `ANassef6/kiddy-daycare-mvp`.
 `vercel.json` sets `git.deploymentEnabled: false`, so neither the `kiddy`
 project (production branch `master`) nor the `kiddy-staging` project
 (production branch `staging`) builds on a push. Manual CLI/API deploys and
-Deploy Hooks still work; do not run one while Vercel is the rollback target.
+Deploy Hooks still work. A manual production deploy is allowed only as the
+scheduled monthly rollback refresh below, and only under its guardrails; never
+deploy during an active production incident.
 
 The Vercel projects, their environment variables, custom domains and the last
 production deployments are intentionally kept. Deleting a Cloudflare Worker
@@ -241,7 +243,7 @@ route (below) sends that host back to Vercel without any DNS change.
 
 | Project | Deployment | Commit | Ready (UTC) | URL |
 | --- | --- | --- | --- | --- |
-| `kiddy` (production) | `dpl_BqkXMb7H974tKs2kgwbr4wNueM9C` | `166c05cb56a56e060fe13aad5c749f8d8ed99efc` (merge PR #135, KID-2483) | 2026-11-25T18:40Z | https://kiddy-3ysssiwoe-kiddy2.vercel.app |
+| `kiddy` (production) | `dpl_D1ma1oJWQqPkoJ9thXkMrJkuxSaP` | `73829b064183e42082bdb9894b31c99c101f84fe` (KID-2649 master head after the KID-2599 production cut; includes the KID-2524..2599 cuts) | 2027-01-01T11:42:56Z | https://kiddy-jeckmvydr-kiddy2.vercel.app |
 | `kiddy-staging` | `dpl_CEYK4w5TT9uPh4oPnQiwNeZFk1Q9` | `63c20abd5dc6c4b6e0cb29281bb9b14e08d2fc72` | 2026-11-25T18:22Z | https://kiddy-staging-orcin.vercel.app |
 
 The `kiddy` deployment owns the Vercel aliases that the Cloudflare routes sit
@@ -250,21 +252,66 @@ in front of: `kiddyapp.net`, `*.kiddyapp.net` (covers `www` and tenant hosts),
 `maple-grove-daycare.kiddyapp.net`, `maple-grove-daycare-2.kiddyapp.net`,
 `kiddy-one.vercel.app` and `kiddy-git-master-kiddy2.vercel.app`.
 
-The frozen production deployment is commit `166c05cb` (2026-11-25T18:38Z). It
-already contains every change merged through the Cloudflare cutover and the
-production cuts on 2026-11-23..2026-11-25. A rollback therefore reverts all
-work merged after `166c05cb`; it does not revert work merged between
-2026-11-23 and 2026-11-25, because that work is inside the frozen build.
+The frozen production deployment is commit `73829b0` (2026-12-29T18:35Z),
+deployed by the January 2027 monthly refresh. It contains every change merged
+through the KID-2599 production cut and the KID-2649 cleanup, including the
+KID-2519 November batch, the KID-2524..2599 production cuts, and the KID-2595
+staging host change. A Vercel rollback therefore reverts all work merged after
+`73829b0`; it does not revert the November batch, the KID-2524..2599 cuts, the
+Cloudflare cutover, or production cuts on 2026-11-23..2026-12-23, because that
+work is inside the frozen build. For a November-batch regression, roll the
+Worker back to `b6edf96a` (KID-2511); the Vercel alias is not a previous-batch
+target.
 
 Caveats:
 
 - The frozen build uses the live production Supabase database. Database
-  migrations applied after `166c05cb` are not reverted by a Vercel rollback.
-  Check the migration ledger before relying on this build for a long period.
+  migrations applied after `73829b0` are not reverted by a Vercel rollback.
+  Migrations through `0073_kid2587_dedupe_form_responses.sql` landed before
+  this build and are inside it. Check the migration ledger before relying on
+  a long-lived build.
 - Vercel Hobby keeps the currently aliased production deployment. It is
-  protected only while it remains the production alias. Do not promote a
-  newer Vercel build; if the alias moves, the old build can expire after
-  30 days.
+  protected only while it remains the production alias. The monthly refresh
+  moves the alias on purpose; the previous build can then expire after 30
+  days, which is fine because the fresh build becomes the rollback target.
+
+### Monthly rollback refresh (KID-2493)
+
+Auto-deploys stay off. Once a month (the 1st, 09:00 UTC) refresh the Vercel
+production rollback target by deploying the current `master` to the `kiddy`
+project. Vercel serves no traffic; Cloudflare serves every host. This
+procedure is Vercel-side only and must never change Cloudflare DNS, zone
+routes, or the Worker.
+
+Before each refresh:
+
+1. Confirm the production batch is cut to Cloudflare and the founder has
+   confirmed it is stable. Do not deploy a backup while a known-untested
+   batch sits on production.
+2. Check production health. If there is an active production incident, skip
+   the month and record the skip instead of deploying.
+3. Deploy `master` for the `kiddy` project only (`vercel deploy --prod` or the
+   Vercel REST API). Leave `kiddy-staging` frozen; rollback concerns
+   production traffic only.
+4. Confirm the new deployment is READY and owns the aliases listed above.
+5. Update this section: the `kiddy` row in "Frozen deployments" gets the new
+   deployment id, commit, ready time and URL, and the frozen-commit paragraph
+   below the table gets the new commit. Keep the cadence note.
+
+The refresh is automated as the Paperclip routine "Monthly Vercel backup
+refresh (KID-2493)", assigned to the engineering agent. Each run opens its own
+execution issue, follows the same guardrails, and skips a month with a note
+when production is unstable rather than deploying a backup during an incident.
+
+#### Refresh log
+
+| Started (UTC) | Deployment | Commit | Note |
+| --- | --- | --- | --- |
+| 2026-11-27T05:43Z | `dpl_CMHX4TB7bGKPRfwdi6ojbJ4DwXVR` | `531d99e` | First refresh, after the KID-2477..2487 cut. Founder confirmed production stable at 2026-11-27T05:43Z. `kiddy-staging` untouched. |
+| 2026-11-27T13:00Z | `dpl_5ghgShPMxcXwCFiQvN4Z2cnQbuNa` | `0967ab7` | Cut-time refresh with the founder-approved KID-2519 November batch. Superseded 13:20Z by the geolocation-policy hotfix. |
+| 2026-11-27T13:20Z | `dpl_13q1rr33nWShxim61xcBbpXW4E3B` | `ba32208` | Hotfix refresh: `Permissions-Policy` now allows `geolocation=(self)` so the approved geofenced check-in/out can read the device position. Cloudflare `kiddy-web` cut first (`a305add2`); `kiddy-staging` untouched. |
+| 2026-12-01T09:19Z | `dpl_9KUJmibjdweAAEviHRt6SE9rb5PV` | `39286d3` | December refresh after the KID-2540 Chatwoot cut. Founder confirmed production stable at 2026-12-01T09:18Z (confirmation `81879a8b`). `kiddyapp.net` and every listed alias moved to the new deployment; `kiddy-staging` untouched. |
+| 2027-01-01T11:41Z | `dpl_D1ma1oJWQqPkoJ9thXkMrJkuxSaP` | `73829b0` | January refresh from `master` at the KID-2599 production cut. Founder confirmed production stable at 2027-01-01T11:39Z (confirmation `a851b859`). `kiddyapp.net` and every listed alias moved to the new deployment, including the branch alias `kiddy-git-master-kiddy2.vercel.app`; `kiddy-staging` untouched. |
 
 ### Rollback procedure (Cloudflare to Vercel)
 
