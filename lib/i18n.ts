@@ -2010,7 +2010,9 @@ export const en = {
   // KID-221: Homework (sidebar Learning).
   homework: {
     title: "Homework",
-    subtitle: "Assign take-home tasks to a child. Families see them in the parent app newsfeed thread.",
+    // KID-2660: homework stopped being a newsfeed post — families read it on
+    // their own Homework tab.
+    subtitle: "Assign take-home tasks. Families see them on their Homework tab in the parent app.",
     assignTitle: "Assign homework",
     child: "Child",
     allChildren: "All children",
@@ -2029,6 +2031,20 @@ export const en = {
     // MISSING marker instead of the explanation.
     errorScope: "Pick a classroom or a child inside your classrooms. Nothing was assigned.",
     noInstitute: "No institute configured.",
+    // KID-2660: the parent Homework tab and the per-child status.
+    parentTitle: "Homework",
+    parentSubtitle: "What the daycare sent home, and whether it is done.",
+    parentNoHomework: "No homework sent yet.",
+    noDueDate: "No due date",
+    statusNoReply: "No reply yet",
+    statusDone: "Done",
+    statusPending: "Pending",
+    markDone: "Done",
+    markPending: "Pending",
+    statusUpdated: "Set by {by} · {date}",
+    byParent: "parent",
+    byStaff: "staff",
+    statusHistory: "Status history",
   },
   // KID-221: the in-app notification feed strings. The feed itself is built
   // in lib/store (recentActivityFeed) — it receives FeedCopy for the active
@@ -2125,6 +2141,12 @@ export const en = {
     consentTitle: "New consent request for {child}",
     activityTitle: "New activity: {title}",
     observationTitle: "New observation for {child}",
+    // KID-2660: homework deadline reminders (in-app bell + push). The payload
+    // stays locale-independent (child name, homework title, due date); view
+    // copy localizes per stage.
+    homeworkReminderDueTomorrowTitle: "Homework due tomorrow: {child}",
+    homeworkReminderDueTodayTitle: "Homework due today: {child}",
+    homeworkReminderBody: "{title} — due {date}",
   },
   // KID-221: the staff newsfeed composer (Home group) — it had no localized
   // keys and spoke English inside the translated shell.
@@ -4984,7 +5006,7 @@ export const ar = {
   // KID-221: الواجبات (قائمة التعلّم).
   homework: {
     title: "الواجبات",
-    subtitle: "عيّن مهامًا منزلية لطفل. تراها العائلات في الأخبار داخل تطبيق ولي الأمر.",
+    subtitle: "عيّن مهامًا منزلية. تراها العائلات في تبويب الواجبات داخل تطبيق ولي الأمر.",
     assignTitle: "إسناد واجب",
     child: "الطفل",
     allChildren: "كل الأطفال",
@@ -5000,6 +5022,19 @@ export const ar = {
     dueOn: "الاستحقاق {date}",
     errorScope: "اختر فصلًا أو طفلًا داخل فصولك. لم يُسنَد شيء.",
     noInstitute: "لم يتم إعداد أي حضانة بعد.",
+    parentTitle: "الواجبات",
+    parentSubtitle: "ما أرسلته الحضانة إلى المنزل، وهل تم إنجازه.",
+    parentNoHomework: "لم يُرسل أي واجب بعد.",
+    noDueDate: "بدون تاريخ تسليم",
+    statusNoReply: "لا رد بعد",
+    statusDone: "تم",
+    statusPending: "قيد التنفيذ",
+    markDone: "تم",
+    markPending: "قيد التنفيذ",
+    statusUpdated: "حدّثها {by} · {date}",
+    byParent: "ولي الأمر",
+    byStaff: "الموظفون",
+    statusHistory: "سجل الحالة",
   },
   // KID-221: نصوص شريط الإشعارات داخل التطبيق. يُبنى الشريط نفسه في
   // lib/store (recentActivityFeed) — ويستقبل FeedCopy للغة النشطة حتى لا
@@ -5087,6 +5122,9 @@ export const ar = {
     consentTitle: "طلب موافقة جديد لـ {child}",
     activityTitle: "نشاط جديد: {title}",
     observationTitle: "ملاحظة جديدة لـ {child}",
+    homeworkReminderDueTomorrowTitle: "واجب يُسلَّم غدًا: {child}",
+    homeworkReminderDueTodayTitle: "واجب يُسلَّم اليوم: {child}",
+    homeworkReminderBody: "{title} — الاستحقاق {date}",
   },
   // KID-221: محرّر الأخبار الخاص بالفريق (قائمة الرئيسية) — لم تكن له مفاتيح
   // مترجمة وكان يتحدث بالإنجليزية داخل الهيكل المترجم.
@@ -6349,6 +6387,10 @@ export type FeedCopy = {
   consentTitle: (child: string) => string;
   activityTitle: (title: string) => string;
   observationTitle: (child: string) => string;
+  // KID-2660: homework deadline reminder copy (view-time localized).
+  homeworkReminderDueTomorrowTitle: (child: string) => string;
+  homeworkReminderDueTodayTitle: (child: string) => string;
+  homeworkReminderBody: (title: string, date: string) => string;
   // status label resolvers for the raw DB enums that surface in the feed.
   supplyStatusLabel: (status: string) => string;
   billingStatusLabel: (status: string) => string;
@@ -6433,6 +6475,9 @@ export function feedCopyFor(locale: Locale, timeZone: string = DEFAULT_CENTER_TI
     consentTitle: (child) => t("feed.consentTitle", { child }),
     activityTitle: (title) => t("feed.activityTitle", { title }),
     observationTitle: (child) => t("feed.observationTitle", { child }),
+    homeworkReminderDueTomorrowTitle: (child) => t("feed.homeworkReminderDueTomorrowTitle", { child }),
+    homeworkReminderDueTodayTitle: (child) => t("feed.homeworkReminderDueTodayTitle", { child }),
+    homeworkReminderBody: (title, date) => t("feed.homeworkReminderBody", { title, date }),
     supplyStatusLabel: (status) =>
       status === "fulfilled"
         ? t("supplies.fulfilled")

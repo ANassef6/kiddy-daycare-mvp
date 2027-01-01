@@ -90,10 +90,10 @@ describe("KID-2482 homework classroom audience", () => {
     expect(expected.length).toBeGreaterThan(0);
     expect(rows.map((r) => String(r.child_id)).sort()).toEqual(expected);
 
+    // KID-2660: homework stopped broadcasting to the newsfeed — parents read
+    // it on their own Homework tab. No post, no tags.
     const post = await queryGet("SELECT id FROM newsfeed_post WHERE body LIKE ?", `Homework: ${title}%`);
-    expect(post).toBeTruthy();
-    const tags = await queryAll("SELECT child_id FROM newsfeed_tag WHERE post_id = ?", String(post!.id));
-    expect(tags.map((t) => String(t.child_id)).sort()).toEqual(expected);
+    expect(post).toBeFalsy();
   });
 
   it("keeps centre-wide homework as a single all-children row", async () => {

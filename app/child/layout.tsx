@@ -86,6 +86,7 @@ export default async function ParentLayout({ children }: { children: React.React
   const navItems = [
     { href: "/child", label: tr(dict, "nav.myChildren") },
     { href: "/child/newsfeed", label: tr(dict, "nav.newsFeed") },
+    { href: "/child/homework", label: tr(dict, "nav.homework") },
     { href: "/child/events", label: tr(dict, "nav.events") },
     { href: "/child/learning", label: tr(dict, "nav.learning") },
     { href: "/child/drive", label: tr(dict, "nav.parentDrive") },

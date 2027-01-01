@@ -5664,6 +5664,361 @@ export async function createHomework(data: {
   return (await queryGet("SELECT * FROM homework WHERE id = ?", nid))!;
 }
 
+// ---- KID-2660: per-child homework status + deadline reminders ----
+// Status lives in homework_status, one row per (homework, child). `no_reply`
+// ("No reply yet") is the automatic start state and is stored nowhere: a
+// missing row IS the default, so center-wide homework needs no row per child
+// up front and reminders/both surfaces resolve lazily. Last update wins —
+// parents and staff can both set Done or Pending — and every write appends
+// to homework_status_history so the winner stays auditable.
+export type HomeworkStatusValue = "no_reply" | "done" | "pending";
+export const HOMEWORK_STATUS_VALUES: HomeworkStatusValue[] = ["no_reply", "done", "pending"];
+
+export function isHomeworkStatus(value: string): value is HomeworkStatusValue {
+  return (HOMEWORK_STATUS_VALUES as string[]).includes(value);
+}
+
+/** One child's status for one homework item; a missing row reads `no_reply`. */
+export async function homeworkStatusFor(
+  homeworkId: string,
+  childId: string
+): Promise<{ status: HomeworkStatusValue; updatedAt: string | null; updatedByRole: string | null; updatedByAccountId: string | null }> {
+  const row = await queryGet(
+    "SELECT status, updated_at, updated_by_role, updated_by_account_id FROM homework_status WHERE homework_id = ? AND child_id = ?",
+    homeworkId,
+    childId
+  );
+  if (!row) return { status: "no_reply", updatedAt: null, updatedByRole: null, updatedByAccountId: null };
+  return {
+    status: (isHomeworkStatus(String(row.status)) ? String(row.status) : "no_reply") as HomeworkStatusValue,
+    updatedAt: row.updated_at ? String(row.updated_at) : null,
+    updatedByRole: row.updated_by_role ? String(row.updated_by_role) : null,
+    updatedByAccountId: row.updated_by_account_id ? String(row.updated_by_account_id) : null,
+  };
+}
+
+/** KID-372-shaped resource-anchored write: authorization resolves from the
+ *  homework row itself (its institute, its targeted children) — never from a
+ *  host-header fallback. Parents pass ONLY through their own family_member
+ *  row; staff keep the KID-103 classroom scoping; center-wide homework
+ *  resolves per child. The child must be enrolled at the homework's
+ *  institute and targeted by the row. */
+export async function setHomeworkStatusForAccount(data: {
+  homeworkId: string;
+  childId: string;
+  status: HomeworkStatusValue;
+  accountId: string;
+  role: string;
+}): Promise<{ instituteId: string }> {
+  if (!isHomeworkStatus(data.status)) throw new Error(`setHomeworkStatusForAccount: bad status ${data.status}`);
+  const homework = await queryGet(
+    "SELECT id, institute_id, child_id FROM homework WHERE id = ?",
+    data.homeworkId
+  );
+  if (!homework) throw new Error(`setHomeworkStatusForAccount: homework ${data.homeworkId} not found`);
+  const instituteId = String(homework.institute_id ?? "");
+  const child = await queryGet(
+    "SELECT id FROM child WHERE id = ? AND institute_id = ? AND status != 'withdrawn'",
+    data.childId,
+    instituteId
+  );
+  if (!child) throw new Error(`setHomeworkStatusForAccount: child ${data.childId} not targeted`);
+  if (homework.child_id && String(homework.child_id) !== data.childId) {
+    throw new Error(`setHomeworkStatusForAccount: child ${data.childId} is not targeted by homework ${data.homeworkId}`);
+  }
+  if (data.role === "parent") {
+    const family = await queryGet(
+      "SELECT role FROM family_member WHERE account_id = ? AND child_id = ? LIMIT 1",
+      data.accountId,
+      data.childId
+    );
+    // KID-112: a status write is not view-only — only parent-type links
+    // (normalized, lib/contact-relationship) may set Done/Pending. Family
+    // (view-only relatives) and pickup links stay read-only here.
+    const { normalizeLegacyRelationship } = await import("./contact-relationship");
+    if (!family || normalizeLegacyRelationship(family.role) !== "parent") {
+      throw new Error(`setHomeworkStatusForAccount: account ${data.accountId} is not a parent link of child ${data.childId}`);
+    }
+  } else {
+    const { isAdminRole } = await import("./role");
+    if (!isAdminRole(data.role)) {
+      const inScope = await isChildInScope(instituteId, data.accountId, data.childId);
+      if (!inScope) throw new Error(`setHomeworkStatusForAccount: child ${data.childId} out of scope for account ${data.accountId}`);
+    }
+  }
+  await setHomeworkStatus({
+    instituteId,
+    homeworkId: data.homeworkId,
+    childId: data.childId,
+    status: data.status,
+    accountId: data.accountId,
+    updatedByRole: data.role === "parent" ? "parent" : "staff",
+  });
+  return { instituteId };
+}
+
+/** Short trail for one (homework, child) pair — newest first. */
+export async function listHomeworkStatusHistory(
+  homeworkId: string,
+  childId: string,
+  limit = 5
+): Promise<Row[]> {
+  return queryAll(
+    `SELECT id, status, updated_by_role, updated_by_account_id, updated_at
+     FROM homework_status_history
+     WHERE homework_id = ? AND child_id = ?
+     ORDER BY updated_at DESC, id DESC LIMIT ?`,
+    homeworkId,
+    childId,
+    limit
+  );
+}
+
+/** Last-update-wins write: upserts the status row and appends the trail.
+ *  `childId` must actually be targeted by the homework row (directly or via
+ *  a center-wide assignment) and be enrolled at the institute. */
+export async function setHomeworkStatus(data: {
+  instituteId: string;
+  homeworkId: string;
+  childId: string;
+  status: HomeworkStatusValue;
+  accountId: string;
+  updatedByRole: "parent" | "staff";
+}): Promise<void> {
+  if (!isHomeworkStatus(data.status)) throw new Error(`setHomeworkStatus: bad status ${data.status}`);
+  const homework = await queryGet(
+    "SELECT id, institute_id, child_id FROM homework WHERE id = ? AND institute_id = ?",
+    data.homeworkId,
+    data.instituteId
+  );
+  if (!homework) throw new Error(`setHomeworkStatus: homework ${data.homeworkId} not found`);
+  const child = await queryGet(
+    "SELECT id FROM child WHERE id = ? AND institute_id = ? AND status != 'withdrawn'",
+    data.childId,
+    data.instituteId
+  );
+  if (!child) throw new Error(`setHomeworkStatus: child ${data.childId} not found`);
+  if (homework.child_id && String(homework.child_id) !== data.childId) {
+    throw new Error(`setHomeworkStatus: child ${data.childId} is not targeted by homework ${data.homeworkId}`);
+  }
+
+  const now = new Date().toISOString();
+  await queryRun(
+    `INSERT INTO homework_status
+       (id, institute_id, homework_id, child_id, status, updated_by_account_id, updated_by_role, updated_at, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT (homework_id, child_id)
+     DO UPDATE SET status = excluded.status,
+                   updated_by_account_id = excluded.updated_by_account_id,
+                   updated_by_role = excluded.updated_by_role,
+                   updated_at = excluded.updated_at`,
+    uid(),
+    data.instituteId,
+    data.homeworkId,
+    data.childId,
+    data.status,
+    data.accountId,
+    data.updatedByRole,
+    now,
+    now
+  );
+  await queryRun(
+    `INSERT INTO homework_status_history
+       (id, institute_id, homework_id, child_id, status, updated_by_account_id, updated_by_role, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    uid(),
+    data.instituteId,
+    data.homeworkId,
+    data.childId,
+    data.status,
+    data.accountId,
+    data.updatedByRole,
+    now
+  );
+}
+
+/** Parent Homework tab: every homework item visible to one child — directly
+ *  targeted rows plus center-wide assignments at the child's institute —
+ *  with the child's own status resolved (missing row = no_reply). */
+export async function listHomeworkForChild(childId: string): Promise<Row[]> {
+  const child = await queryGet("SELECT institute_id FROM child WHERE id = ?", childId);
+  if (!child) return [];
+  return queryAll(
+    `SELECT h.*, COALESCE(hs.status, 'no_reply') AS status,
+            hs.updated_at AS status_updated_at, hs.updated_by_role AS status_updated_by_role
+     FROM homework h
+     LEFT JOIN homework_status hs ON hs.homework_id = h.id AND hs.child_id = ?
+     WHERE h.institute_id = ? AND (h.child_id = ? OR h.child_id IS NULL)
+     ORDER BY h.due_date DESC, h.created_at DESC`,
+    childId,
+    String(child.institute_id ?? ""),
+    childId
+  ).catch(() => []);
+}
+
+/** Staff status view: for every returned homework row, the per-child status
+ *  list — the targeted child for per-child rows, every active child for
+ *  center-wide rows (missing status rows read no_reply). Center-wide items
+ *  show per child exactly like the reminder fan-out resolves them.
+ *  KID-103: classroom-scoped accounts see only the children in their
+ *  assigned rooms, same as the homework list itself. */
+export async function homeworkStatusesForStaffView(
+  instituteId: string,
+  rows: Row[],
+  accountId?: string
+): Promise<Map<string, Row[]>> {
+  const result = new Map<string, Row[]>();
+  const childIds = new Set<string>();
+  for (const row of rows) {
+    if (row.child_id) childIds.add(String(row.child_id));
+  }
+  const centerWide = rows.some((r) => !r.child_id);
+  let allChildren: Row[] = [];
+  if (centerWide) {
+    const allowedRoomIds = accountId ? await scopedRoomIds(instituteId, accountId) : null;
+    const roomFilter = allowedRoomIds === null
+      ? ""
+      : allowedRoomIds.length === 0
+        ? "AND 1=0"
+        : `AND room_id IN (${allowedRoomIds.map(() => "?").join(", ")})`;
+    const args: unknown[] = [instituteId];
+    if (allowedRoomIds?.length) args.push(...allowedRoomIds);
+    allChildren = await queryAll(
+      `SELECT id, first_name, last_name FROM child
+       WHERE institute_id = ? AND status != 'withdrawn' AND active = 1 ${roomFilter}
+       ORDER BY first_name, last_name`,
+      ...args
+    ).catch(() => []);
+    for (const c of allChildren) childIds.add(String(c.id));
+  }
+  const names = new Map<string, string>();
+  if (childIds.size > 0) {
+    const rows2 = await queryAll(
+      `SELECT id, first_name, last_name FROM child WHERE id IN (${[...childIds].map(() => "?").join(", ")})`,
+      ...[...childIds]
+    ).catch(() => [] as Row[]);
+    for (const c of rows2) names.set(String(c.id), `${c.first_name} ${c.last_name}`);
+  }
+  const hwIds = rows.map((r) => String(r.id));
+  const statusRows = hwIds.length
+    ? await queryAll(
+        `SELECT homework_id, child_id, status, updated_at, updated_by_role
+         FROM homework_status WHERE homework_id IN (${hwIds.map(() => "?").join(", ")})`,
+        ...hwIds
+      ).catch(() => [] as Row[])
+    : [];
+  const statusKey = new Map<string, Row>();
+  for (const s of statusRows) statusKey.set(`${s.homework_id}:${s.child_id}`, s);
+  for (const hw of rows) {
+    const perChild: Row[] = [];
+    if (hw.child_id) {
+      perChild.push({ child_id: String(hw.child_id), child_name: names.get(String(hw.child_id)) ?? "", ...unpackStatus(statusKey.get(`${hw.id}:${hw.child_id}`)) });
+    } else {
+      for (const c of allChildren) {
+        perChild.push({ child_id: String(c.id), child_name: names.get(String(c.id)) ?? `${c.first_name} ${c.last_name}`, ...unpackStatus(statusKey.get(`${hw.id}:${c.id}`)) });
+      }
+    }
+    result.set(String(hw.id), perChild);
+  }
+  return result;
+}
+
+function unpackStatus(row: Row | undefined): Record<string, unknown> {
+  if (!row) return { status: "no_reply", status_updated_at: null, status_updated_by_role: null };
+  return {
+    status: isHomeworkStatus(String(row.status)) ? String(row.status) : "no_reply",
+    status_updated_at: row.updated_at ?? null,
+    status_updated_by_role: row.updated_by_role ?? null,
+  };
+}
+
+// KID-2660: deadline reminders, riding the same emitNotifications pipeline as
+// every other notification (in-app bell + push). Two stages per homework with
+// a due date, only while the child's status ≠ done, each deduped by its own
+// ref so the 5-minute cron never repeats one:
+//   day_before — the center-local calendar day before the due date
+//                ("24 hours before the due date"; due dates are date-only)
+//   morning    — the due-date morning (any time that center-local day)
+// Homework without a due date gets no reminder.
+export async function runHomeworkReminderSweep(instituteId: string, now = new Date()): Promise<{
+  dayBefore: number;
+  morning: number;
+}> {
+  const due = await queryAll(
+    `SELECT id, child_id, title, due_date FROM homework
+     WHERE institute_id = ? AND due_date IS NOT NULL AND due_date != ''`,
+    instituteId
+  ).catch(() => [] as Row[]);
+  if (due.length === 0) return { dayBefore: 0, morning: 0 };
+
+  const { timeZone } = await getCenterSchedule(instituteId);
+  const todayKey = zonedDateKey(now, timeZone);
+  const tomorrowKey = zonedDateKey(new Date(now.getTime() + 24 * 60 * 60 * 1000), timeZone);
+
+  // Center-wide homework targets every active child; per-child rows target
+  // exactly that child. Names ride the notification payload.
+  const targetChildIds = new Set<string>();
+  for (const hw of due) if (hw.child_id) targetChildIds.add(String(hw.child_id));
+  if (due.some((hw) => !hw.child_id)) {
+    for (const c of await queryAll(
+      "SELECT id FROM child WHERE institute_id = ? AND status != 'withdrawn' AND active = 1",
+      instituteId
+    ).catch(() => [] as Row[])) {
+      targetChildIds.add(String(c.id));
+    }
+  }
+  if (targetChildIds.size === 0) return { dayBefore: 0, morning: 0 };
+  const childIdsArr = [...targetChildIds];
+  const childRows = await queryAll(
+    `SELECT id, first_name, last_name FROM child WHERE id IN (${childIdsArr.map(() => "?").join(", ")})`,
+    ...childIdsArr
+  ).catch(() => [] as Row[]);
+  const childNames = new Map(childRows.map((c) => [String(c.id), `${c.first_name} ${c.last_name}`]));
+
+  const statusRows = await queryAll(
+    `SELECT homework_id, child_id, status FROM homework_status
+     WHERE homework_id IN (${due.map(() => "?").join(", ")})
+       AND child_id IN (${childIdsArr.map(() => "?").join(", ")})`,
+    ...due.map((d) => String(d.id)),
+    ...childIdsArr
+  ).catch(() => [] as Row[]);
+  const doneKey = new Set(
+    statusRows.filter((s) => String(s.status) === "done").map((s) => `${s.homework_id}:${s.child_id}`)
+  );
+
+  let dayBefore = 0;
+  let morning = 0;
+  for (const hw of due) {
+    const dueDate = String(hw.due_date).slice(0, 10);
+    const stage = dueDate === todayKey ? "morning" : dueDate === tomorrowKey ? "day_before" : null;
+    if (!stage) continue;
+    const recipients = hw.child_id ? [String(hw.child_id)] : childIdsArr;
+    for (const childId of recipients) {
+      if (doneKey.has(`${hw.id}:${childId}`)) continue;
+      const parents = await parentAccountIdsForChild(childId);
+      if (parents.length === 0) continue;
+      const emitted = await emitNotifications({
+        instituteId,
+        accountIds: parents,
+        activity: "homework",
+        kind: "reminder",
+        payload: {
+          homeworkId: String(hw.id),
+          childId,
+          childName: childNames.get(childId) ?? "",
+          homeworkTitle: String(hw.title ?? ""),
+          dueDate,
+          stage,
+        },
+        ref: `hw-rem-${hw.id}-${childId}-${stage}`,
+      });
+      if (stage === "morning") morning += emitted;
+      else dayBefore += emitted;
+    }
+  }
+  return { dayBefore, morning };
+}
+
 // ---- KID-47 Round 6: supplies ----
 // KID-2479: a request can target one child; the list carries the child's name
 // so the card can show it. Parent accounts only see general requests plus the
@@ -6372,6 +6727,21 @@ export function notificationViewCopy(
     return {
       title: copy.observationTitle(childName),
       body: title && body ? `${title} — ${body}` : title || body,
+    };
+  }
+  // KID-2660: homework deadline reminders. The payload stays
+  // locale-independent (child name, homework title, due date, stage); view
+  // copy localizes per stage — due tomorrow (the 24h-before stage) or due
+  // today (the due-date morning).
+  if (kind === "reminder" && String(payload.homeworkTitle ?? "") !== "") {
+    const childName = String(payload.childName ?? "");
+    const title = String(payload.homeworkTitle ?? "");
+    const dueDate = String(payload.dueDate ?? "");
+    return {
+      title: String(payload.stage) === "morning"
+        ? copy.homeworkReminderDueTodayTitle(childName)
+        : copy.homeworkReminderDueTomorrowTitle(childName),
+      body: copy.homeworkReminderBody(title, dueDate),
     };
   }
   return { title: String(payload.title ?? ""), body };

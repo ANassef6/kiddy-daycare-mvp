@@ -6351,7 +6351,9 @@ export async function createNewsfeedWithAttachmentAction(formData: FormData) {
 export async function assignHomeworkAction(formData: FormData) {
   const me = await authAccount();
   await ensureSchema();
-  const { createHomework, createNewsfeedPost, listChildren } = await import("@/lib/store");
+  // KID-2660: homework no longer broadcasts to the newsfeed — parents read it
+  // on their own Homework tab, so the post fan-out (and its import) is gone.
+  const { createHomework, listChildren } = await import("@/lib/store");
   const instituteId = await requireInstitute();
   const title = String(formData.get("title") ?? "").trim();
   if (instituteId && title) {
@@ -6413,21 +6415,55 @@ export async function assignHomeworkAction(formData: FormData) {
         });
       }
     }
-    // KID-47 fix: parents only see tag-filtered posts in the parent newsfeed,
-    // so every homework assignment posts there — tagged to its child/children,
-    // or to all children when assigned center-wide ("Everyone").
-    try {
-      if (targetChildIds.length > 0) {
-        await createNewsfeedPost({
-          instituteId,
-          accountId: me.accountId,
-          body: `Homework: ${title}${dueDate ? ` (due ${dueDate.slice(0, 10)})` : ""}${description ? ` — ${description}` : ""}`,
-          tagChildIds: targetChildIds,
-        });
-      }
-    } catch {}
+    // KID-2660: homework no longer broadcasts to the newsfeed — families read
+    // it on their own Homework tab. Already-published posts from before this
+    // change stay (no retroactive deletion).
   }
   redirect("/portal/learning/homework");
+}
+
+// ---- KID-2660: homework status (Done / Pending) — parents AND staff ----
+// Last update wins: whichever surface writes last owns the status, and every
+// write appends to the history trail (lib/store.setHomeworkStatus). All
+// authorization is resource-anchored in the store (family_member row for
+// parents, KID-103 classroom scoping for staff); a refused write redirects
+// to the tenant-refusal page like every other cross-tenant attempt.
+export async function setHomeworkStatusAction(formData: FormData) {
+  const me = await authAccount();
+  await ensureSchema();
+  const { setHomeworkStatusForAccount, HOMEWORK_STATUS_VALUES } = await import("@/lib/store");
+  const homeworkId = String(formData.get("homeworkId") ?? "");
+  const childId = String(formData.get("childId") ?? "");
+  const status = String(formData.get("status") ?? "");
+  const returnTo = String(formData.get("returnTo") ?? "");
+  if (!homeworkId || !childId || !(HOMEWORK_STATUS_VALUES as string[]).includes(status)) {
+    redirect(returnTo || "/portal/learning/homework");
+  }
+  try {
+    const { instituteId } = await setHomeworkStatusForAccount({
+      homeworkId,
+      childId,
+      status: status as "no_reply" | "done" | "pending",
+      accountId: me.accountId,
+      role: me.role,
+    });
+    // KID-477: a status decision is a record mutation — attributed per actor.
+    await recordAuditEvent({
+      instituteId,
+      actorAccountId: me.accountId,
+      action: "update",
+      entityType: "homework_status",
+      entityId: homeworkId,
+      summary: `Set homework status to “${status}”`,
+      metadata: { childId, status, role: me.role },
+    });
+  } catch (err) {
+    console.error("KID-2660 homework status write refused:", err);
+    redirect(KID372_TENANT_REFUSAL);
+  }
+  revalidatePath("/child/homework");
+  revalidatePath("/portal/learning/homework");
+  redirect(returnTo || "/portal/learning/homework");
 }
 
 // ---- KID-47 Round 6: supplies (#9) ----
