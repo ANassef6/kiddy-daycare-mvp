@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { queryAll } from "@/lib/db";
-import { runAutoCheckoutSweep } from "@/lib/store";
+import { runAutoCheckoutSweep, runHomeworkReminderSweep } from "@/lib/store";
 
 // KID-55 item 3 / KID-58: externally-triggerable auto check-out sweep. The
 // sweep also runs automatically whenever the attendance surfaces load, but a
@@ -73,6 +73,17 @@ export async function GET(request: Request) {
       console.log(
         `attendance sweep: institute=${instituteId} children=${result.children.length} staff=${result.staff.length} reason=${result.reason}`
       );
+    }
+    // KID-2660: homework deadline reminders ride the same 5-minute cron —
+    // idempotent like the checkout sweep (each stage dedupes on its own
+    // notification ref), so repeated sweeps never re-notify.
+    try {
+      const hw = await runHomeworkReminderSweep(instituteId);
+      if (hw.dayBefore > 0 || hw.morning > 0) {
+        console.log(`homework reminder sweep: institute=${instituteId} dayBefore=${hw.dayBefore} morning=${hw.morning}`);
+      }
+    } catch (err) {
+      console.error(`homework reminder sweep failed for institute=${instituteId}:`, err);
     }
   }
   if (rows.length === 0) {

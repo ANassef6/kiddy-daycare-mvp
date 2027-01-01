@@ -76,6 +76,14 @@ export function parentNotificationHref(
     }
     case "chatwoot_message":
       return "/child/support";
+    // KID-2660: homework deadline reminders open the Homework tab (anchored
+    // to the child section when the payload carries the child).
+    case "reminder":
+    case "homework":
+    case "homework_reminder": {
+      const childId = text(payload, "childId", "child_id");
+      return childId ? anchor("/child/homework", `hw-${childId}`) : "/child/homework";
+    }
     case "test":
       return NOTIFICATIONS;
     default:

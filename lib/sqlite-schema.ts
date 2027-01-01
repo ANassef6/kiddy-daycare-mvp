@@ -1117,6 +1117,42 @@ export function sqliteSchema(db: any): void {
   );
   `);
 
+  // KID-2660: mirror of supabase/migrations/0066_kid2660_homework_status.sql —
+  // per-child homework status (Done / Pending / No reply yet) with
+  // last-update-wins plus an append-only trail. A missing homework_status row
+  // IS the "no reply yet" default (lazy resolution — no mass backfill).
+  db.exec(`
+  CREATE TABLE IF NOT EXISTS homework_status (
+    id TEXT PRIMARY KEY,
+    institute_id TEXT NOT NULL REFERENCES institute(id) ON DELETE CASCADE,
+    homework_id TEXT NOT NULL REFERENCES homework(id) ON DELETE CASCADE,
+    child_id TEXT NOT NULL REFERENCES child(id) ON DELETE CASCADE,
+    status TEXT NOT NULL DEFAULT 'no_reply' CHECK (status IN ('no_reply', 'done', 'pending')),
+    updated_by_account_id TEXT REFERENCES account(id) ON DELETE SET NULL,
+    updated_by_role TEXT NOT NULL DEFAULT 'staff',
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE UNIQUE INDEX IF NOT EXISTS uq_homework_status
+    ON homework_status (homework_id, child_id);
+  CREATE INDEX IF NOT EXISTS idx_homework_status_child ON homework_status (child_id);
+
+  CREATE TABLE IF NOT EXISTS homework_status_history (
+    id TEXT PRIMARY KEY,
+    institute_id TEXT NOT NULL REFERENCES institute(id) ON DELETE CASCADE,
+    homework_id TEXT NOT NULL REFERENCES homework(id) ON DELETE CASCADE,
+    child_id TEXT NOT NULL REFERENCES child(id) ON DELETE CASCADE,
+    status TEXT NOT NULL CHECK (status IN ('no_reply', 'done', 'pending')),
+    updated_by_account_id TEXT REFERENCES account(id) ON DELETE SET NULL,
+    updated_by_role TEXT NOT NULL DEFAULT 'staff',
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_homework_status_history
+    ON homework_status_history (homework_id, child_id, updated_at DESC);
+  `);
+
   // KID-746: mirror of supabase/migrations/0039_kid746_contract_drafts.sql —
   // one column per language for the auto-generated bilingual drafts.
   const contractCols = db.prepare("PRAGMA table_info(daycare_contract)").all() as { name: string }[];
