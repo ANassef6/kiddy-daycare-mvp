@@ -15,10 +15,11 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         // KID-2639: versionCode 8 was above the last Play-uploaded TWA bundle
         // (versionCode 6) and the KID-2595 local v7 build. KID-2640 bumps to
-        // 9 / 9.0.0 for the native-push build. Upload-key credentials come from
-        // the environment and are never stored in the repository.
-        versionCode 9
-        versionName "9.0.0"
+        // 9 / 9.0.0 for the native-push build. KID-2652 bumps to 10 / 10.0.0
+        // for the export download (share-sheet) build. Upload-key credentials
+        // come from the environment and are never stored in the repository.
+        versionCode 10
+        versionName "10.0.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
