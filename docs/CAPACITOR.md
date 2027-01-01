@@ -154,8 +154,10 @@ curl -sG https://digitalassetlinks.googleapis.com/v1/assetlinks:check \
   Paperclip secret with `npm run android:google-services` before
   `npx cap sync android` / `./gradlew bundleRelease`. `AndroidManifest.xml`
   declares `POST_NOTIFICATIONS` for Android 13+ runtime permission.
-- **Public Play rollout** — still gated on verifying push on the founder's
-  device with the Firebase credentials configured.
+- **Public Play rollout** — founder device check passed on 2027-01-01
+  (permission prompt, test push, manual check-in/out notifications). Public
+  rollout stays gated on founder sign-off: production Worker
+  `FCM_SERVICE_ACCOUNT_JSON` plus Play production track promotion.
 
 ## Known gaps (next phases)
 

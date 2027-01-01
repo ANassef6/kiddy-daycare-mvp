@@ -1,0 +1,12 @@
+KID-2640 founder device check (interaction fa2583e2-7d11-4945-9677-5723bcbf0646)
+Accepted by founder on 2027-01-01T23:49:52Z.
+
+Steps confirmed on the founder's Android device:
+1. Installed/updated Sunshine Daycare 9.0.0 (versionCode 9) from Play internal / alpha.
+2. Signed in as a parent and accepted the notification permission prompt.
+3. Settings -> Push notifications -> Send test notification: push received.
+4. Manual child check-in and check-out: each arrived in the Notifications bell and as a push.
+
+Result: P2 founder device gate PASSED.
+Remaining gated for public rollout: production Worker FCM_SERVICE_ACCOUNT_JSON
+on sign-off, and Play production track promotion.
