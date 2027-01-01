@@ -1,0 +1,24 @@
+KID-2640 v9 AAB build + Play upload evidence (2027-01-01)
+aab: android/app/build/outputs/bundle/release/app-release.aab
+sha256: 6cf084a2ee96487800c3b9a4cf97589beb62cbc948252a64e05517e5db0c4ccc
+size_bytes: 3937509
+signing_cert: CN=Kiddy Release, OU=Mobile, O=Kiddy Daycare, L=Cairo, ST=Cairo, C=EG
+signing_cert_sha256: 8C:E1:28:14:12:5F:D3:5D:B0:F6:62:DC:56:D6:F3:D5:E5:A3:F7:14:BC:2C:26:56:48:3F:30:26:3D:50:01:BD
+package: sunshine.kiddy.app
+versionCode: 9
+versionName: 9.0.0
+google_services_project_id: sunshine-kiddy
+google_services_package: sunshine.kiddy.app
+manifest_has_POST_NOTIFICATIONS: yes
+manifest_has_FirebaseMessagingService: yes
+play_bundle_versionCode: 9
+play_bundle_sha256: 6cf084a2ee96487800c3b9a4cf97589beb62cbc948252a64e05517e5db0c4ccc
+<string name="gcm_defaultSenderId" translatable="false">227734691203</string>
+<string name="google_app_id" translatable="false">1:227734691203:android:24e5eb6766fc66d7b16ab6</string>
+<string name="project_id" translatable="false">sunshine-kiddy</string>
+android.permission.INTERNET
+android.permission.POST_NOTIFICATIONS
+android:versionCode="9"
+android:versionName="9.0.0"
+com.google.firebase.messaging.FirebaseMessagingService
+package="sunshine.kiddy.app"

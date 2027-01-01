@@ -1,0 +1,55 @@
+{
+  "kind": "androidpublisher#tracksListResponse",
+  "tracks": [
+    {
+      "track": "production"
+    },
+    {
+      "track": "beta"
+    },
+    {
+      "track": "alpha",
+      "releases": [
+        {
+          "name": "9 (9.0.0)",
+          "versionCodes": [
+            "9"
+          ],
+          "releaseNotes": [
+            {
+              "language": "en-US",
+              "text": "Native push notifications now work in the Sunshine Daycare app for messages, newsfeed, attendance and daily reports. Parents also get notifications for manual child check-in and check-out, in the app and as push notifications."
+            },
+            {
+              "language": "ar",
+              "text": "أصبحت الإشعارات الفورية تعمل الآن في تطبيق حضانة صن شاين للرسائل وآخر الأخبار والحضور والتقارير اليومية. كما يتلقى الآباء إشعارات عند تسجيل حضور الطفل أو انصرافه يدويًا، داخل التطبيق وكإشعارات فورية."
+            }
+          ],
+          "status": "completed"
+        }
+      ]
+    },
+    {
+      "track": "internal",
+      "releases": [
+        {
+          "name": "9 (9.0.0)",
+          "versionCodes": [
+            "9"
+          ],
+          "releaseNotes": [
+            {
+              "language": "en-US",
+              "text": "Native push notifications now work in the Sunshine Daycare app for messages, newsfeed, attendance and daily reports. Parents also get notifications for manual child check-in and check-out, in the app and as push notifications."
+            },
+            {
+              "language": "ar",
+              "text": "أصبحت الإشعارات الفورية تعمل الآن في تطبيق حضانة صن شاين للرسائل وآخر الأخبار والحضور والتقارير اليومية. كما يتلقى الآباء إشعارات عند تسجيل حضور الطفل أو انصرافه يدويًا، داخل التطبيق وكإشعارات فورية."
+            }
+          ],
+          "status": "completed"
+        }
+      ]
+    }
+  ]
+}
