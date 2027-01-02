@@ -52,6 +52,15 @@ Store step can run here.
   (both generated files are gitignored).
 - App icon PNG IHDR: 1024×1024, colour type 2 (RGB, no alpha). Splash
   images: 2732×2732 RGB.
+- PR [#278](https://github.com/ANassef6/kiddy-daycare-mvp/pull/278) merged to
+  `staging` at `a33d76d` (2027-01-02T00:22:16Z); staging deploy run
+  `53222322784` succeeded.
+- Live staging probe: `GET
+  https://staging.kiddyapp.net/.well-known/apple-app-site-association` →
+  `404 application/json {"error":{"code":"ios_app_not_configured",...}}` — the
+  rewrite reaches the route and fails closed without `APPLE_TEAM_ID` (staging
+  is a generic host and has no Team ID yet; `/.well-known/assetlinks.json`
+  still answers 404 as before).
 
 ## Not yet verified (gate / no macOS host)
 
