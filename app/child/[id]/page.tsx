@@ -604,7 +604,7 @@ export default async function ChildDetailPage(
                     <span className={`badge ${b.status === "paid" ? "badge-green" : b.status === "overdue" ? "badge-red" : "badge-gray"}`}>{String(b.status ?? "pending")}</span>
                   </div>
                 </div>
-                {b.payment_link && (
+                {b.payment_link && b.status !== "paid" && (
                   <a className="btn btn-accent" href={String(b.payment_link)} target="_blank" rel="noreferrer">
                     {t("child.payWithInstapay")}
                   </a>

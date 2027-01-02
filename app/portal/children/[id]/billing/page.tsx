@@ -192,7 +192,7 @@ export default async function ChildBillingPage(
                   />
                 </td>
                 <td className="small" data-label={tr(dict, "childBilling.colPay")}>
-                  {b.payment_link ? (
+                  {b.payment_link && b.status !== "paid" ? (
                     <a href={String(b.payment_link)} target="_blank" rel="noreferrer">{tr(dict, "child.payWithInstapay")}</a>
                   ) : "—"}
                 </td>
