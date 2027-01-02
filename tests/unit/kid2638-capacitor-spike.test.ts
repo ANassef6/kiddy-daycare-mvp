@@ -55,9 +55,10 @@ describe("KID-2639: Capacitor Android v1 configuration guards", () => {
   });
 
   it("uses a release-signed upload-key build with no WebView debugging and a WebView floor", () => {
-    // KID-2640 bumps the native-push build to 9 / 9.0.0 (above P1's 8 / 8.0.0).
-    expect(buildGradle).toContain("versionCode 9");
-    expect(buildGradle).toContain('versionName "9.0.0"');
+    // KID-2640 bumped the native-push build to 9 / 9.0.0; KID-2652 (portal
+    // export share sheet) bumped it to 10 / 10.0.0.
+    expect(buildGradle).toContain("versionCode 10");
+    expect(buildGradle).toContain('versionName "10.0.0"');
     expect(buildGradle).toContain("signingConfigs");
     expect(buildGradle).toContain("KIDDY_UPLOAD_STORE_FILE");
     expect(buildGradle).toContain("KIDDY_UPLOAD_KEY_PASSWORD");

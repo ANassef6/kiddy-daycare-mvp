@@ -69,12 +69,18 @@ before sign-off. Full details: `docs/CHATWOOT_WIDGET.md`.
 
 Capacitor native push reads provider credentials from Worker secrets (never the
 repo or build env): `FCM_SERVICE_ACCOUNT_JSON` (Firebase service-account JSON,
-raw or base64) sends Android notifications through FCM HTTP v1. APNs keys
-(`APNS_KEY_P8`, `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_BUNDLE_ID`,
-`APNS_ENVIRONMENT`) are added with the iOS app in P3. Set them out of band:
+raw or base64) sends Android notifications through FCM HTTP v1. For iOS
+(KID-2641) add the APNs key (`APNS_KEY_P8`, `APNS_KEY_ID`, `APNS_TEAM_ID`,
+`APNS_BUNDLE_ID=sunshine.kiddy.app`, `APNS_ENVIRONMENT=production`) and
+`APPLE_TEAM_ID` (10-character Apple Team ID, used by the
+`/.well-known/apple-app-site-association` route) once the founder's Apple
+Developer account + Mac with Xcode gate is cleared — see `docs/IOS_APP.md`.
+Both iOS features fail soft without these: sends record `apns_not_configured`
+and the AASA route answers 404. Set Worker secrets out of band:
 
 ```sh
 printf '%s' "<service-account-json>" | npx wrangler secret put FCM_SERVICE_ACCOUNT_JSON --env staging
+printf '%s' "<10-char-team-id>" | npx wrangler secret put APPLE_TEAM_ID --env staging
 ```
 
 The Android build needs `android/app/google-services.json` separately: store

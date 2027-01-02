@@ -2,7 +2,8 @@
 import type { CapacitorConfig } from "@capacitor/cli";
 
 // KID-2639 (P1): the Capacitor shell replaces the Play TWA in place under the
-// same applicationId (sunshine.kiddy.app). It loads the live server-rendered
+// same applicationId (sunshine.kiddy.app). KID-2641 (P3) adds the iOS app
+// under the same bundle id. It loads the live server-rendered
 // site and starts at /login (the daycare sign-in screen; / is the public
 // marketing site). Staging and production share the Sunshine origin
 // (sunshine.kiddyapp.net); CAPACITOR_SERVER_URL overrides it at build time.
@@ -31,6 +32,17 @@ const config: CapacitorConfig = {
     // rendering a broken page.
     minWebViewVersion: 111,
     initialFocus: true,
+  },
+  // KID-2641 (P3): WKWebView fills the SwiftUI window (App.swift ignores the
+  // safe area), so "automatic" content inset keeps the site inside the notch /
+  // home-indicator safe areas — the web app's viewport meta is not
+  // viewport-fit=cover, same reason SystemBars pads Android.
+  ios: {
+    backgroundColor: "#FFFFFF",
+    contentInset: "automatic",
+    // App Store review (Guideline 4.2): no browser-like long-press previews
+    // inside the shell.
+    allowsLinkPreview: false,
   },
   plugins: {
     SplashScreen: {
