@@ -192,8 +192,14 @@ an issue attachment.
    push. Manual check-in / check-out from a staff or parent screen should also
    arrive in the Notifications bell and as a push.
 
-APNs credentials (`APNS_*`) are added in P3 when the iOS app and Apple
-Developer account exist; the sender and env contract are already in place.
+### APNs setup (iOS, KID-2641)
+
+The iOS app (`ios/App/`, bundle id `sunshine.kiddy.app`) uses
+`@capacitor/push-notifications` over APNs token auth. The sender and env
+contract are already in place from P2; the credentials need the founder-owned
+Apple Developer account + Mac with Xcode gate. Full steps (APNs key creation,
+`APNS_*` + `APPLE_TEAM_ID` secrets, TestFlight, `APNS_ENVIRONMENT`) live in
+[docs/IOS_APP.md](IOS_APP.md).
 
 The VAPID key pair must exist per deployment. Generate once:
 

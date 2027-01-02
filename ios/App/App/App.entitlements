@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- KID-2641 (P3): Xcode swaps this to "production" for distribution/
+	     App Store builds signed with a distribution provisioning profile. -->
+	<key>aps-environment</key>
+	<string>development</string>
+	<!-- KID-2641 (P3): Universal Links for the Sunshine host. The matching
+	     /.well-known/apple-app-site-association is served by
+	     app/api/apple-app-site-association (lib/ios-app.ts). -->
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:sunshine.kiddyapp.net</string>
+	</array>
+</dict>
+</plist>

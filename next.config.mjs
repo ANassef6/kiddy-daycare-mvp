@@ -258,6 +258,14 @@ const nextConfig = {
         source: "/.well-known/assetlinks.json",
         destination: "/api/assetlinks",
       },
+      {
+        // KID-2641 (P3): Apple App Site Association for Universal Links of the
+        // Sunshine iOS app, served as code through
+        // app/api/apple-app-site-association + lib/ios-app.ts. Apple fetches
+        // this exact extension-less path.
+        source: "/.well-known/apple-app-site-association",
+        destination: "/api/apple-app-site-association",
+      },
     ];
   },
   async headers() {
